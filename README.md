@@ -38,3 +38,5 @@ holds programs whose output comes from the usual compiler (`NAME.expected`), and
 Open: the version of rustc, procedural macros, which rustc loads as programs while it translates, and the crates that rustc uses.
 
 Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them). MIT licence.
+
+Rust is a trademark of the Rust Foundation. This project is independent of the owner and not endorsed by it.
