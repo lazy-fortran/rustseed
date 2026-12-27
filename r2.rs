@@ -119,35 +119,35 @@ struct Compiler {
     length: usize,
     at: usize,
     line: usize,
-    name_place: [i32; MAX_NAMES],
-    name_length: [i32; MAX_NAMES],
-    name_next: [i32; MAX_NAMES],
-    name_symbol: [i32; MAX_NAMES],
-    hash_name: [i32; MAX_HASHES],
+    name_place: [usize; MAX_NAMES],
+    name_length: [usize; MAX_NAMES],
+    name_next: [usize; MAX_NAMES],
+    name_symbol: [usize; MAX_NAMES],
+    hash_name: [usize; MAX_HASHES],
     names: usize,
     symbols: usize,
-    s_name: [i32; MAX_SYMBOLS],
-    s_class: [i32; MAX_SYMBOLS],
-    s_type: [i32; MAX_SYMBOLS],
+    s_name: [usize; MAX_SYMBOLS],
+    s_class: [usize; MAX_SYMBOLS],
+    s_type: [usize; MAX_SYMBOLS],
     s_place: [i64; MAX_SYMBOLS],
-    s_base: [i32; MAX_SYMBOLS],
-    s_next: [i32; MAX_SYMBOLS],
-    s_before: [i32; MAX_SYMBOLS],
+    s_base: [usize; MAX_SYMBOLS],
+    s_next: [usize; MAX_SYMBOLS],
+    s_before: [usize; MAX_SYMBOLS],
     s_mutable: [bool; MAX_SYMBOLS],
     types: usize,
-    t_kind: [i32; MAX_SYMBOLS],
-    t_element: [i32; MAX_SYMBOLS],
-    t_count: [i32; MAX_SYMBOLS], // elements of an array, 1 for a mutable reference
-    t_size: [i32; MAX_SYMBOLS],
-    t_field: [i32; MAX_SYMBOLS],
+    t_kind: [usize; MAX_SYMBOLS],
+    t_element: [usize; MAX_SYMBOLS],
+    t_count: [usize; MAX_SYMBOLS], // elements of an array, 1 for a mutable reference
+    t_size: [i64; MAX_SYMBOLS],
+    t_field: [usize; MAX_SYMBOLS],
     kind: usize, // present token
     value: usize,
     text_length: usize,
     text: [u8; MAX_TEXTS],
     texts: usize,
     text_bytes: usize,
-    text_first: [i32; MAX_SYMBOLS],
-    text_size: [i32; MAX_SYMBOLS],
+    text_first: [usize; MAX_SYMBOLS],
+    text_size: [usize; MAX_SYMBOLS],
     x_place: bool, // expression: a place, or a value in t0
     x_mutable: bool,
     x_type: usize,
@@ -169,8 +169,8 @@ struct Compiler {
     w_b: [usize; WINDOW],
     w_n: [i64; WINDOW],
     checks: usize,
-    check_line: [i32; MAX_SYMBOLS],
-    check_label: [i32; MAX_SYMBOLS],
+    check_line: [usize; MAX_SYMBOLS],
+    check_label: [usize; MAX_SYMBOLS],
 }
 
 fn say(s: &[u8]) {
@@ -235,6 +235,13 @@ fn out_hex(n: i64) {
     out_digit((n & 15) as usize);
 }
 
+// Its 32 low bits
+fn out_word(n: i64) {
+    for i in 0..8 {
+        out_digit(((n >> (28 - 4 * i)) & 15) as usize);
+    }
+}
+
 fn out_register(r: usize) {
     out(b" t");
     put_byte(48 + r);
@@ -247,8 +254,8 @@ fn out_label(n: usize) {
 
 fn out_name(c: &Compiler, name: usize) {
     out(b"f_");
-    for i in 0..c.name_length[name] as usize {
-        put_byte(c.source[c.name_place[name] as usize + i] as usize);
+    for i in 0..c.name_length[name] {
+        put_byte(c.source[c.name_place[name] + i] as usize);
     }
 }
 
@@ -312,7 +319,7 @@ fn out_instruction(c: &Compiler, i: usize) {
         }
         if op == ADD_NUMBER || op >= LOAD8 && op <= STORE64 {
             put_byte(32);
-            out_hex(c.w_n[i] & 4294967295);
+            out_word(c.w_n[i]);
         }
     }
     put_byte(10);
@@ -449,20 +456,20 @@ fn find_name(c: &mut Compiler, place: usize, count: usize) -> usize {
     for i in 0..count {
         hash = (hash * 31 + c.source[place + i] as usize) & (MAX_HASHES - 1);
     }
-    let mut name = c.hash_name[hash] as usize;
+    let mut name = c.hash_name[hash];
     while name != 0 {
-        if c.name_length[name] as usize == count && same(c, c.name_place[name] as usize, place, count) {
+        if c.name_length[name] == count && same(c, c.name_place[name], place, count) {
             return name;
         }
-        name = c.name_next[name] as usize;
+        name = c.name_next[name];
     }
     c.names += 1;
     name = c.names;
     limit(c, name, MAX_NAMES);
-    c.name_place[name] = place as i32;
-    c.name_length[name] = count as i32;
+    c.name_place[name] = place;
+    c.name_length[name] = count;
     c.name_next[name] = c.hash_name[hash];
-    c.hash_name[hash] = name as i32;
+    c.hash_name[hash] = name;
     name
 }
 
@@ -618,9 +625,9 @@ fn new_symbol(c: &mut Compiler, name: usize, class: usize, t: usize) -> usize {
     c.symbols += 1;
     let s = c.symbols;
     limit(c, s, MAX_SYMBOLS);
-    c.s_name[s] = name as i32;
-    c.s_class[s] = class as i32;
-    c.s_type[s] = t as i32;
+    c.s_name[s] = name;
+    c.s_class[s] = class;
+    c.s_type[s] = t;
     c.s_place[s] = 0;
     c.s_base[s] = 7;
     c.s_next[s] = 0;
@@ -628,7 +635,7 @@ fn new_symbol(c: &mut Compiler, name: usize, class: usize, t: usize) -> usize {
     c.s_mutable[s] = false;
     if class != FIELD {
         c.s_before[s] = c.name_symbol[name];
-        c.name_symbol[name] = s as i32;
+        c.name_symbol[name] = s;
     }
     s
 }
@@ -637,18 +644,18 @@ fn new_symbol(c: &mut Compiler, name: usize, class: usize, t: usize) -> usize {
 fn leave_scope(c: &mut Compiler, count: usize) {
     let mut s = c.symbols;
     while s > count {
-        if c.s_class[s] as usize == VARIABLE {
-            c.name_symbol[c.s_name[s] as usize] = c.s_before[s];
+        if c.s_class[s] == VARIABLE {
+            c.name_symbol[c.s_name[s]] = c.s_before[s];
         }
         s -= 1;
     }
 }
 
 // The same number for the same type
-fn new_type(c: &mut Compiler, kind: usize, element: usize, count: usize, size: usize) -> usize {
+fn new_type(c: &mut Compiler, kind: usize, element: usize, count: usize, size: i64) -> usize {
     if kind != STRUCT {
         for t in SECTION..c.types + 1 {
-            if c.t_kind[t] as usize == kind && c.t_element[t] as usize == element && c.t_count[t] as usize == count {
+            if c.t_kind[t] == kind && c.t_element[t] == element && c.t_count[t] == count {
                 return t;
             }
         }
@@ -656,19 +663,19 @@ fn new_type(c: &mut Compiler, kind: usize, element: usize, count: usize, size: u
     c.types += 1;
     let t = c.types;
     limit(c, t, MAX_SYMBOLS);
-    c.t_kind[t] = kind as i32;
-    c.t_element[t] = element as i32;
-    c.t_count[t] = count as i32;
-    c.t_size[t] = size as i32;
+    c.t_kind[t] = kind;
+    c.t_element[t] = element;
+    c.t_count[t] = count;
+    c.t_size[t] = size;
     t
 }
 
 fn kind_of(c: &Compiler, t: usize) -> usize {
-    c.t_kind[t] as usize
+    c.t_kind[t]
 }
 
 fn size_of(c: &Compiler, t: usize) -> i64 {
-    c.t_size[t] as i64
+    c.t_size[t]
 }
 
 fn aligned(c: &Compiler, n: i64, t: usize) -> i64 {
@@ -683,8 +690,8 @@ fn aligned(c: &Compiler, n: i64, t: usize) -> i64 {
 fn constant(c: &mut Compiler) -> usize {
     let mut n = c.value;
     if c.kind == NAME {
-        let s = c.name_symbol[c.value] as usize;
-        if c.s_class[s] as usize != CONSTANT {
+        let s = c.name_symbol[c.value];
+        if c.s_class[s] != CONSTANT {
             fail(c, b"constant expected");
         }
         n = c.s_place[s] as usize;
@@ -707,7 +714,7 @@ fn read_type(c: &mut Compiler) -> usize {
         expect(c, b';');
         let count = constant(c);
         expect(c, b']');
-        return new_type(c, ARRAY, element, count, count * size_of(c, element) as usize);
+        return new_type(c, ARRAY, element, count, count as i64 * size_of(c, element));
     }
     if c.kind != NAME {
         fail(c, b"type expected");
@@ -722,11 +729,11 @@ fn read_type(c: &mut Compiler) -> usize {
         W_BOOL => return BOOL,
         _ => {}
     }
-    let s = c.name_symbol[word] as usize;
-    if c.s_class[s] as usize != TYPE {
+    let s = c.name_symbol[word];
+    if c.s_class[s] != TYPE {
         fail(c, b"type expected");
     }
-    c.s_type[s] as usize
+    c.s_type[s]
 }
 
 // The type of an argument may be a reference
@@ -766,20 +773,20 @@ fn struct_type(c: &mut Compiler) {
         expect(c, b':');
         let field_type = read_type(c);
         size = aligned(c, size, field_type);
-        c.s_type[f] = field_type as i32;
+        c.s_type[f] = field_type;
         c.s_place[f] = size;
         size += size_of(c, field_type);
         if last == 0 {
-            c.t_field[t] = f as i32;
+            c.t_field[t] = f;
         } else {
-            c.s_next[last] = f as i32;
+            c.s_next[last] = f;
         }
         last = f;
         if !is(c, b'}') {
             expect(c, b',');
         }
     }
-    c.t_size[t] = ((size + 7) / 8 * 8) as i32;
+    c.t_size[t] = (size + 7) / 8 * 8;
     new_symbol(c, name, TYPE, t);
 }
 
@@ -833,13 +840,13 @@ fn to_value(c: &mut Compiler) {
 }
 
 fn new_check(c: &mut Compiler) -> usize {
-    if c.checks > 0 && c.check_line[c.checks - 1] as usize == c.line {
-        return c.check_label[c.checks - 1] as usize;
+    if c.checks > 0 && c.check_line[c.checks - 1] == c.line {
+        return c.check_label[c.checks - 1];
     }
     limit(c, c.checks, MAX_SYMBOLS);
     let label = new_label(c);
-    c.check_line[c.checks] = c.line as i32;
-    c.check_label[c.checks] = label as i32;
+    c.check_line[c.checks] = c.line;
+    c.check_label[c.checks] = label;
     c.checks += 1;
     label
 }
@@ -886,7 +893,7 @@ fn element(c: &mut Compiler) {
     let is_slice = kind_of(c, t) == SLICE;
     let count = c.t_count[t] as i64;
     let mutable = is_slice && count == 1 || !is_slice && c.x_mutable;
-    let of = c.t_element[t] as usize;
+    let of = c.t_element[t];
     if !c.x_place || kind_of(c, t) != ARRAY && !is_slice {
         fail(c, b"no array");
     }
@@ -968,7 +975,7 @@ fn section(c: &mut Compiler, base: usize, slot: i64, distance: i64, t: usize, mu
     jump_outside(c, 4, 0);
     instruction(c, SUBTRACT, 2, 4, 0);
     instruction(c, COPY, 0, 4, 0);
-    scale(c, size_of(c, c.t_element[t] as usize));
+    scale(c, size_of(c, c.t_element[t]));
     if is_slice {
         instruction(c, LOAD64, 1, base, distance + 8);
         instruction(c, ADD, 0, 1, 0);
@@ -981,7 +988,7 @@ fn section(c: &mut Compiler, base: usize, slot: i64, distance: i64, t: usize, mu
     if mutable {
         count = 1;
     }
-    let result = new_type(c, SECTION, c.t_element[t] as usize, count, 16);
+    let result = new_type(c, SECTION, c.t_element[t], count, 16);
     value_of(c, result);
 }
 
@@ -1006,20 +1013,20 @@ fn field(c: &mut Compiler) {
         c.x_base = THROUGH;
         c.x_slot = c.x_distance;
         c.x_distance = 0;
-        t = c.t_element[t] as usize;
+        t = c.t_element[t];
     }
     if !c.x_place || kind_of(c, t) != STRUCT {
         fail(c, b"no struct");
     }
-    let mut f = c.t_field[t] as usize;
-    while f != 0 && c.s_name[f] as usize != c.value {
-        f = c.s_next[f] as usize;
+    let mut f = c.t_field[t];
+    while f != 0 && c.s_name[f] != c.value {
+        f = c.s_next[f];
     }
     if f == 0 {
         fail(c, b"unknown field");
     }
     next(c);
-    c.x_type = c.s_type[f] as usize;
+    c.x_type = c.s_type[f];
     c.x_distance += c.s_place[f];
 }
 
@@ -1057,7 +1064,7 @@ fn refer(c: &mut Compiler) {
         } else if kind != SECTION {
             fail(c, b"references exist only to structs and slices");
         }
-        let slice = new_type(c, SLICE, c.t_element[t] as usize, count, 16);
+        let slice = new_type(c, SLICE, c.t_element[t], count, 16);
         value_of(c, slice);
     }
 }
@@ -1076,7 +1083,7 @@ fn assignable(c: &Compiler, t: usize) {
 }
 
 fn call(c: &mut Compiler, s: usize) {
-    let mut argument = c.s_next[s] as usize;
+    let mut argument = c.s_next[s];
     let mut bytes = 0;
     while !take(c, b')') {
         if argument == 0 {
@@ -1084,14 +1091,14 @@ fn call(c: &mut Compiler, s: usize) {
         }
         expression(c);
         to_value(c);
-        assignable(c, c.s_type[argument] as usize);
+        assignable(c, c.s_type[argument]);
         instruction(c, PUSH, 0, 0, 0);
         bytes += 8;
         if kind_of(c, c.x_type) == SLICE {
             instruction(c, PUSH, 2, 0, 0);
             bytes += 8;
         }
-        argument = c.s_next[argument] as usize;
+        argument = c.s_next[argument];
         if !is(c, b')') {
             expect(c, b',');
         }
@@ -1101,14 +1108,14 @@ fn call(c: &mut Compiler, s: usize) {
     }
     flush(c);
     out(b"call ");
-    out_name(c, c.s_name[s] as usize);
+    out_name(c, c.s_name[s]);
     put_byte(10);
     if bytes > 0 {
         out(b"drop ");
         out_hex(bytes);
         put_byte(10);
     }
-    value_of(c, c.s_type[s] as usize);
+    value_of(c, c.s_type[s]);
 }
 
 fn convert(c: &mut Compiler, t: usize) {
@@ -1129,14 +1136,14 @@ fn convert(c: &mut Compiler, t: usize) {
 }
 
 fn named(c: &mut Compiler, name: usize) {
-    let s = c.name_symbol[name] as usize;
+    let s = c.name_symbol[name];
     if s == 0 {
         fail(c, b"unknown name");
     }
-    match c.s_class[s] as usize {
+    match c.s_class[s] {
         CONSTANT => {
             instruction(c, SET, 0, 0, c.s_place[s]);
-            value_of(c, c.s_type[s] as usize);
+            value_of(c, c.s_type[s]);
         }
         FUNCTION => {
             expect(c, b'(');
@@ -1146,9 +1153,9 @@ fn named(c: &mut Compiler, name: usize) {
         _ => {
             c.x_place = true;
             c.x_mutable = c.s_mutable[s];
-            c.x_type = c.s_type[s] as usize;
+            c.x_type = c.s_type[s];
             c.x_distance = c.s_place[s];
-            c.x_base = c.s_base[s] as usize;
+            c.x_base = c.s_base[s];
         }
     }
 }
@@ -1159,8 +1166,8 @@ fn primary(c: &mut Compiler) {
         next(c);
         value_of(c, UNTYPED);
     } else if c.kind == TEXT {
-        c.text_first[c.texts] = c.value as i32;
-        c.text_size[c.texts] = c.text_length as i32;
+        c.text_first[c.texts] = c.value;
+        c.text_size[c.texts] = c.text_length;
         instruction(c, ADDRESS, 0, 0, c.texts as i64);
         instruction(c, SET, 2, 0, c.text_length as i64);
         c.texts += 1;
@@ -1389,7 +1396,7 @@ fn expression(c: &mut Compiler) {
 // ------ Statements
 
 fn place_variable(c: &mut Compiler, s: usize, t: usize) {
-    c.s_type[s] = t as i32;
+    c.s_type[s] = t;
     if c.in_main {
         c.globals = (c.globals + 7) / 8 * 8;
         c.s_place[s] = c.globals;
@@ -1405,15 +1412,15 @@ fn place_variable(c: &mut Compiler, s: usize, t: usize) {
 }
 
 fn fill_struct(c: &mut Compiler, t: usize, base: usize, distance: i64) {
-    let mut f = c.t_field[t] as usize; // the fields in the order of the type
+    let mut f = c.t_field[t]; // the fields in the order of the type
     expect(c, b'{');
     while f != 0 {
-        if c.value != c.s_name[f] as usize {
+        if c.value != c.s_name[f] {
             fail(c, b"in this subset the fields stand in the order of the type");
         }
         next(c);
         expect(c, b':');
-        let of = c.s_type[f] as usize;
+        let of = c.s_type[f];
         if is(c, b'[') {
             filled_array(c, of, base, distance + c.s_place[f]);
         } else {
@@ -1422,7 +1429,7 @@ fn fill_struct(c: &mut Compiler, t: usize, base: usize, distance: i64) {
             assignable(c, of);
             store(c, of, base, distance + c.s_place[f]);
         }
-        f = c.s_next[f] as usize;
+        f = c.s_next[f];
         if f != 0 {
             expect(c, b',');
         }
@@ -1434,8 +1441,8 @@ fn fill_struct(c: &mut Compiler, t: usize, base: usize, distance: i64) {
 // An array of known type: the number in front gets the type of the elements
 fn filled_array(c: &mut Compiler, t: usize, base: usize, distance: i64) {
     next(c);
-    let of = c.t_element[t] as usize;
-    let count = c.t_count[t] as usize;
+    let of = c.t_element[t];
+    let count = c.t_count[t];
     if kind_of(c, t) != ARRAY {
         fail(c, b"wrong type");
     }
@@ -1475,13 +1482,13 @@ fn let_statement(c: &mut Compiler) {
     if take(c, b':') {
         t = read_type(c);
     }
-    let s: usize;
+    let mut s = 0;
     if t != UNTYPED && t <= BOOL && is(c, b';') {
         s = new_symbol(c, name, VARIABLE, t); // gets its value later. R2 starts with 0, rustc demands the assignment
         place_variable(c, s, t);
         c.s_mutable[s] = true;
         instruction(c, SET, 0, 0, 0);
-        store(c, t, c.s_base[s] as usize, c.s_place[s]);
+        store(c, t, c.s_base[s], c.s_place[s]);
         return;
     }
     expect(c, b'=');
@@ -1491,13 +1498,13 @@ fn let_statement(c: &mut Compiler) {
         }
         s = new_symbol(c, name, VARIABLE, t);
         place_variable(c, s, t);
-        filled_array(c, t, c.s_base[s] as usize, c.s_place[s]);
-    } else if c.kind == NAME && c.s_class[c.name_symbol[c.value] as usize] as usize == TYPE {
-        t = c.s_type[c.name_symbol[c.value] as usize] as usize;
+        filled_array(c, t, c.s_base[s], c.s_place[s]);
+    } else if c.kind == NAME && c.s_class[c.name_symbol[c.value]] == TYPE {
+        t = c.s_type[c.name_symbol[c.value]];
         next(c);
         s = new_symbol(c, name, VARIABLE, t);
         place_variable(c, s, t);
-        fill_struct(c, t, c.s_base[s] as usize, c.s_place[s]);
+        fill_struct(c, t, c.s_base[s], c.s_place[s]);
     } else {
         expression(c);
         to_value(c);
@@ -1510,7 +1517,7 @@ fn let_statement(c: &mut Compiler) {
         }
         s = new_symbol(c, name, VARIABLE, t);
         place_variable(c, s, t);
-        store(c, t, c.s_base[s] as usize, c.s_place[s]);
+        store(c, t, c.s_base[s], c.s_place[s]);
     }
     c.s_mutable[s] = mutable;
 }
@@ -1600,7 +1607,7 @@ fn if_statement(c: &mut Compiler) -> usize {
     jump(c, behind);
     put_label(c, other);
     let is_if = take_word(c, W_IF);
-    let second: usize;
+    let mut second = GOES_ON;
     if is_if {
         second = if_statement(c);
     } else {
@@ -1636,7 +1643,7 @@ fn loop_statement(c: &mut Compiler, word: usize) -> usize {
     block(c);
     if word == W_FOR {
         put_label(c, step);
-        let base = c.s_base[counter] as usize;
+        let base = c.s_base[counter];
         instruction(c, LOAD64, 0, base, c.s_place[counter]);
         instruction(c, ADD_NUMBER, 0, 0, 1);
         instruction(c, STORE64, 0, base, c.s_place[counter]);
@@ -1665,7 +1672,7 @@ fn range(c: &mut Compiler, top: usize, behind: usize) -> usize {
     let low = c.x_type;
     let counter = new_symbol(c, 0, VARIABLE, USIZE);
     place_variable(c, counter, USIZE);
-    let base = c.s_base[counter] as usize;
+    let base = c.s_base[counter];
     instruction(c, STORE64, 0, base, c.s_place[counter]);
     if !is_two(c, b'.', b'.') {
         fail(c, b".. expected");
@@ -1686,10 +1693,10 @@ fn range(c: &mut Compiler, top: usize, behind: usize) -> usize {
     let bound = new_symbol(c, 0, VARIABLE, t);
     place_variable(c, bound, t);
     instruction(c, STORE64, 0, base, c.s_place[bound]);
-    c.s_type[counter] = t as i32;
-    c.s_name[counter] = name as i32;
+    c.s_type[counter] = t;
+    c.s_name[counter] = name;
     c.s_before[counter] = c.name_symbol[name];
-    c.name_symbol[name] = counter as i32;
+    c.name_symbol[name] = counter;
     put_label(c, top);
     instruction(c, LOAD64, 0, base, c.s_place[counter]);
     instruction(c, LOAD64, 1, base, c.s_place[bound]);
@@ -1708,7 +1715,7 @@ fn match_statement(c: &mut Compiler) -> usize {
     }
     let chosen = new_symbol(c, 0, VARIABLE, I64);
     place_variable(c, chosen, I64);
-    let base = c.s_base[chosen] as usize;
+    let base = c.s_base[chosen];
     let place = c.s_place[chosen];
     instruction(c, STORE64, 0, base, place);
     let mut end = NEVER;
@@ -1824,7 +1831,7 @@ fn statement(c: &mut Compiler) -> usize {
 
 fn write_checks(c: &mut Compiler) {
     for i in 0..c.checks {
-        put_label(c, c.check_label[i] as usize);
+        put_label(c, c.check_label[i]);
         instruction(c, SET, 3, 0, c.check_line[i] as i64);
         flush(c);
         out(b"call x_outside\n");
@@ -1837,8 +1844,8 @@ fn write_texts(c: &Compiler, first: usize) {
         out(b":d");
         out_hex(i as i64);
         put_byte(10);
-        for j in 0..c.text_size[i] as usize {
-            let b = c.text[c.text_first[i] as usize + j] as usize;
+        for j in 0..c.text_size[i] {
+            let b = c.text[c.text_first[i] + j] as usize;
             out_digit(b >> 4);
             out_digit(b & 15);
             put_byte(32);
@@ -1859,9 +1866,9 @@ fn signature(c: &mut Compiler, function: usize, class: usize) {
         let s = new_symbol(c, name, class, 0);
         expect(c, b':');
         let t = argument_type(c);
-        c.s_type[s] = t as i32;
+        c.s_type[s] = t;
         c.s_mutable[s] = mutable;
-        c.s_next[last] = s as i32;
+        c.s_next[last] = s;
         last = s;
         place += size_of(c, t) + 7;
         place = place / 8 * 8;
@@ -1870,29 +1877,29 @@ fn signature(c: &mut Compiler, function: usize, class: usize) {
         }
     }
     for s in first..c.symbols + 1 {
-        place -= (size_of(c, c.s_type[s] as usize) + 7) / 8 * 8;
+        place -= (size_of(c, c.s_type[s]) + 7) / 8 * 8;
         c.s_place[s] = place; // the last argument stands at t7 + 16
     }
-    c.s_type[function] = UNIT as i32;
+    c.s_type[function] = UNIT;
     if is_two(c, b'-', b'>') {
         next(c);
         let t = read_type(c);
         if t > BOOL {
             fail(c, b"in this subset a result is a single value");
         }
-        c.s_type[function] = t as i32;
+        c.s_type[function] = t;
     }
 }
 
 fn function_body(c: &mut Compiler, s: usize) {
     c.at = c.s_place[s] as usize;
-    c.line = c.s_before[s] as usize;
+    c.line = c.s_before[s];
     next(c);
     let count = c.symbols;
     let arguments = new_symbol(c, 0, FIELD, 0);
     signature(c, arguments, VARIABLE);
-    c.result = c.s_type[arguments] as usize;
-    c.in_main = c.s_name[s] as usize == W_MAIN;
+    c.result = c.s_type[arguments];
+    c.in_main = c.s_name[s] == W_MAIN;
     c.frame = 0;
     let first_text = c.texts;
     let body = new_label(c);
@@ -1909,7 +1916,7 @@ fn function_body(c: &mut Compiler, s: usize) {
     }
     put_label(c, c.return_label);
     out(b"stack_from t7\npop t7\nreturn\n:");
-    out_name(c, c.s_name[s] as usize);
+    out_name(c, c.s_name[s]);
     out(b"\npush t7\nstack_to t7\nreserve ");
     out_hex(c.frame);
     put_byte(10);
@@ -1946,7 +1953,7 @@ fn declaration(c: &mut Compiler) {
         let name = take_name(c);
         let s = new_symbol(c, name, FUNCTION, 0);
         c.s_place[s] = c.at as i64 - 1; // the bodies follow when all functions are known
-        c.s_before[s] = c.line as i32;
+        c.s_before[s] = c.line;
         signature(c, s, FIELD);
         let used_texts = c.text_bytes;
         skip_block(c);
@@ -1994,7 +2001,7 @@ fn outside_function(c: &mut Compiler, s: &[u8], argument: usize, result: usize) 
     let name = find_name(c, place, s.len());
     let f = new_symbol(c, name, FUNCTION, result);
     if argument != UNIT {
-        c.s_next[f] = new_symbol(c, 0, FIELD, argument) as i32;
+        c.s_next[f] = new_symbol(c, 0, FIELD, argument);
     }
     c.s_place[f] = -1;
 }
@@ -2028,7 +2035,7 @@ fn translate(c: &mut Compiler) {
         declaration(c);
     }
     for s in 1..c.symbols + 1 {
-        if c.s_class[s] as usize == FUNCTION && c.s_place[s] >= 0 {
+        if c.s_class[s] == FUNCTION && c.s_place[s] >= 0 {
             function_body(c, s);
         }
     }
