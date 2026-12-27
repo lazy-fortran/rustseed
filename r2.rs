@@ -1337,7 +1337,26 @@ fn operate(c: &mut Compiler, op: usize, left: usize) {
             line_with_label(c, b"jump_is t1 0", label);
         }
     }
+    if is_shift {
+        let last = c.waiting - 1;
+        if c.w_op[last] != SET || c.w_n[last] < 0 || c.w_n[last] > 63 {
+            instruction(c, SET, 2, 0, 64);
+            jump_outside(c, 1, 2);
+        }
+    }
+    let signed = op == RIGHT && t != USIZE;
+    if signed { // it fills with zeros, so a negative number is inverted before and after
+        instruction(c, COPY, 3, 0, 0);
+        instruction(c, SET, 2, 0, 63);
+        instruction(c, RIGHT, 3, 2, 0);
+        instruction(c, SET, 2, 0, 0);
+        instruction(c, SUBTRACT, 2, 3, 0);
+        instruction(c, XOR, 0, 2, 0);
+    }
     instruction(c, op, 0, 1, 0);
+    if signed {
+        instruction(c, XOR, 0, 2, 0);
+    }
     if comparison {
         t = BOOL;
     }

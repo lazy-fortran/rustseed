@@ -76,5 +76,15 @@ fn main() {
     }
     put_number(3000000000 * 3);
     put_byte(10);
+    let small: i64 = -17;
+    let mut shift: usize = 0;
+    while shift < 7 {
+        put_number(small >> shift);
+        put_number(small << shift);
+        put_number(1000 >> shift);
+        shift += 3;
+    }
+    put_number(small >> 1);
+    put_byte(10);
     stop(0);
 }
