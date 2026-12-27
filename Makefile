@@ -1,6 +1,6 @@
 # Fetches fortseed at a fixed commit and uses its rules. Until R1 exists, rustc builds R2 first.
 #   make -j4 test                 ARCH=riscv64 or ARCH=aarch64 for another processor, with qemu-user
-FORTSEED_COMMIT := a898eb7fabbc8325330391a6ff8b192e96d638fa
+FORTSEED_COMMIT := 26e8f61a768097996fe94612adc010698dc2f32d
 FORTSEED ?= build/fortseed
 STAGE := r2
 SOURCES := r2.rs
