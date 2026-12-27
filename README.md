@@ -5,7 +5,7 @@ A Rust compiler that builds itself from a few bytes, on the way to rustc.
 | Step | Written in | Translates | State |
 |---|---|---|---|
 | [fortseed](https://github.com/lazy-fortran/fortseed): seed, A1, A2, F0 | bytes, assembly | the Fortran of F0 | runs on three processors |
-| R1, [r1.f90](r1.f90) | Fortran of F0, 5,100 tokens and the common 2,700 | the Rust of `r2.rs` | runs, builds R2 |
+| R1, [r1.f90](r1.f90) | Fortran of F0, 3,400 tokens and the common 5,200 | the Rust of `r2.rs` | runs, builds R2 |
 | R2, [r2.rs](r2.rs) | Rust, 14,800 tokens | a subset of Rust, itself | runs, translates itself |
 | R3 … | Rust | what rustc needs | open |
 | rustc, downloaded | Rust | Rust | |

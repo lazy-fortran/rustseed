@@ -41,6 +41,13 @@ fn show(what: &[u8], n: i64) {
     put_byte(10);
 }
 
+fn down(mut n: i64) -> i64 {
+    while n > 9 {
+        n -= 9;
+    }
+    n
+}
+
 fn truth(b: bool) {
     if b {
         out(b"true\n");
@@ -221,6 +228,12 @@ fn main() {
     fields(&mut all);
     let big = 1 << 40;
     show(b"large", big + 1);
+    let same = big;
+    show(b"copy", same);
+    show(b"byte", (all.count + 300) as u8 as i64);
+    let small = 300 + all.count;
+    show(b"byte", small as u8 as i64);
+    show(b"changed argument", down(30));
     truth(note(&mut all, false) && note(&mut all, true));
     truth(note(&mut all, true) || note(&mut all, false));
     show(b"calls", all.count as i64);

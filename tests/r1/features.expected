@@ -60,6 +60,10 @@ true
 two 2
 four 4
 large 1099511627777
+copy 1099511627776
+byte 44
+byte 44
+changed argument 3
 false
 true
 calls 2
