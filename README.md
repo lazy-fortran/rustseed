@@ -50,6 +50,13 @@ cargo new --vcs none /tmp/hello
 cargo run --manifest-path /tmp/hello/Cargo.toml
 ```
 
+With `rustup` it can stand beside other versions of Rust, for every project:
+
+```sh
+rustup toolchain link seed $PWD/build/made/2
+cargo +seed run
+```
+
 The other targets are for work on this project. They compare with an existing rustc, which has to be installed for them.
 
 ```sh
