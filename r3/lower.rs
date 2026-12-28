@@ -676,10 +676,10 @@ pub fn element(x: usize, of: usize, i: usize) -> usize {
 
 // ------ Expressions that are constants, so that a reference to them stays valid for ever
 
-fn has_inner_change(t: usize) -> bool {
+pub fn has_inner_change(t: usize) -> bool {
     // something with a Cell in it can change even behind a &
     let k = kind_of(t);
-    if k == Y_ARRAY {
+    if k == Y_ARRAY || k == Y_SLICE {
         return has_inner_change(first_of(t));
     }
     if k == Y_DEFINED && first_of(t) == language(b"unsafe_cell") {

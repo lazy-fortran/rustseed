@@ -22,6 +22,7 @@ static T_FN: Number = Number::new();
 static T_FN_MUT: Number = Number::new();
 static T_FN_ONCE: Number = Number::new();
 static T_POINTEE: Number = Number::new();
+static T_FREEZE: Number = Number::new();
 static T_DISCRIMINANT: Number = Number::new();
 static T_GENERATOR: Number = Number::new();
 static T_UNSIZE: Number = Number::new();
@@ -40,6 +41,7 @@ pub fn start_traits() {
     T_FN_MUT.set(language(b"fn_mut"));
     T_FN_ONCE.set(language(b"fn_once"));
     T_POINTEE.set(language(b"pointee_trait"));
+    T_FREEZE.set(language(b"freeze"));
     T_DISCRIMINANT.set(language(b"discriminant_kind"));
     T_GENERATOR.set(language(b"coroutine"));
     T_UNSIZE.set(language(b"unsize"));
@@ -375,6 +377,9 @@ fn choose_by_language(of_trait: usize, of: usize, arguments: usize) -> usize {
         if of_trait == T_AS_TUPLE.get() && k == Y_TUPLE || of_trait == T_FUNCTION_POINTER.get() && k == Y_FUNCTION {
             return BY_LANGUAGE;
         }
+        return NOTHING;
+    }
+    if of_trait == T_FREEZE.get() && has_inner_change(of) {
         return NOTHING;
     }
     if is_auto(of_trait) || of_trait == T_POINTEE.get() || of_trait == T_DISCRIMINANT.get() {
@@ -763,7 +768,7 @@ pub fn choose(of_trait: usize, given: usize) -> usize {
     let of = first_part(arguments);
     let k = kind_of(of);
     if k == Y_OPEN && open_kind(of) == ANY {
-        if is_auto(of_trait) {
+        if is_taken_for_granted(of_trait) {
             return BY_LANGUAGE;
         }
         return UNCLEAR;
@@ -963,8 +968,13 @@ static O_PLACE: Table<MAX_WAITING> = Table::new();
 static O_ENVIRONMENT: Table<MAX_WAITING> = Table::new();
 static O_DONE: Bytes<MAX_WAITING> = Bytes::new();
 
+// Send, Sync and the like change nothing in a program. By Freeze the library chooses how it sorts
+fn is_taken_for_granted(of_trait: usize) -> bool {
+    is_auto(of_trait) && of_trait != T_FREEZE.get()
+}
+
 fn wait_for(of_trait: usize, arguments: usize, item: usize, value: usize) {
-    if item == 0 && is_auto(of_trait) {
+    if item == 0 && is_taken_for_granted(of_trait) {
         return;
     }
     let o = WAITING.next();
