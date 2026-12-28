@@ -18,3 +18,4 @@ build/host: r2.rs host.rs
 	@mkdir -p build
 	rustc -O -A warnings -o $@ $<
 include r3.mk
+include network/network.mk

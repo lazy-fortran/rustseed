@@ -19,7 +19,8 @@ No compiler, assembler, linker or library in C or C++ takes part. What rustc usu
 | the C library | [system/](system), 4,100 lines of Rust on the calls of the Linux kernel, with its loader for libraries |
 | linker | [linker/](linker), 1,200 lines of Rust |
 | assembler | [assembler/](assembler), 900 lines of Rust, for the instructions that packages of rustc contain |
-| curl, libgit2, OpenSSL for `cargo` | [rustc/no_network.rs](rustc/no_network.rs): `cargo` works from downloaded files, not yet over the network |
+| curl and OpenSSL for `cargo` | [network/](network), 1,600 lines of Rust with the package rustls |
+| libgit2, SQLite for `cargo` | left out, [network/absent.rs](network/absent.rs): no packages from repositories of git, no record of the last use of files |
 | zlib | the package miniz_oxide, Rust |
 
 What no such language can express, for example the instruction that calls the kernel, is assembly in [r3/x86_64.a2](r3/x86_64.a2) or a few bytes in [system/processor.rs](system/processor.rs).
@@ -49,12 +50,21 @@ Borrowing is not checked, since rustc checks the same sources later. A panic end
 - Four packages write a part of their source when they are built. R3 translates these programs too, and they run before.
 - The instructions of a processor for vectors are left out.
 
-[rustc/main.rs](rustc/main.rs) is the main program, with Cranelift built in. [rustc/crypto_hash.rs](rustc/crypto_hash.rs) and [rustc/no_network.rs](rustc/no_network.rs) stand for packages of `cargo` that need C. All other source of rustc and
+[rustc/main.rs](rustc/main.rs) is the main program, with Cranelift built in. [rustc/crypto_hash.rs](rustc/crypto_hash.rs) and [network/none.rs](network/none.rs) stand for packages of `cargo` that need C. All other source of rustc and
 `cargo` is unchanged.
 
 ## rustc 1.54
 
 `make rustc` translates rustc 1.54, `cargo` and the linker with R3. This rustc then translates its library and `system/`, and the linker makes programs from them.
+
+## Network
+
+[network/](network) has the functions of curl that `cargo` calls, for HTTP/1.1 over TLS 1.3. rustls does the protocol and checks the certificates. The mathematics comes from packages in pure Rust:
+the cipher ChaCha20-Poly1305, the key exchange X25519, and signatures by RSA and by the curves P-256 and P-384. `cargo` 1.100, linked with it by an existing rustc, fetches packages from crates.io.
+The `cargo` 1.54 of `make rustc` still has [network/none.rs](network/none.rs) and builds from downloaded files.
+
+- The test checks signatures made by OpenSSL, and answers of a server on the same computer: chunks, redirects, closed connections, wrong lengths.
+- TLS 1.2, AES, HTTP/2, proxies and compressed answers are missing.
 
 ## Run it
 
@@ -63,6 +73,7 @@ make -j4 test                 # for this computer: x86-64, ARM64 (aarch64) or RI
 make -j4 test ARCH=riscv64    # for another processor, with qemu-user
 make -j8 r3                   # R3 and its tests, on x86-64
 make -j8 rustc                # rustc 1.54, cargo and linker below build/made/1.54.0
+make -j8 network              # the library for cargo's network and its test, by an existing cargo
 ```
 
 The Makefile downloads [fortseed](https://github.com/lazy-fortran/fortseed) at a fixed commit. It builds R1, R2 and R2 with itself. The test also builds R2 with rustc. That one has to write the same

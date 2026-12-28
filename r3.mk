@@ -38,12 +38,12 @@ define translate =
 @mkdir -p $O/$(1)
 { echo answers answers; cat rustc/std.plan $(or $(3),rustc/$(1).plan); } > $O/$(1)/plan
 : > $O/$(1)/answers
-cd $X && find $$(sed -nE 's|^crate [^ ]+ [^ ]+ [^ ]+ (.*)/[^/]*$$|\1|p' $A/$(1)/plan | grep -vx 'r3\|rustc\|system\|linker\|tests/r3') \
+cd $X && find $$(sed -nE 's|^crate [^ ]+ [^ ]+ [^ ]+ (.*)/[^/]*$$|\1|p' $A/$(1)/plan | grep -vx 'r3\|network\|rustc\|system\|linker\|tests/r3') \
 	library/stdarch/crates/core_arch/src library/backtrace/src vendor/*/README.md compiler/*/README.md -type f \
 	| LC_ALL=C sort -u > $A/$(1)/files
 while :; do \
 	tar --format=gnu -P -cf $O/$(1)/in.tar --transform 's|^$O/out|/out|' -C $A/$(1) plan answers \
-		-C $(CURDIR) $(wildcard r3/*.rs rustc/*.rs system/*.rs linker/*.rs tests/r3/*.rs) \
+		-C $(CURDIR) $(wildcard r3/*.rs rustc/*.rs network/absent.rs network/none.rs system/*.rs linker/*.rs tests/r3/*.rs) \
 		$$(ls -d $O/out 2> /dev/null) -C $(abspath $X) -T $A/$(1)/files; \
 	$(2) < $O/$(1)/in.tar > $O/$(1)/out.a2 2> $O/$(1)/log || { tail -n 3 $O/$(1)/log; exit 1; }; \
 	head -n 1 $O/$(1)/out.a2 | grep -qx wanted || break; \
@@ -77,7 +77,7 @@ r3: $(R3_TESTS)
 	@echo "R3 translates itself to the same bytes and $(words $(R3_TESTS)) test programs correctly"
 
 GENERATORS := snap typenum target_lexicon cranelift_codegen
-$(patsubst %,$O/%/program,macros $(GENERATORS) linker rustc cargo): $O/%/program: rustc/%.plan $(SYSTEM) $(wildcard rustc/*.rs linker/*.rs) $O/r3/program
+$(patsubst %,$O/%/program,macros $(GENERATORS) linker rustc cargo): $O/%/program: rustc/%.plan $(SYSTEM) $(wildcard rustc/*.rs linker/*.rs) network/absent.rs network/none.rs $O/r3/program
 	$(call translate,$*,$O/r3/program)
 
 # These programs from the packages of rustc write a part of their source
@@ -106,7 +106,7 @@ $M/made: $O/rustc/program $O/cargo/program $O/linker/program rustc/std.plan
 	RUSTC_BOOTSTRAP=1 STD_ENV_ARCH=x86_64 OPTIONS="-Copt-level=3 --cap-lints allow --crate-type rlib -Zforce-unstable-if-unmarked" sh -ex $M/commands
 	cp $L/libcore.rlib $M/bin/libsystem_core.rlib
 	$M/bin/rustc system/lib.rs --crate-name system --edition 2018 -O --crate-type rlib -o $M/bin/libsystem.rlib
-	$M/bin/rustc rustc/no_network.rs --crate-name no_network --edition 2018 -O --crate-type rlib -o $M/bin/libno_network.a
+	$M/bin/rustc network/none.rs --crate-name no_network --edition 2018 -O --crate-type rlib -o $M/bin/libno_network.a
 	$M/bin/rustc assembler/main.rs --crate-name assembler --edition 2018 -O -o $M/bin/ras
 	touch $@
 

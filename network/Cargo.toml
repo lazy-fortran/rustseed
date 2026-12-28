@@ -1,0 +1,22 @@
+# The functions of the C library curl that cargo calls, in Rust. The packages are part of the source of rustc, p256 is downloaded
+[package]
+name = "network"
+version = "0.0.0"
+edition = "2021"
+
+[lib]
+path = "lib.rs"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+crypto-bigint = { version = "0.5.5", default-features = false }
+ed25519-compact = { version = "2.1.1", default-features = false, features = ["x25519"] }
+hmac = "0.12"
+orion = { version = "0.17.8", default-features = false }
+p256 = { version = "0.13.2", default-features = false, features = ["ecdsa"] }
+p384 = { version = "0.13.1", default-features = false, features = ["ecdsa"] }
+rustls = { version = "0.23.41", default-features = false, features = ["std"] }
+sha2 = "0.10"
+
+[profile.release]
+panic = "abort"

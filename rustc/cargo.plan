@@ -525,7 +525,7 @@ extern libc libc_0_2_93
 extern libgit2_sys libgit2_sys
 extern log log
 extern url url
-crate git2_curl git2_curl 2018 rustc/no_network.rs
+crate git2_curl git2_curl 2018 network/none.rs
 extern core core
 crate glob glob 2015 vendor/glob/src/lib.rs
 extern core core
