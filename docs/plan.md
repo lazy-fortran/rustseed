@@ -12,7 +12,7 @@ R3 translates rustc 1.54 today. Every rustc is made to be built by the version b
 | 2 | Proof | rustc 1.100 translates itself to the same bytes, and the same source built by an installed rustc leads to these bytes too |
 | 3 | `cargo` with [network/](../network) | it fetches packages from crates.io |
 | 4 | One list of steps with program, input, output and hash, and a program that runs and checks it | one command does everything on a fresh Linux, a second computer gets the same hashes, and time, memory and disk space are measured |
-| 5 | Website with the steps, their sources and hashes, the commands and the downloads | an emulator in the browser runs the real seed up to R2 with the same hashes |
+| 5 | [Website](https://lazy-fortran.github.io/seed/) with the steps, their sources and hashes, the commands and the downloads | done up to R2: an emulator in the browser runs the real seed with the same hashes. The steps behind R2 follow with the release |
 | 6 | Release: tag, source archive, hashes, notes | the archive builds without this repository |
 | 7 | Crate | `cargo package` works, and people from outside have tried it. Its publication is a decision of its own |
 
