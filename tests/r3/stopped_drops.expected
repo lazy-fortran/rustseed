@@ -1,0 +1,24 @@
+[0, 2, 4, 6, 8, 10, 12, 14] 28000
+[0, 10, 20]
+drop y
+drop x
+drop y
+drop x
+end 1
+drop b1
+drop b2
+drop a
+drop a
+end 2
+drop b1
+drop b2
+drop a
+p b1
+drop b1
+end 3
+drop b2
+1
+drop rc
+true
+[]
+Err(Os { code: 2, kind: NotFound, message: "No such file or directory" })

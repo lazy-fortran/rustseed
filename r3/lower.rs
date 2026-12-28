@@ -1283,7 +1283,7 @@ fn into_call(e: usize, to: usize, t: usize) {
     if k == Y_FUNCTION {
         let x = value_of(f, N_B.at(e));
         let arguments = arguments_of(N_B.at(e));
-        call(to, x, arguments, t);
+        call_pointer(to, ft, x, arguments, t);
         return;
     }
     let x = value_place(f, true);

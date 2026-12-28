@@ -1,4 +1,4 @@
-// The code of functions in small steps, from which C is written and which the compiler can run itself.
+// The code of functions in small steps, from which assembly is written and which the compiler can run itself.
 // Every function here is made for exact types
 use crate::*;
 
@@ -93,7 +93,7 @@ pub fn address(x: usize) -> usize {
 
 // ------ Variables of a function
 
-const MAX_VARIABLES: usize = 100000000;
+pub const MAX_VARIABLES: usize = 100000000;
 pub static VARIABLES: Number = Number::new();
 pub static VAR_TYPE: Table<MAX_VARIABLES> = Table::new();
 pub static VAR_NEXT: Table<MAX_VARIABLES> = Table::new();
@@ -149,7 +149,7 @@ pub const R_LABEL: usize = 36; // label
 pub const R_JUMP: usize = 37; // label
 pub const R_IF: usize = 38; // -, condition, label
 pub const R_UNLESS: usize = 39; // -, condition, label
-pub const R_CALL: usize = 40; // to, function or address of one, first argument, type of the result
+pub const R_CALL: usize = 40; // to, function or address of one, first argument, type of the result. Form 1: through a pointer of C
 pub const R_RETURN: usize = 41;
 pub const R_NEVER: usize = 42; // here nothing ever comes
 pub const R_HELP: usize = 43; // to, number of the helper, first argument, type
@@ -271,7 +271,7 @@ pub fn argument_behind(list: usize, x: usize, t: usize) -> usize {
 }
 
 pub fn call(to: usize, f: usize, arguments: usize, result: usize) {
-    step(R_CALL, form_of(result), to, f, arguments, result);
+    step(R_CALL, 0, to, f, arguments, result);
 }
 
 pub fn help(to: usize, what: usize, arguments: usize, t: usize) {
@@ -280,7 +280,7 @@ pub fn help(to: usize, what: usize, arguments: usize, t: usize) {
 
 // ------ Functions
 
-const MAX_FUNCTIONS: usize = 20000000;
+pub const MAX_FUNCTIONS: usize = 20000000;
 const FUNCTION_HASHES: usize = 4194304;
 pub static FUNCTIONS: Number = Number::new();
 pub static FUN_KIND: Bytes<MAX_FUNCTIONS> = Bytes::new();
@@ -299,7 +299,7 @@ pub static FUN: Number = Number::new(); // at work
 
 pub const F_BODY: usize = 1; // function
 pub const F_CLOSURE: usize = 2; // body of a closure: pointer to what it holds, or that itself, then the arguments
-pub const F_EXTERN: usize = 3; // a function of C
+pub const F_EXTERN: usize = 3; // a function that is defined elsewhere
 pub const F_DROP: usize = 4; // ends a value of a type: pointer to it
 pub const F_CALL: usize = 5; // method of Fn (0), FnMut (1), FnOnce (2) for something that can be called: list Self, inputs
 pub const F_CLONE: usize = 6; // clone for a type without an impl
@@ -308,7 +308,7 @@ pub const F_POINTER: usize = 8; // a closure that holds nothing as function poin
 pub const F_BUILD: usize = 9; // builds a struct or variant
 pub const F_CONSTANT: usize = 10; // the value of a constant or static
 pub const F_EXPRESSION: usize = 11; // the value of an expression inside a function
-pub const F_NAMED: usize = 13; // a function of the C library: name, types of inputs and result
+pub const F_NAMED: usize = 13; // a function with real numbers: name, types of inputs and result
 pub const F_PLACED: usize = 14; // a function that wants the place of its call, without that input
 pub const F_THROUGH: usize = 15; // a call through a table of methods, or of a function that only the compiler knows
 pub const F_NOTHING: usize = 12; // does nothing: drop of a value without need

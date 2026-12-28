@@ -220,11 +220,11 @@ pub fn read_archive() {
     }
 }
 
-// ------ Output: a tar archive of C files, built in memory one file after the other
+// ------ Output that is kept until something else was written
 
 const MAX_OUTPUT: usize = 200000000;
 static OUT: Bytes<MAX_OUTPUT> = Bytes::new();
-pub static OUT_END: Number = Number::new();
+static OUT_END: Number = Number::new();
 
 pub fn out_byte(c: u8) {
     OUT.put(OUT_END.next(), c);
@@ -249,58 +249,9 @@ pub fn out_name(name: usize) {
     }
 }
 
-fn put_octal(n: usize, digits: usize) {
-    for i in 0..digits {
-        put_byte(48 + (n >> (3 * (digits - 1 - i))) % 8);
-    }
-}
-
-fn put_zeros(n: usize) {
-    for i in 0..n {
-        put_byte(0);
-    }
-}
-
-fn octal_sum(n: usize) -> usize {
-    let mut rest = n;
-    let mut sum = 0;
-    while rest > 0 {
-        sum += rest % 8;
-        rest = rest / 8;
-    }
-    sum
-}
-
-// Writes what was put out as a file with this name
-pub fn out_file(name: usize) {
-    let size = OUT_END.get();
-    let mut sum = 0;
-    for i in 0..NAME_LENGTH.at(name) {
-        let c = NAME_BYTES.at(NAME_START.at(name) + i) as usize;
-        sum += c;
-        put_byte(c);
-    }
-    put_zeros(100 - NAME_LENGTH.at(name));
-    // mode 644, no owner, size, time 0, sum of all bytes, kind 0: 7+7+7+11+11 digits 0 and 8 blanks for the sum
-    sum += 43 * 48 + 14 + octal_sum(size) + 8 * 32 + 48;
-    put_octal(420, 7);
-    put_byte(0);
-    put_octal(0, 7);
-    put_byte(0);
-    put_octal(0, 7);
-    put_byte(0);
-    put_octal(size, 11);
-    put_byte(0);
-    put_octal(0, 11);
-    put_byte(0);
-    put_octal(sum, 6);
-    put_byte(0);
-    put_byte(32);
-    put_byte(48);
-    put_zeros(355);
-    for i in 0..size {
+pub fn put_out() {
+    for i in 0..OUT_END.get() {
         put_byte(OUT.at(i) as usize);
     }
-    put_zeros((512 - size % 512) % 512);
     OUT_END.set(0);
 }

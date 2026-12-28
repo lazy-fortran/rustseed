@@ -1,10 +1,12 @@
-// R3: translates Rust to C
+// R3: translates Rust to assembly
+mod assembly;
 mod builtin;
 mod calls;
 mod captures;
 mod check;
 mod code;
 mod collect;
+mod convention;
 mod drops;
 mod emit;
 mod host;
@@ -19,21 +21,25 @@ mod macros;
 mod memory;
 mod parse;
 mod patterns;
-mod prelude;
 mod probe;
 mod programs;
 mod reals;
+mod registers;
 mod resolve;
+mod shorten;
+mod steps;
 mod text;
 mod traits;
 mod tree;
 mod types;
+use assembly::*;
 use builtin::*;
 use calls::*;
 use captures::*;
 use check::*;
 use code::*;
 use collect::*;
+use convention::*;
 use drops::*;
 use emit::*;
 use host::*;
@@ -48,11 +54,13 @@ use macros::*;
 use memory::*;
 use parse::*;
 use patterns::*;
-use prelude::*;
 use probe::*;
 use programs::*;
 use reals::*;
+use registers::*;
 use resolve::*;
+use shorten::*;
+use steps::*;
 use text::*;
 use traits::*;
 use tree::*;
@@ -175,6 +183,9 @@ fn main() {
         say(b" nodes, ");
         say_number(DEFINITIONS.get());
         say(b" definitions\n");
+    }
+    if WANTED.get() > 0 {
+        write_wanted(); // without what the macros make, names are unknown
     }
     ALL_READ.set(1);
     enter_language_items();

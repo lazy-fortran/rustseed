@@ -166,7 +166,8 @@ pub fn write_wanted() {
             }
         }
     }
-    out_file(intern(b"wanted"));
+    put_text(b"wanted\n");
+    put_out();
     say_number(WANTED.get());
     say(b" macros to run\n");
     stop(0);

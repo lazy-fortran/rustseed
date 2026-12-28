@@ -95,7 +95,7 @@ fn opposite(low: usize, high: usize) -> usize {
 }
 
 // Fills the bits above a signed number
-fn widened(form: usize, low: usize, high: usize) -> usize {
+pub fn widened(form: usize, low: usize, high: usize) -> usize {
     let width = width_of_form(form);
     HIGH.set(high);
     if width == 16 || !is_minus(form, low, high) {
@@ -185,7 +185,7 @@ fn compute_real(kind: usize, a: usize, b: usize, t: usize) -> usize {
     fail(b"constant: this operation with real numbers")
 }
 
-fn compute_two(kind: usize, form: usize, a: usize, a_high: usize, b: usize, b_high: usize) -> usize {
+pub fn compute_two(kind: usize, form: usize, a: usize, a_high: usize, b: usize, b_high: usize) -> usize {
     let signed = kind & R_SIGNED != 0;
     let k = kind & 15;
     if k == R_ADD {
@@ -243,7 +243,7 @@ fn compute_two(kind: usize, form: usize, a: usize, a_high: usize, b: usize, b_hi
     (smaller || k == R_LESS_EQUAL && same) as usize
 }
 
-fn is_real_form(form: usize) -> bool {
+pub fn is_real_form(form: usize) -> bool {
     form == M_F4 || form == M_F8
 }
 
@@ -481,8 +481,7 @@ fn run_call(r: usize) {
     RUN_FRAME.set(frame);
     run(f);
     RUN_FRAME.set(own);
-    let form = R_FORM.at(r) as usize;
-    if form != EMPTY && R_TO.at(r) != 0 && R_C.at(r) != Y_NEVER {
+    if form_of(R_C.at(r)) != EMPTY && R_TO.at(r) != 0 && R_C.at(r) != Y_NEVER {
         copy_data(address_of_operand(R_TO.at(r)), frame + VAR_PLACE.at(FUN_RESULT.at(f)), size_of(R_C.at(r)));
     }
     leave_frame(frame);

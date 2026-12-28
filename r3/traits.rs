@@ -751,6 +751,9 @@ pub fn choose(of_trait: usize, given: usize) -> usize {
         forget(mark);
     }
     if of_trait == T_SIZED.get() {
+        if k == Y_OPEN {
+            return BY_LANGUAGE; // a number of a type that is still open
+        }
         return NOTHING;
     }
     choose_impl(of_trait, of, arguments)

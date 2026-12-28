@@ -545,13 +545,18 @@ pub fn is_callable(t: usize) -> bool {
     k == Y_ITEM || k == Y_FUNCTION || k == Y_CLOSURE
 }
 
+// Calls the function whose address is x, of this type
+pub fn call_pointer(to: usize, t: usize, x: usize, arguments: usize, result: usize) {
+    step(R_CALL, first_of(t) & 1, to, x, arguments, result);
+}
+
 // Calls the function, pointer or closure at a place with separate arguments
 pub fn call_value(to: usize, t: usize, x: usize, arguments: usize, result: usize) {
     let k = kind_of(t);
     if k == Y_ITEM {
         call_definition(to, first_of(t), second_of(t), arguments, result);
     } else if k == Y_FUNCTION {
-        call(to, kept(x, t), arguments, result);
+        call_pointer(to, t, kept(x, t), arguments, result);
     } else {
         let f = function(F_CLOSURE, first_of(t), second_of(t));
         call(to, function_operand(f), new_argument(address(x), Y_USIZE, arguments), result);

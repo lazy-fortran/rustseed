@@ -13,6 +13,10 @@ impl Callbacks for Settings {
         config.opts.debugging_opts.panic_abort_tests = true;
         // Cranelift does not put functions into each other, so this has to happen before it
         config.opts.debugging_opts.mir_opt_level.get_or_insert(3);
+        // The linker of this repository, next to this program. Cranelift makes the name of the assembler from its name: ras
+        if let (None, Ok(own)) = (&config.opts.cg.linker, std::env::current_exe()) {
+            config.opts.cg.linker = Some(own.with_file_name("rld")).filter(|path| path.exists());
+        }
     }
 }
 

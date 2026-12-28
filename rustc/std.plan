@@ -38,6 +38,9 @@ cfg feature=rustc-dep-of-std
 cfg feature=unstable
 extern core core
 cfg feature=no-asm
+crate system system 2018 system/lib.rs
+cfg r3
+extern core core
 crate libc libc 2015 vendor/libc/src/lib.rs
 cfg feature=rustc-dep-of-std
 cfg feature=align

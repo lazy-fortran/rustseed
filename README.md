@@ -6,13 +6,23 @@ A Rust compiler that builds itself from a few bytes, on the way to rustc.
 |---|---|---|---|
 | [fortseed](https://github.com/lazy-fortran/fortseed): seed, A1, A2, F0 | bytes, assembly | the Fortran of F0 | runs on three processors |
 | R1, [r1.f90](r1.f90) | Fortran of F0, 3,400 tokens and the common 5,200 | the Rust of `r2.rs` | runs, builds R2 |
-| R2, [r2.rs](r2.rs) | Rust, 14,800 tokens | a subset of Rust, itself | runs, translates itself |
-| R3 … | Rust | what rustc needs | open |
-| rustc, downloaded | Rust | Rust | |
+| R2, [r2.rs](r2.rs) | Rust, 16,600 tokens | a subset of Rust, itself, R3 | runs, translates itself |
+| R3, [r3/](r3) | the Rust of R2, 25,800 lines | Rust 1.54, itself | runs on x86-64, translates itself, rustc 1.54 and cargo |
+| rustc 1.54, downloaded | Rust | Rust | translates itself to the same bytes |
+| rustc 1.55 … 1.100 | Rust | Rust | each one is built by the one before, at work |
 
-rustc is written in Rust, but its usual back end LLVM is C++. The back end [Cranelift](https://github.com/rust-lang/rustc_codegen_cranelift) is written in Rust,
-so this path needs no C++. [mrustc](https://github.com/thepowersgang/mrustc), a Rust compiler in 1.14 million tokens of C++, builds rustc 1.90. Built by the GCC of
-[cseed](https://github.com/lazy-fortran/cseed), it can later confirm the result in a second way.
+No compiler, assembler, linker or library in C or C++ takes part. What rustc usually takes from them is Rust here too:
+
+| Usually | Here |
+|---|---|
+| LLVM | [Cranelift](https://github.com/rust-lang/rustc_codegen_cranelift), Rust, part of the source of rustc |
+| the C library | [system/](system), 3,600 lines of Rust on the calls of the Linux kernel, with its loader for libraries |
+| linker | [linker/](linker), 1,200 lines of Rust |
+| assembler | [assembler/](assembler), 900 lines of Rust, for the instructions that packages of rustc contain |
+| curl, libgit2, OpenSSL for `cargo` | [rustc/no_network.rs](rustc/no_network.rs): `cargo` works from downloaded files, not yet over the network |
+| zlib | the package miniz_oxide, Rust |
+
+What no such language can express, for example the instruction that calls the kernel, is assembly in [r3/x86_64.a2](r3/x86_64.a2) or a few bytes in [system/processor.rs](system/processor.rs).
 
 ## R1
 
@@ -22,29 +32,43 @@ with the function. That `usize`, `i64` and `u8` agree and that references are us
 
 ## R2
 
-It knows `usize`, `i64`, `bool`, `i32` and `u8` as elements, arrays, `struct`, functions, constants, `if`, `while`, `loop`, `for` over a range and `match` with numbers. References and slices exist only as arguments, so none
+It knows `usize`, `i64`, `bool`, `i32` and `u8` as elements, arrays, `struct`, functions, constants, `if`, `while`, `loop`, `for` over a range and `match` with numbers. References exist only as arguments, so none
 can outlive its value. Every index and division is checked. It accepts the use of a variable without a value, which rustc rejects.
+
+R3 also uses global tables, `static NAME: Table<LENGTH>`, with `NAME.at(i)` and `NAME.put(i, value)`. For R2 they are a part of the language, for rustc [r3/host.rs](r3/host.rs) describes them.
+
+## R3
+
+It translates a whole program at once: all crates from `core` on, with type inference, traits, generics, closures, patterns, `macro_rules`, constant functions and layouts by the rules of rustc.
+Borrowing is not checked, since rustc checks the same sources later. A panic ends the program without unwinding. All 12.8 million tokens of rustc take 20 seconds.
+
+- Input is a `tar` archive. Its first file, the plan, lists the crates with their settings, as in [rustc/](rustc). Output is assembly for A2 of [fortseed](https://github.com/lazy-fortran/fortseed).
+- Functions are put into each other, constants and values are passed on, and variables that are used often are in registers. `extern "C"` has the convention of C.
+- Procedural macros are programs that rustc loads while it translates. R3 instead stops with a list of their uses. The program [rustc/macros.rs](rustc/macros.rs), which R3 has translated before, holds the unchanged macros of rustc and its
+  packages and writes the results, and R3 starts again with them.
+- Four packages write a part of their source when they are built. R3 translates these programs too, and they run before.
+- The instructions of a processor for vectors are left out.
+
+[rustc/main.rs](rustc/main.rs) is the main program, with Cranelift built in. [rustc/crypto_hash.rs](rustc/crypto_hash.rs) and [rustc/no_network.rs](rustc/no_network.rs) stand for packages of `cargo` that need C. All other source of rustc and
+`cargo` is unchanged.
+
+## rustc 1.54
+
+`make rustc` translates rustc 1.54, `cargo` and the linker with R3. This rustc then translates its library and `system/`, and the linker makes programs from them.
 
 ## Run it
 
 ```sh
 make -j4 test                 # for this computer: x86-64, ARM64 (aarch64) or RISC-V (riscv64)
 make -j4 test ARCH=riscv64    # for another processor, with qemu-user
+make -j8 r3                   # R3 and its tests, on x86-64
+make -j8 rustc                # rustc 1.54, cargo and linker below build/made/1.54.0
 ```
 
 The Makefile downloads [fortseed](https://github.com/lazy-fortran/fortseed) at a fixed commit. It builds R1, R2 and R2 with itself. The test also builds R2 with rustc. That one has to write the same
 bytes, so a hidden error in one of the two ways would show. `tests/` holds programs, in `tests/r1/` those for R1, whose output comes from rustc (`NAME.expected`), and programs that must be rejected or stopped.
 
-## Plan
-
-1. Done: R1.
-2. Choose the version of rustc: the oldest one that Cranelift can serve. Count in its source and in the library `core` which parts of Rust they use, and how often.
-3. The next files in the order of that count, expected: several structs and references as values, enums and `match` on them, `impl`, generics, traits, `Box` and `Vec`, closures, `macro_rules`, modules and
-   crates. Each file is written in the Rust that the files before it translate.
-4. `core` and `alloc`, then `std`, then the crates of rustc. Borrowing is not checked on the way, since rustc checks the same sources.
-5. rustc translates itself, and the result is compared with the released one and with the way through mrustc.
-
-Open: procedural macros, which rustc loads as programs while it translates, and the crates outside of rustc.
+Open: R3 on ARM64 and RISC-V, and the comparison with [mrustc](https://github.com/thepowersgang/mrustc), a Rust compiler in C++ that builds rustc 1.90.
 
 Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them). MIT licence.
 

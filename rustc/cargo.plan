@@ -490,17 +490,26 @@ extern core core
 extern alloc alloc
 extern std std
 extern cfg_if cfg_if
+crate adler adler 2015 vendor/adler-0.2.3/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate miniz_oxide miniz_oxide 2018 vendor/miniz_oxide-0.4.0/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern adler adler
 crate flate2 flate2 2018 vendor/flate2-1.0.16/src/lib.rs
-cfg feature=any_zlib
-cfg feature=libz-sys
-cfg feature=zlib
+cfg feature=default
+cfg feature=miniz_oxide
+cfg feature=rust_backend
+extern miniz_oxide miniz_oxide
 extern core core
 extern alloc alloc
 extern std std
 extern cfg_if cfg_if
 extern crc32fast crc32fast
 extern libc libc_0_2_93
-extern libz_sys libz_sys
 crate libgit2_sys libgit2_sys 2018 vendor/libgit2-sys/lib.rs
 extern core core
 extern alloc alloc
@@ -516,11 +525,8 @@ extern libc libc_0_2_93
 extern libgit2_sys libgit2_sys
 extern log log
 extern url url
-crate git2_curl git2_curl 2018 rustc/git2_curl.rs
+crate git2_curl git2_curl 2018 rustc/no_network.rs
 extern core core
-extern alloc alloc
-extern std std
-extern curl curl
 crate glob glob 2015 vendor/glob/src/lib.rs
 extern core core
 extern alloc alloc

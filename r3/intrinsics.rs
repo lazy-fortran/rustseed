@@ -1,7 +1,7 @@
 // The functions that only the compiler knows: "rust-intrinsic"
 use crate::*;
 
-// Helpers that are written in C and that a run of the compiler does itself
+// Helpers of the runtime, which a run of the compiler does itself
 pub const H_ABORT: usize = 1;
 pub const H_ONES: usize = 2; // number of ones
 pub const H_LEADING: usize = 3; // zeros in front
@@ -150,12 +150,16 @@ fn atomic(to: usize, name: usize, list: usize, arguments: usize, result: usize) 
     }
     if starts_with(name, b"atomic_load") {
         move_fresh(to, pointed_by(arg(0), t), t);
-        help(0, H_BARRIER, 0, unit());
+        if !ends(name, b"relaxed") && !ends(name, b"unordered") {
+            help(0, H_BARRIER, 0, unit());
+        }
         return;
     }
     if starts_with(name, b"atomic_store") {
         if ends(name, b"relaxed") || ends(name, b"rel") || ends(name, b"unordered") {
-            help(0, H_BARRIER, 0, unit());
+            if ends(name, b"rel") {
+                help(0, H_BARRIER, 0, unit());
+            }
             move_fresh(pointed_by(arg(0), t), arg(1), t);
         } else {
             help(variable(new_variable(t)), H_SWAP, arguments, t);
@@ -221,7 +225,7 @@ pub fn location_data(place: usize) -> usize {
     address(new_operand(X_DATA, 0, at))
 }
 
-// A function of the C library with real numbers
+// A function with real numbers that the program defines under this name
 fn call_named(to: usize, name: &[u8], t: usize, count: usize) {
     name_text(name);
     if t == Y_F32 {
@@ -377,7 +381,8 @@ pub fn lower_intrinsic(to: usize, d: usize, list: usize, arguments: usize, resul
     } else if is_name(name, b"offset") || is_name(name, b"arith_offset") {
         moved_pointer(to, t);
     } else if is_name(name, b"copy_nonoverlapping") || is_name(name, b"copy") {
-        step(R_COPY, 0, arg(1), arg(0), bytes_of(arg(2), t), 0);
+        // the form says that both places do not overlap
+        step(R_COPY, is_name(name, b"copy_nonoverlapping") as usize, arg(1), arg(0), bytes_of(arg(2), t), 0);
     } else if is_name(name, b"volatile_copy_nonoverlapping_memory") || is_name(name, b"volatile_copy_memory") {
         step(R_COPY, 0, arg(0), arg(1), bytes_of(arg(2), t), 0);
     } else if is_name(name, b"write_bytes") || is_name(name, b"volatile_set_memory") {
@@ -433,7 +438,7 @@ pub fn lower_intrinsic(to: usize, d: usize, list: usize, arguments: usize, resul
     } else if is_name(name, b"ptr_guaranteed_ne") {
         step(R_DIFFERENT, M_8, to, arg(0), arg(1), 0);
     } else if (ends(name, b"f32") || ends(name, b"f64")) && real_function(to, name, result) {
-        // a function of the C library
+        // done
     } else {
         // the vector operations of the processor: nothing here chooses them
         help(0, H_ABORT, 0, unit());

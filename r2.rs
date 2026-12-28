@@ -1,8 +1,8 @@
 // R2: translates a subset of Rust to A2. Written in this subset.
 //
 // In the subset: usize, i64, bool, i32 and u8 as elements, arrays, structs, functions, constants, if, while, loop, for over a range,
-// match with numbers. References to a struct and slices exist only as arguments. Without: heap, traits, generics, closures, enums,
-// lifetimes, macros. No reference is ever stored, so none can outlive its value, and the rules of the borrow checker for two
+// match with numbers, global tables (static Table, Bytes, Wide and Number, see r3/host.rs). References to a struct and slices exist
+// only as arguments. Without: heap, traits, generics, closures, enums, lifetimes, macros. No reference is ever stored, so none can outlive its value, and the rules of the borrow checker for two
 // references at the same time, which R2 does not check, are not needed for the safety of memory. rustc checks them.
 // Every index and every division is checked.
 //
