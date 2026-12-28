@@ -2,6 +2,13 @@
 
 rustc 1.100, the current Rust compiler, and `cargo`, built from a few bytes and in pure Rust. No other Rust compiler and no C are needed.
 
+```sh
+make -j8 rustc cargo    # Linux on x86-64, about half an hour with 16 threads
+```
+
+The way starts with a program of 107 bytes that a person can check, the seed. Under Linux a second one of 463 bytes starts it. A1 and A2 are assemblers, each written in the language of the one before.
+F0 is a compiler for a small part of Fortran, the first language above assembly and the common start for [compilers of several languages](https://github.com/lazy-fortran/fortseed). R1, R2 and R3 are compilers for growing parts of Rust.
+
 | Step | Written in | Translates | State |
 |---|---|---|---|
 | [fortseed](https://github.com/lazy-fortran/fortseed): seed, A1, A2, F0 | bytes, assembly | the Fortran of F0 | runs on three processors |
@@ -10,7 +17,7 @@ rustc 1.100, the current Rust compiler, and `cargo`, built from a few bytes and 
 | R3, [r3/](r3) | the Rust of R2, 28,600 lines | the Rust of rustc 1.100, itself | translates itself on x86-64 and ARM64, and on x86-64 rustc |
 | rustc 1.100, downloaded | Rust | Rust | builds its library, `cargo` and itself |
 
-No compiler, assembler, linker or library in C or C++ takes part. What rustc usually takes from them is Rust here too:
+No compiler, assembler, linker or library in C or C++ takes part. The kernel, `make`, the shell and tools such as `tar` do, but they translate nothing. What rustc usually takes from C and C++ is Rust here too:
 
 | Usually | Here |
 |---|---|
@@ -21,9 +28,36 @@ No compiler, assembler, linker or library in C or C++ takes part. What rustc usu
 | curl and OpenSSL for `cargo` | [network/](network), 1,700 lines of Rust with the package rustls |
 | libgit2, SQLite for `cargo` | left out, [network/absent.rs](network/absent.rs): no packages from repositories of git, no record of the last use of files |
 | zlib | the package miniz_oxide, Rust |
-| `cargo`, which builds rustc | [builder/](builder), 200 lines of Rust, for the first two builds |
+| `cargo`, which builds rustc | [builder/](builder), 200 lines of Rust. The `cargo` that it builds can build other programs |
 
 What no such language can express, for example the instruction that calls the kernel, is assembly in [r3/x86_64.a2](r3/x86_64.a2), [r3/aarch64.a2](r3/aarch64.a2) and [r3/common.a2](r3/common.a2) or a few bytes in [system/processor.rs](system/processor.rs).
+
+## Run it
+
+These three steps lead to the compiler, on x86-64. Each one builds what it needs and is missing.
+
+```sh
+make -j8 rustc    # rustc 1.100 with its library, and tests, in build/made/2: 25 minutes with 16 threads
+make -j8 cargo    # cargo, in build/made/2/bin: 6 minutes
+make -j8 same     # the proof: rustc once more, and everything compared with rustc/hashes: 10 minutes
+```
+
+Linux, `make`, a shell with its usual tools, `curl`, `xz` and `git` are needed, 20 GB on the disk and 10 GB of free memory. `make JOBS=4 rustc` starts at most 4 translations at the same time instead of one for each thread. The peak of the memory is R3 and stays. Then
+
+```sh
+export PATH=$PWD/build/made/2/bin:$PATH
+cargo new --vcs none /tmp/hello
+cargo run --manifest-path /tmp/hello/Cargo.toml
+```
+
+The other targets are for work on this project. They compare with an existing rustc, which has to be installed for them.
+
+```sh
+make -j4 test                 # R1 and R2, on x86-64, ARM64 (aarch64) or RISC-V (riscv64), with gfortran
+make -j4 test ARCH=riscv64    # for another processor, with qemu-user
+make -j8 r3                   # R3 and its tests, on x86-64 or with ARCH=aarch64
+make -j8 network              # the network of cargo and its test, with cargo and openssl
+```
 
 ## R1
 
@@ -41,7 +75,7 @@ R3 also uses global tables, `static NAME: Table<LENGTH>`, with `NAME.at(i)` and 
 ## R3
 
 It translates a whole program at once: all crates from `core` on, with type inference, traits, generics, closures, patterns, `macro_rules`, constant functions, `gen` blocks and layouts by the rules of rustc.
-Borrowing is not checked, since rustc checks the same sources later. A panic ends the program without unwinding. The 29 million tokens of rustc and its packages take 5 minutes and 7.3 GB of memory.
+Borrowing is not checked, since rustc checks the same sources later. A panic ends the program without unwinding. The 29 million tokens of rustc and its packages take 5 minutes and 9.3 GB of memory.
 
 - Input is a `tar` archive. Its first file, the plan, lists the crates with their settings, as in [rustc/](rustc). Output is assembly for A2 of [fortseed](https://github.com/lazy-fortran/fortseed).
 - Functions are put into each other, constants and values are passed on, and variables that are used often are in registers. `extern "C"` has the convention of C.
@@ -63,7 +97,7 @@ unchanged. A line `# ...` in a list is a remark.
 R3 makes the first rustc, the linker, the assembler and the builder. The builder calls rustc for one crate after the other, several at a time. So rustc builds its library, and then itself, `cargo` with the same library, and itself again.
 
 R3 and Cranelift share no code. The first rustc is the work of R3, the second that of Cranelift in the first, the third that of Cranelift in the second. The second and the third are the same bytes.
-Another way to it starts with the official rustc, which contains LLVM. The rustc that it makes from the same source builds the same library and the same rustc, byte for byte. So neither R3 nor the official rustc adds anything.
+On 28 December 2026 we also started from the official rustc, which contains LLVM. The rustc that it makes from the same source built the same library and the same rustc, byte for byte. No target of the Makefile repeats this. So neither R3 nor the official rustc adds anything.
 
 This rustc differs from the official one:
 
@@ -81,23 +115,7 @@ the cipher ChaCha20-Poly1305, the key exchange X25519, and signatures by RSA and
 - TLS 1.2, AES, HTTP/2, proxies and compressed answers are missing.
 - git is missing, so `cargo new` needs `--vcs none`.
 
-## Run it
-
-```sh
-make -j4 test                 # for this computer: x86-64, ARM64 (aarch64) or RISC-V (riscv64)
-make -j4 test ARCH=riscv64    # for another processor, with qemu-user
-make -j8 r3                   # R3 and its tests, on x86-64 or with ARCH=aarch64
-make rustc                    # rustc 1.100 with its library and the test programs, in build/made/2: 25 minutes with 16 threads
-make cargo                    # cargo in build/made/2/bin: 6 minutes
-make same                     # rustc once more, and everything compared with rustc/hashes: 10 minutes
-make -j8 network              # the library for cargo's network and its test, by an existing cargo
-```
-
-Linux, `make`, a shell with its usual tools, `curl`, `xz` and `git` are needed, 8 GB of memory and 20 GB on the disk. `make JOBS=4 rustc` starts fewer translations at the same time. Then
-
-```sh
-PATH=$PWD/build/made/2/bin:$PATH cargo run --manifest-path my-program/Cargo.toml
-```
+## Tests
 
 The Makefile downloads [fortseed](https://github.com/lazy-fortran/fortseed) at a fixed commit. It builds R1, R2 and R2 with itself. The test also builds R2 with rustc. That one has to write the same
 bytes, so a hidden error in one of the two ways would show. `tests/` holds programs, in `tests/r1/` those for R1, whose output comes from rustc (`NAME.expected`), and programs that must be rejected or stopped. The 32 programs in `tests/r3/` are translated by R3
@@ -105,7 +123,7 @@ and later by the rustc that it leads to.
 
 Open: R3 on RISC-V, rustc on ARM64 and RISC-V.
 
-Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them). Plan for the first release: [docs/plan.md](docs/plan.md).
+Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them). State and plan: [docs/plan.md](docs/plan.md).
 
 Licensed under [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), the licences of Rust, as you like (`MIT OR Apache-2.0`). MIT applies unless you choose the other one.
 

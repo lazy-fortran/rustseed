@@ -1,4 +1,4 @@
-# Plan for the first release
+# State and plan
 
 Goal: from a few bytes to the current Rust compiler, in few steps that everyone can repeat, with nothing written in C or C++ among the compilers, assemblers, linkers and libraries.
 
@@ -6,17 +6,17 @@ Goal: from a few bytes to the current Rust compiler, in few steps that everyone 
 
 Every rustc is made to be built by the version before it. R3 instead knows the Rust of 1.100 and translates that rustc directly.
 
-| | Step | Finished when |
+| | Step | State |
 |---|---|---|
-| 1 | R3 translates `core`, `alloc`, `std`, rustc with Cranelift, and rustc builds `cargo` | done on x86-64. On ARM64 R3 translates itself |
-| 2 | Proof | rustc 1.100 translates itself to the same bytes: done. The same source built by an installed rustc leads to these bytes too |
-| 3 | `cargo` with [network/](../network) | done: it fetches packages from crates.io and builds them |
-| 4 | One list of steps with program, input, output and hash, and a program that runs and checks it | one command does everything on a fresh Linux, a second computer gets the same hashes, and time, memory and disk space are measured |
-| 5 | [Website](https://lazy-fortran.github.io/seed/) with the steps, their sources and hashes, the commands and the downloads | done up to R2: an emulator in the browser runs the real seed with the same hashes. The steps behind R2 follow with the release |
-| 6 | Release: tag, source archive, hashes, notes | the archive builds without this repository |
-| 7 | Crate | `cargo package` works, and people from outside have tried it. Its publication is a decision of its own |
+| 1 | R3 translates `core`, `alloc`, `std` and rustc with Cranelift, and rustc builds `cargo` | done on x86-64. On ARM64 R3 translates itself |
+| 2 | Proof: rustc 1.100 translates itself to the same bytes, and the same source built by the official rustc leads to these bytes too | done |
+| 3 | `cargo` with [network/](../network) fetches packages from crates.io and builds them | done |
+| 4 | `make rustc cargo same` does everything on a fresh Linux, and a second computer gets the same hashes | done on one computer. The workflow [rustc](../.github/workflows/rustc.yml) repeats it on one of GitHub |
+| 5 | [Website](https://lazy-fortran.github.io/seed/) with the steps, their sources and hashes, the commands and the downloads | done. In the browser an emulator runs the real seed up to R2, with the same hashes |
+| 6 | Release with tag, source archive and hashes. The archive builds without this repository | done, 1.0.0 |
+| 7 | [Crate](../crate) that contains the sources and starts the build | `cargo package` works. It is not published |
 
-After the release: R3 on RISC-V and in the browser, rustc on ARM64, and the start on a computer without an operating system.
+Next: R3 on RISC-V and in the browser, rustc on ARM64, and the start on a computer without an operating system.
 
 ## Limits
 

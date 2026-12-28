@@ -5,7 +5,7 @@ R3 := r3/main.rs $(sort $(filter-out r3/main.rs r3/host.rs,$(wildcard r3/*.rs)))
 X := build/rustc-$(VERSION)-src
 O := build/made$(if $(filter x86_64,$(ARCH)),,-$(ARCH))
 A := $(abspath $O)
-JOBS ?= 16
+JOBS ?= $(shell nproc)
 # Programs of R3 start without the starter
 QEMU := $(if $(filter $(ARCH),$(HOST)),,qemu-$(ARCH))
 

@@ -15,7 +15,7 @@ fn main() {
     let mut words: Vec<String> = std::env::args().skip(1).collect();
     if words.is_empty() || words[0].starts_with('-') {
         println!("rustseed FOLDER [r3 | rustc | cargo | same]...");
-        println!("Builds rustc and cargo below FOLDER, from the seed on. This takes an hour, 8 GB of memory and 20 GB on the disk.");
+        println!("Builds rustc and cargo below FOLDER, from the seed on. This takes half an hour with 16 threads, 10 GB of free memory and 20 GB on the disk.");
         return;
     }
     if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
