@@ -1,0 +1,2659 @@
+// The types in a body
+use crate::*;
+
+// ------ Variables
+
+pub const MAX_LOCALS: usize = 20000000;
+pub static LOCALS: Number = Number::new();
+pub static LO_NAME: Table<MAX_LOCALS> = Table::new();
+static LO_CONTEXT: Table<MAX_LOCALS> = Table::new();
+pub static LO_TYPE: Table<MAX_LOCALS> = Table::new();
+pub static LO_MODE: Bytes<MAX_LOCALS> = Bytes::new(); // 0 by value, 1 ref, 2 ref mut
+pub static LO_OWNER: Table<MAX_LOCALS> = Table::new(); // the closure or function whose variable it is
+pub static LO_MUTABLE: Bytes<MAX_LOCALS> = Bytes::new();
+
+const MAX_SCOPE: usize = 1000000;
+static SCOPE: Table<MAX_SCOPE> = Table::new();
+static SCOPES: Number = Number::new();
+static SCOPE_START: Number = Number::new(); // of the body at work
+
+fn new_local(name: usize, context: usize, t: usize) -> usize {
+    let l = LOCALS.next() + 1;
+    limit(l, MAX_LOCALS);
+    LO_NAME.put(l, name);
+    LO_CONTEXT.put(l, context);
+    LO_TYPE.put(l, t);
+    LO_MODE.put(l, 0);
+    LO_OWNER.put(l, BODY.get());
+    LO_MUTABLE.put(l, 0);
+    limit(SCOPES.get(), MAX_SCOPE);
+    SCOPE.put(SCOPES.next(), l);
+    l
+}
+
+fn find_local(name: usize, context: usize) -> usize {
+    let mut c = context;
+    loop {
+        let mut i = SCOPES.get();
+        while i > SCOPE_START.get() {
+            i -= 1;
+            let l = SCOPE.at(i);
+            if LO_NAME.at(l) == name && LO_CONTEXT.at(l) == c {
+                return l;
+            }
+        }
+        if c == 0 {
+            return 0;
+        }
+        c = parent_context(c);
+    }
+}
+
+// ------ State of the body at work
+
+pub static BODY: Number = Number::new(); // function, constant or closure
+static RESULT: Number = Number::new(); // its result type
+static DIVERGES: Number = Number::new(); // 1 behind something that never ends
+const MAX_LOOPS: usize = 100000;
+static LOOPS: Number = Number::new();
+static LOOP_START: Number = Number::new();
+static LOOP_LABEL: Table<MAX_LOOPS> = Table::new(); // token
+static LOOP_TYPE: Table<MAX_LOOPS> = Table::new(); // 0: while and for, which have no value
+static LOOP_BREAKS: Table<MAX_LOOPS> = Table::new();
+static LOOP_NODE: Table<MAX_LOOPS> = Table::new();
+
+const MAX_CHECKED: usize = 10000000;
+static CHECKED: Table<MAX_CHECKED> = Table::new(); // nodes whose types are to be completed at the end
+static CHECKS: Number = Number::new();
+
+pub fn set_type(n: usize, t: usize) {
+    N_TYPE.put(n, t);
+    limit(CHECKS.get(), MAX_CHECKED);
+    CHECKED.put(CHECKS.next(), n);
+}
+
+fn add_changes(e: usize, list: usize) {
+    if list == 0 {
+        return;
+    }
+    let mut c = list;
+    while c != 0 {
+        limit(CHECKS.get(), MAX_CHECKED);
+        CHECKED.put(CHECKS.next(), c);
+        c = N_NEXT.at(c);
+    }
+    N_CHANGE.put(e, join(N_CHANGE.at(e), list));
+}
+
+fn add_change(e: usize, kind: usize, mutable: usize, to: usize) {
+    add_changes(e, new_change(kind, mutable, to));
+}
+
+fn new_use(kind: usize, d: usize, arguments: usize) -> usize {
+    let n = new_node(USE, d, arguments, kind, 0);
+    limit(CHECKS.get(), MAX_CHECKED);
+    CHECKED.put(CHECKS.next(), n);
+    n
+}
+
+// The type of a value behind its conversions
+pub fn changed_type(e: usize) -> usize {
+    let mut c = N_CHANGE.at(e);
+    if c == 0 {
+        return N_TYPE.at(e);
+    }
+    while N_NEXT.at(c) != 0 {
+        c = N_NEXT.at(c);
+    }
+    N_TYPE.at(c)
+}
+
+fn settle() {
+    settle_waiting(FIRST_WAIT.get(), true);
+}
+
+static FIRST_WAIT: Number = Number::new();
+
+// The outermost part of a type, after everything that can be decided was decided
+fn known(t: usize) -> usize {
+    let of = shallow(t);
+    if kind_of(of) == Y_OPEN {
+        settle();
+        return shallow(of);
+    }
+    of
+}
+
+fn place(n: usize) {
+    if N_TOKEN.at(n) != 0 {
+        MESSAGE_PLACE.set(K_PLACE.at(N_TOKEN.at(n)));
+    }
+}
+
+fn mismatch(n: usize, from: usize, to: usize) -> ! {
+    place(n);
+    say_context(K_CONTEXT.at(N_TOKEN.at(n)));
+    say(b"found ");
+    say_type(resolved(from));
+    say(b", expected ");
+    say_type(resolved(to));
+    say(b"\n");
+    fail(b"types differ")
+}
+
+// ------ Conversions
+
+static CHANGED: Number = Number::new(); // list of changes of the last conversion
+
+fn pointee(t: usize) -> usize {
+    let k = kind_of(t);
+    if k == Y_REFER || k == Y_POINTER {
+        return shallow(first_of(t));
+    }
+    if k == Y_DEFINED && second_of(t) != 0 {
+        let p = shallow(list_at(second_of(t), 0));
+        if kind_of(p) == Y_REFER || kind_of(p) == Y_POINTER || kind_of(p) == Y_DEFINED && !is_unsized_target(p) {
+            return pointee(p);
+        }
+        return p;
+    }
+    0
+}
+
+fn is_unsized_target(t: usize) -> bool {
+    let k = kind_of(t);
+    k == Y_SLICE || k == Y_OBJECT || k == Y_DEFINED && !has_size(t)
+}
+
+// What from points to where to points to something without a size, as in Pin<Box<T>> and Pin<Box<dyn Trait>>
+fn source_of(from: usize, to: usize) -> usize {
+    let mut a = shallow(from);
+    let mut b = shallow(to);
+    loop {
+        if kind_of(a) == Y_REFER || kind_of(a) == Y_POINTER {
+            return shallow(first_of(a));
+        }
+        if kind_of(a) != Y_DEFINED || kind_of(b) != Y_DEFINED || first_of(a) != first_of(b) || second_of(a) == 0 {
+            return 0;
+        }
+        a = shallow(list_at(second_of(a), 0));
+        b = shallow(list_at(second_of(b), 0));
+        if is_unsized_target(b) {
+            return a;
+        }
+    }
+}
+
+// &[T; 3] to &[T], Box<T> to Box<dyn Trait>
+fn convert_unsized(from: usize, to: usize) -> bool {
+    let target = pointee(to);
+    if target == 0 || !is_unsized_target(target) {
+        return false;
+    }
+    let source = source_of(from, to);
+    if source == 0 || kind_of(source) == Y_OPEN || source == target {
+        return false;
+    }
+    let k = kind_of(from);
+    let l = kind_of(to);
+    if k == Y_DEFINED && (l != k || first_of(from) != first_of(to)) || k == Y_POINTER && l != Y_POINTER || l == Y_DEFINED && k != l {
+        return false;
+    }
+    let mark = mark_trail();
+    let waits = WAITING.get();
+    if k != Y_DEFINED {
+        if l == Y_REFER && second_of(to) == 1 && second_of(from) == 0 || l == Y_POINTER && second_of(to) == 1 && second_of(from) == 0 {
+            return false;
+        }
+        if can_unsize(source, target) && settle_waiting(waits, false) != NOTHING {
+            let mut list = 0;
+            if k == Y_REFER {
+                // borrowed anew
+                list = join(new_change(DEREFER, 0, source), new_change(BORROW, second_of(to), refer(source, second_of(to))));
+            }
+            CHANGED.set(join(list, new_change(UNSIZE, 0, to)));
+            return true;
+        }
+    } else {
+        let coerce = language(b"coerce_unsized");
+        if coerce != 0 {
+            let arguments = list_of_two(from, to);
+            if evaluate(coerce, arguments) != NOTHING {
+                require(coerce, arguments);
+                if settle_waiting(waits, false) != NOTHING {
+                    CHANGED.set(new_change(UNSIZE, 0, to));
+                    return true;
+                }
+            }
+        }
+    }
+    WAITING.set(waits);
+    forget(mark);
+    false
+}
+
+fn convert_reference(from: usize, to: usize) -> bool {
+    let mutable = second_of(to);
+    if mutable == 1 && second_of(from) == 0 {
+        return false;
+    }
+    let mut n = 1;
+    let mut of = first_of(from);
+    loop {
+        let mark = mark_trail();
+        if unify(refer(of, mutable), to) {
+            if n == 1 && second_of(from) == 0 {
+                CHANGED.set(0);
+                return true;
+            }
+            let list = deref_changes(from, n);
+            CHANGED.set(join(list, new_change(BORROW, mutable, to)));
+            return true;
+        }
+        forget(mark);
+        of = dereferred(of);
+        if of == 0 || n > 50 {
+            return false;
+        }
+        n += 1;
+    }
+}
+
+fn function_pointer(l: usize, d: usize) -> usize {
+    let mut form = 0;
+    if d != 0 && definition(d) == FUNCTION {
+        form = lower_form(D_NODE.at(d));
+    }
+    new_type(Y_FUNCTION, form, l, 0)
+}
+
+// Whether a value of type from can stand where to is expected. The changes go to CHANGED
+fn convert(first: usize, second: usize) -> bool {
+    CHANGED.set(0);
+    let from = known(first);
+    let to = shallow(second);
+    if from == to {
+        if kind_of(from) == Y_REFER && second_of(from) == 1 {
+            CHANGED.set(join(new_change(DEREFER, 0, first_of(from)), new_change(BORROW, 1, to)));
+        }
+        return true;
+    }
+    let k = kind_of(from);
+    let l = kind_of(to);
+    if k == Y_NEVER {
+        if l == Y_OPEN {
+            return unify(diverging_type(), to);
+        }
+        return true;
+    }
+    if k == Y_OPEN || l == Y_OPEN {
+        return unify(from, to);
+    }
+    if convert_unsized(from, to) {
+        return true;
+    }
+    CHANGED.set(0);
+    if l == Y_POINTER && (k == Y_REFER || k == Y_POINTER) {
+        if second_of(to) == 1 && second_of(from) == 0 {
+            return false;
+        }
+        if !unify(first_of(from), first_of(to)) {
+            return false;
+        }
+        if k == Y_REFER {
+            CHANGED.set(join(new_change(DEREFER, 0, first_of(from)), new_change(BORROW_RAW, second_of(to), to)));
+        } else if second_of(to) != second_of(from) {
+            CHANGED.set(new_change(SAME_BITS, 0, to));
+        }
+        return true;
+    }
+    if l == Y_REFER && k == Y_REFER {
+        return convert_reference(from, to);
+    }
+    if l == Y_FUNCTION && (k == Y_ITEM || k == Y_CLOSURE) {
+        let inputs = call_inputs(from);
+        if inputs == 0 {
+            return false;
+        }
+        let whole = with_result(second_of(inputs), CALL_RESULT.get());
+        if !unify_lists(whole, second_of(to)) {
+            return false;
+        }
+        CHANGED.set(new_change(FUNCTION_POINTER, 0, to));
+        return true;
+    }
+    if l == Y_FUNCTION && k == Y_FUNCTION {
+        return unify_lists(second_of(from), second_of(to));
+    }
+    unify(from, to)
+}
+
+fn with_result(l: usize, result: usize) -> usize {
+    let m = mark_list();
+    push_list(l);
+    push(result);
+    new_list(m)
+}
+
+fn try_convert(e: usize, from: usize, to: usize) -> bool {
+    let mark = mark_trail();
+    if convert(from, to) {
+        add_changes(e, CHANGED.get());
+        return true;
+    }
+    forget(mark);
+    false
+}
+
+fn convert_value(e: usize, from: usize, to: usize) {
+    if !try_convert(e, from, to) {
+        settle();
+        let x = normalize(resolved(from));
+        let y = normalize(resolved(to));
+        if !try_convert(e, x, y) {
+            mismatch(e, from, to);
+        }
+    }
+}
+
+// ------ What is expected of an expression
+const FREE: usize = 0;
+const HINT: usize = 1; // as in x as T: only for numbers
+const TARGET: usize = 3; // the value is converted to this type afterwards
+
+fn check_to(e: usize, to: usize) {
+    let t = check(e, to, TARGET);
+    convert_value(e, t, to);
+}
+
+fn check_free(e: usize) -> usize {
+    check(e, 0, FREE)
+}
+
+// Several values of which one becomes the result
+fn merge(before: usize, e: usize, t: usize, earlier: usize) -> usize {
+    if before == 0 {
+        return t;
+    }
+    let from = shallow(t);
+    let to = shallow(before);
+    if kind_of(from) == Y_NEVER {
+        return before;
+    }
+    if kind_of(to) == Y_NEVER {
+        return t;
+    }
+    if kind_of(from) == Y_OPEN && diverges(from) && kind_of(to) != Y_OPEN {
+        return before;
+    }
+    let k = kind_of(from);
+    let l = kind_of(to);
+    if (k == Y_ITEM || k == Y_CLOSURE) && (l == Y_ITEM || l == Y_CLOSURE) && from != to {
+        // two functions: both become pointers
+        let inputs = call_inputs(to);
+        let mut d = 0;
+        if l == Y_ITEM {
+            d = first_of(to);
+        }
+        let p = function_pointer(with_result(second_of(inputs), CALL_RESULT.get()), d);
+        if earlier != 0 {
+            convert_value(earlier, to, p);
+        }
+        if e != 0 {
+            convert_value(e, from, p);
+        }
+        return p;
+    }
+    if e == 0 {
+        if !unify(from, to) {
+            fail(b"types of the parts differ");
+        }
+        return before;
+    }
+    if try_convert(e, from, to) {
+        return before;
+    }
+    if earlier != 0 && try_convert(earlier, to, from) {
+        return t;
+    }
+    convert_value(e, from, to);
+    before
+}
+
+// ------ Names
+
+fn use_type(d: usize, arguments: usize) -> usize {
+    let k = definition(d);
+    if k == FUNCTION {
+        require_conditions(d, arguments);
+        return new_type(Y_ITEM, d, arguments, 0);
+    }
+    if k == CONSTANT || k == STATIC {
+        return normalize(put_in(type_of(d), arguments));
+    }
+    // a struct or variant with fields in brackets is a function
+    if D_OTHER.at(d) == TUPLE_FORM {
+        return new_type(Y_ITEM, d, arguments, 0);
+    }
+    defined(type_definition(d), arguments)
+}
+
+fn finish_use(e: usize, d: usize, arguments: usize) -> usize {
+    N_INFO.put(e, new_use(A_DEFINITION, d, arguments));
+    if definition(d) == CONSTANT && definition(D_PARENT.at(d)) == TRAIT {
+        require(D_PARENT.at(d), list_before(arguments, parameter_count(D_PARENT.at(d))));
+    }
+    use_type(d, arguments)
+}
+
+// T::name with the type known
+fn item_of_type(e: usize, t: usize, s: usize) -> usize {
+    let name = segment_name(s);
+    let of = known(t);
+    if kind_of(of) == Y_DEFINED && definition(first_of(of)) == ENUM {
+        let v = first_named(first_of(of), name);
+        if v != 0 && definition(v) == VARIANT {
+            return finish_use(e, v, second_of(of));
+        }
+    }
+    if !probe_item(of, name) {
+        say_type(resolved(of));
+        say(b"::");
+        say_name(name);
+        fail_at(N_TOKEN.at(s), b": unknown name");
+    }
+    let d = PICK_ITEM.get();
+    let owner = D_PARENT.at(d);
+    let outer = list_before(PICK_LIST.get(), parameter_count(owner));
+    require_owner(owner, outer);
+    let arguments = lower_arguments(d, s, outer);
+    finish_use(e, d, arguments)
+}
+
+fn require_owner(owner: usize, arguments: usize) {
+    if definition(owner) == TRAIT {
+        require(owner, arguments);
+    }
+}
+
+fn unknown_name(path: usize) -> ! {
+    say_context(K_CONTEXT.at(N_TOKEN.at(path)));
+    say_path(path);
+    fail_at(N_TOKEN.at(path), b": unknown name")
+}
+
+fn check_path(e: usize) -> usize {
+    let path = N_A.at(e);
+    if path == 0 {
+        return open_type(ANY); // _ on the left side
+    }
+    if N_B.at(path) != 0 {
+        let of = lower_type(N_B.at(path));
+        if N_C.at(path) == 0 {
+            return item_of_rest(e, of, N_A.at(path));
+        }
+        return check_qualified(e, path, of);
+    }
+    let first = N_A.at(path);
+    let name = segment_name(first);
+    let more = N_NEXT.at(first);
+    if N_D.at(path) == 0 && K_KIND.at(N_A.at(first)) as usize == NAME {
+        if more == 0 {
+            let l = find_local(name, K_CONTEXT.at(N_A.at(first)));
+            if l != 0 {
+                N_INFO.put(e, new_use(A_LOCAL, l, 0));
+                return LO_TYPE.at(l);
+            }
+            let p = find_parameter(OWNER.get(), name);
+            if p != 0 && has(p, IS_CONST) {
+                N_INFO.put(e, new_use(A_CONSTANT_PARAMETER, p, list_of(parameter_type(p))));
+                return type_of(p);
+            }
+        }
+        if name == W_SELF_TYPE {
+            let of = normalize(self_type(OWNER.get()));
+            if more == 0 {
+                // the struct Self as function or value
+                return finish_use(e, first_of(of), second_of(of));
+            }
+            return item_of_rest(e, of, more);
+        }
+        if more != 0 {
+            let p = find_parameter(OWNER.get(), name);
+            if p != 0 {
+                return item_of_rest(e, parameter_type(p), more);
+            }
+        }
+    }
+    let d = resolve(path, HERE.get(), VALUES);
+    if d == 0 {
+        unknown_name(path);
+    }
+    let rest = REST.get();
+    if rest != 0 {
+        if definition(d) == TRAIT {
+            let s = segment_before(path, rest);
+            let arguments = lower_arguments(d, s, list_of(open_type(ANY)));
+            return check_trait_item(e, d, arguments, rest);
+        }
+        let of = type_with_arguments(d, segment_before(path, rest), path);
+        return item_of_rest(e, of, rest);
+    }
+    let last = last_segment(path);
+    let k = definition(d);
+    if k == VARIANT {
+        // the arguments stand behind the enum or the variant
+        let mut s = last;
+        if N_C.at(last) == 0 && more != 0 {
+            s = segment_before(path, last);
+        }
+        return finish_use(e, d, lower_arguments(D_PARENT.at(d), s, 0));
+    }
+    if k == STRUCT || k == FUNCTION {
+        return finish_use(e, d, lower_arguments(d, last, 0));
+    }
+    finish_use(e, d, 0)
+}
+
+fn item_of_rest(e: usize, first: usize, rest: usize) -> usize {
+    let mut t = first;
+    let mut s = rest;
+    while N_NEXT.at(s) != 0 {
+        t = associated_of(resolved(t), segment_name(s), s);
+        s = N_NEXT.at(s);
+    }
+    item_of_type(e, t, s)
+}
+
+fn check_trait_item(e: usize, of_trait: usize, arguments: usize, s: usize) -> usize {
+    let d = member_of(of_trait, segment_name(s), VALUES);
+    if d == 0 {
+        // it may belong to a trait above
+        let mut q = bounds_above_trait(of_trait);
+        while q > 1 {
+            if Q_ITEM.at(q) == 0 && member_of(Q_TRAIT.at(q), segment_name(s), VALUES) != 0 {
+                return check_trait_item(e, Q_TRAIT.at(q), put_in_list(Q_LIST.at(q), arguments), s);
+            }
+            q = Q_NEXT.at(q);
+        }
+        fail_at(N_TOKEN.at(s), b"the trait has no such item");
+    }
+    require(of_trait, arguments);
+    let all = lower_arguments(d, s, arguments);
+    finish_use(e, d, all)
+}
+
+fn bounds_above_trait(d: usize) -> usize {
+    traits_above(d)
+}
+
+// <T as Trait>::name
+fn check_qualified(e: usize, path: usize, of: usize) -> usize {
+    let mut last = N_A.at(path);
+    for _i in 1..N_C.at(path) {
+        last = N_NEXT.at(last);
+    }
+    let item = N_NEXT.at(last);
+    N_NEXT.put(last, 0);
+    let d = resolve(path_without_self(path), HERE.get(), TYPES);
+    N_NEXT.put(last, item);
+    if d == 0 || definition(d) != TRAIT {
+        fail_at(N_TOKEN.at(path), b"unknown trait");
+    }
+    AS_WRITTEN.set(1);
+    let arguments = lower_arguments(d, last, list_of(of));
+    AS_WRITTEN.set(0);
+    if N_NEXT.at(item) != 0 {
+        let member = member_of(d, segment_name(item), TYPES);
+        let t = normalize(new_type(Y_ASSOCIATED, member, arguments, 0));
+        return item_of_rest(e, t, N_NEXT.at(item));
+    }
+    check_trait_item(e, d, arguments, item)
+}
+
+// The struct, union or variant that a path names, as a USE node
+fn case_of(path: usize) -> usize {
+    let first = N_A.at(path);
+    let name = segment_name(first);
+    if N_B.at(path) != 0 || N_D.at(path) == 0 && (name == W_SELF_TYPE || find_parameter(OWNER.get(), name) != 0) {
+        let mut of = 0;
+        let mut rest = N_NEXT.at(first);
+        if N_B.at(path) != 0 {
+            let n = new_node(T_PATH, path, 0, 0, N_TOKEN.at(path));
+            of = lower_type(n);
+            rest = 0;
+        } else {
+            of = normalize(self_type(OWNER.get()));
+        }
+        while rest != 0 {
+            let t = known(of);
+            if kind_of(t) == Y_DEFINED {
+                let v = first_named(first_of(t), segment_name(rest));
+                if v != 0 && definition(v) == VARIANT {
+                    return new_use(A_DEFINITION, v, second_of(t));
+                }
+            }
+            of = associated_of(t, segment_name(rest), rest);
+            rest = N_NEXT.at(rest);
+        }
+        let t = known(of);
+        return new_use(A_DEFINITION, first_of(t), second_of(t));
+    }
+    let d = resolve(path, HERE.get(), TYPES);
+    if d == 0 {
+        unknown_name(path);
+    }
+    let rest = REST.get();
+    if rest != 0 {
+        // Alias::Variant
+        let of = known(type_with_arguments(d, segment_before(path, rest), path));
+        if kind_of(of) == Y_DEFINED {
+            let v = first_named(first_of(of), segment_name(rest));
+            if v != 0 && definition(v) == VARIANT {
+                return new_use(A_DEFINITION, v, second_of(of));
+            }
+        }
+        let t = known(associated_of(of, segment_name(rest), rest));
+        return new_use(A_DEFINITION, first_of(t), second_of(t));
+    }
+    let last = last_segment(path);
+    if definition(d) == VARIANT {
+        let mut s = last;
+        if N_C.at(last) == 0 && N_NEXT.at(first) != 0 {
+            s = segment_before(path, last);
+        }
+        return new_use(A_DEFINITION, d, lower_arguments(D_PARENT.at(d), s, 0));
+    }
+    let of = known(type_with_arguments(d, last, path));
+    if kind_of(of) != Y_DEFINED {
+        fail_at(N_TOKEN.at(path), b"struct expected");
+    }
+    new_use(A_DEFINITION, first_of(of), second_of(of))
+}
+
+fn type_of_use(u: usize) -> usize {
+    defined(type_definition(N_A.at(u)), N_B.at(u))
+}
+
+pub fn field_type(f: usize, arguments: usize) -> usize {
+    normalize(put_in(type_of(f), arguments))
+}
+
+// ------ Patterns
+
+static PATTERN_START: Number = Number::new(); // variables of the pattern at work begin here in SCOPE
+
+fn bind_name(p: usize, t: usize, mode: usize) {
+    let token = N_A.at(p);
+    let name = K_VALUE.at(token);
+    let context = K_CONTEXT.at(token);
+    let written = N_B.at(p);
+    let mut of_mode = mode;
+    if written & 1 != 0 {
+        of_mode = 1 + written / 2;
+    }
+    let mut of = t;
+    if of_mode != 0 {
+        of = refer(t, of_mode - 1);
+    }
+    for i in PATTERN_START.get()..SCOPES.get() {
+        let l = SCOPE.at(i);
+        if LO_NAME.at(l) == name && LO_CONTEXT.at(l) == context {
+            // the same variable in another case of |
+            if !unify(LO_TYPE.at(l), of) {
+                mismatch(p, of, LO_TYPE.at(l));
+            }
+            N_INFO.put(p, l);
+            return;
+        }
+    }
+    let l = new_local(name, context, of);
+    LO_MODE.put(l, of_mode as u8);
+    if written == 2 {
+        LO_MUTABLE.put(l, 1);
+    }
+    N_INFO.put(p, l);
+}
+
+// A single name can be a constant or a variant without fields
+fn named_value(p: usize) -> usize {
+    if N_B.at(p) != 0 || N_C.at(p) != 0 {
+        return 0;
+    }
+    let d = resolve_name(K_VALUE.at(N_A.at(p)), HERE.get(), VALUES);
+    if d == 0 {
+        return 0;
+    }
+    let k = definition(d);
+    if k == CONSTANT || k == STATIC || (k == STRUCT || k == VARIANT) && D_OTHER.at(d) == UNIT_FORM {
+        return d;
+    }
+    0
+}
+
+fn pattern_values(list: usize) -> usize {
+    let mut n = 0;
+    let mut p = list;
+    while p != 0 {
+        if !is_rest(p) {
+            n += 1;
+        }
+        p = N_NEXT.at(p);
+    }
+    n
+}
+
+pub fn is_rest(p: usize) -> bool {
+    node(p) == P_REST || node(p) == P_BIND && N_C.at(p) != 0 && node(N_C.at(p)) == P_REST
+}
+
+fn check_pattern_list(list: usize, types: usize, mode: usize) {
+    let total = list_count(types);
+    let given = pattern_values(list);
+    let mut i = 0;
+    let mut p = list;
+    if given > total {
+        fail_at(N_TOKEN.at(list), b"too many patterns");
+    }
+    while p != 0 {
+        if is_rest(p) {
+            i = total - (count(N_NEXT.at(p)));
+        } else {
+            check_pattern(p, list_at(types, i), mode);
+            i += 1;
+        }
+        p = N_NEXT.at(p);
+    }
+}
+
+fn check_case(p: usize, u: usize, expected: usize, mode: usize) {
+    N_INFO.put(p, u);
+    if !unify(type_of_use(u), expected) {
+        mismatch(p, type_of_use(u), expected);
+    }
+    let d = N_A.at(u);
+    let m = mark_list();
+    let mut f = D_FIRST.at(d);
+    while f != 0 {
+        let t = field_type(f, N_B.at(u));
+        push(t);
+        f = D_NEXT.at(f);
+    }
+    let types = new_list(m);
+    if node(p) == P_CALL {
+        check_pattern_list(N_B.at(p), types, mode);
+    } else {
+        let mut one = N_B.at(p);
+        while one != 0 {
+            let f = field_named(d, token_name(N_A.at(one)));
+            if f == 0 {
+                fail_at(N_A.at(one), b"unknown field");
+            }
+            N_INFO.put(one, D_INDEX.at(f) + 1);
+            check_pattern(N_B.at(one), list_at(types, D_INDEX.at(f)), mode);
+            one = N_NEXT.at(one);
+        }
+    }
+}
+
+pub fn field_named(d: usize, name: usize) -> usize {
+    let mut f = first_named(d, name);
+    while f != 0 && definition(f) != FIELD {
+        f = next_named(f);
+    }
+    f
+}
+
+// Patterns that look through references by themselves
+fn looks_through(p: usize) -> bool {
+    let k = node(p);
+    k == P_TUPLE || k == P_CALL || k == P_STRUCT || k == P_SLICE || k == P_RANGE || k == P_BOX
+}
+
+fn check_pattern(p: usize, first: usize, first_mode: usize) {
+    place(p);
+    let mut expected = shallow(first);
+    let mut mode = first_mode;
+    let mut k = node(p);
+    let mut u = 0;
+    if k == P_BIND {
+        let d = named_value(p);
+        if d != 0 {
+            let path = path_of_token(N_A.at(p));
+            N_KIND.put(p, P_PATH as u8);
+            N_A.put(p, path);
+            N_B.put(p, 0);
+            k = P_PATH;
+        }
+    }
+    let mut through = looks_through(p);
+    if k == P_PATH {
+        let e = new_node(E_PATH, N_A.at(p), 0, 0, N_TOKEN.at(p));
+        let t = check_path(e);
+        u = N_INFO.at(e);
+        N_INFO.put(p, u);
+        let what = definition(N_A.at(u));
+        through = what == VARIANT || what == STRUCT;
+        N_TYPE.put(p, t);
+        if through {
+            expected = known(expected);
+        }
+    }
+    let mut literal = 0;
+    if k == P_LITERAL {
+        expected = known(expected);
+        literal = check(N_A.at(p), 0, FREE);
+        through = kind_of(shallow(literal)) != Y_REFER;
+        if K_KIND.at(N_TOKEN.at(N_A.at(p))) as usize == BYTE_TEXT {
+            // may stand for an array or a slice
+            let mut of = expected;
+            if kind_of(of) == Y_REFER {
+                of = known(first_of(of));
+            }
+            if kind_of(of) == Y_SLICE {
+                literal = refer(slice(Y_U8), 0);
+                N_TYPE.put(N_A.at(p), literal);
+            }
+        }
+    }
+    let mut derefs = 0;
+    if through {
+        expected = known(expected);
+        while kind_of(expected) == Y_REFER {
+            derefs += 1;
+            if mode != 1 {
+                mode = 1 + second_of(expected);
+            }
+            expected = known(first_of(expected));
+        }
+    }
+    N_CHANGE.put(p, derefs);
+    if k == P_BIND {
+        bind_name(p, expected, mode);
+        set_type(p, expected);
+        if N_C.at(p) != 0 {
+            check_pattern(N_C.at(p), expected, mode);
+        }
+        return;
+    }
+    if k == P_PATH {
+        if !unify(N_TYPE.at(p), expected) {
+            mismatch(p, N_TYPE.at(p), expected);
+        }
+        set_type(p, expected);
+        return;
+    }
+    set_type(p, expected);
+    if k == P_LITERAL {
+        if !unify(literal, expected) {
+            mismatch(p, literal, expected);
+        }
+    } else if k == P_RANGE {
+        if N_A.at(p) != 0 {
+            check_to(N_A.at(p), expected);
+        }
+        if N_B.at(p) != 0 {
+            check_to(N_B.at(p), expected);
+        }
+    } else if k == P_REFER {
+        expected = known(expected);
+        let mut of = 0;
+        if kind_of(expected) == Y_REFER {
+            of = first_of(expected);
+        } else {
+            of = open_type(ANY);
+            if !unify(refer(of, N_B.at(p)), expected) {
+                mismatch(p, refer(of, N_B.at(p)), expected);
+            }
+        }
+        check_pattern(N_A.at(p), of, 0);
+    } else if k == P_TUPLE {
+        if kind_of(expected) != Y_TUPLE {
+            let m = mark_list();
+            for _i in 0..pattern_values(N_A.at(p)) {
+                push(open_type(ANY));
+            }
+            let t = tuple(new_list(m));
+            if !unify(t, expected) {
+                mismatch(p, t, expected);
+            }
+            expected = shallow(expected);
+        }
+        check_pattern_list(N_A.at(p), second_of(expected), mode);
+    } else if k == P_CALL || k == P_STRUCT {
+        u = case_of(N_A.at(p));
+        check_case(p, u, expected, mode);
+    } else if k == P_SLICE {
+        if kind_of(expected) != Y_SLICE && kind_of(expected) != Y_ARRAY {
+            mismatch(p, slice(open_type(ANY)), expected);
+        }
+        let of = first_of(expected);
+        let mut one = N_A.at(p);
+        while one != 0 {
+            if node(one) == P_BIND && is_rest(one) {
+                let mut rest = slice(of);
+                if kind_of(expected) == Y_ARRAY {
+                    let total = constant_value(compute(resolved(second_of(expected))));
+                    rest = new_type(Y_ARRAY, of, value_constant(total - pattern_values(N_A.at(p)), Y_USIZE), 0);
+                }
+                N_CHANGE.put(one, 0);
+                bind_name(one, rest, mode);
+                set_type(one, rest);
+            } else if !is_rest(one) {
+                check_pattern(one, of, mode);
+            }
+            one = N_NEXT.at(one);
+        }
+    } else if k == P_OR {
+        let mut one = N_A.at(p);
+        while one != 0 {
+            check_pattern(one, expected, mode);
+            one = N_NEXT.at(one);
+        }
+    } else if k == P_BOX {
+        let of = open_type(ANY);
+        let b = defined(language(b"owned_box"), list_of_two(of, open_type(ANY)));
+        if !unify(b, expected) {
+            mismatch(p, b, expected);
+        }
+        check_pattern(N_A.at(p), of, mode);
+    }
+}
+
+fn check_new_pattern(p: usize, expected: usize) {
+    let before = PATTERN_START.get();
+    PATTERN_START.set(SCOPES.get());
+    check_pattern(p, expected, 0);
+    PATTERN_START.set(before);
+}
+
+// ------ Expressions
+
+fn suffix_type(name: usize) -> usize {
+    if name == W_NOTHING {
+        return 0;
+    }
+    let d = primitive(name);
+    if d == 0 {
+        fail_name(b"unknown suffix of a number", name);
+    }
+    primitive_number(d) + 1
+}
+
+fn check_literal(e: usize, hint: usize) -> usize {
+    let t = N_A.at(e);
+    let k = K_KIND.at(t) as usize;
+    let v = K_VALUE.at(t);
+    if k == NAME {
+        return Y_BOOL;
+    }
+    if k == TEXT {
+        return refer(Y_STR, 0);
+    }
+    if k == CHARACTER {
+        return Y_CHAR;
+    }
+    if k == BYTE {
+        return Y_U8;
+    }
+    if k == BYTE_TEXT {
+        return refer(new_type(Y_ARRAY, Y_U8, value_constant(NAME_LENGTH.at(v), Y_USIZE), 0), 0);
+    }
+    let mut of = 0;
+    if hint != 0 {
+        of = shallow(hint);
+    }
+    if k == INTEGER {
+        let s = suffix_type(L_SUFFIX.at(v));
+        if s != 0 {
+            return s;
+        }
+        if is_integer(of) {
+            return of;
+        }
+        if of == Y_CHAR {
+            return Y_U8;
+        }
+        if kind_of(of) == Y_POINTER || kind_of(of) == Y_FUNCTION {
+            return Y_USIZE;
+        }
+        return open_type(AN_INTEGER);
+    }
+    if ends_with(v, b"f32") {
+        return Y_F32;
+    }
+    if ends_with(v, b"f64") {
+        return Y_F64;
+    }
+    if is_real(of) {
+        return of;
+    }
+    open_type(A_REAL)
+}
+
+pub fn ends_with(name: usize, s: &[u8]) -> bool {
+    let n = NAME_LENGTH.at(name);
+    if n < s.len() {
+        return false;
+    }
+    for i in 0..s.len() {
+        if NAME_BYTES.at(NAME_START.at(name) + n - s.len() + i) != s[i] {
+            return false;
+        }
+    }
+    true
+}
+
+fn check_block(e: usize, hint: usize, mode: usize) -> usize {
+    let here = HERE.get();
+    if N_D.at(e) != 0 {
+        HERE.set(N_D.at(e));
+    }
+    let scope = SCOPES.get();
+    let label = N_B.at(e);
+    if label != 0 {
+        let mut target = 0;
+        if mode == TARGET {
+            target = hint;
+        }
+        enter_loop(e, label, target);
+    }
+    let result = RESULT.get();
+    let is_try = N_C.at(e) == W_TRY;
+    if is_try {
+        RESULT.set(open_type(ANY));
+        if mode == TARGET {
+            unify(RESULT.get(), hint);
+        }
+    }
+    let mut t = 0;
+    let mut s = N_A.at(e);
+    while s != 0 {
+        let k = node(s);
+        let last = N_NEXT.at(s) == 0;
+        if k == S_LET {
+            check_let(s);
+        } else if k == S_VALUE && last && !is_try {
+            if mode == TARGET && label == 0 {
+                check_to(N_A.at(s), hint);
+                t = hint;
+                if kind_of(shallow(changed_type(N_A.at(s)))) == Y_NEVER {
+                    t = Y_NEVER;
+                }
+            } else {
+                t = check(N_A.at(s), hint, mode);
+            }
+        } else if k == S_VALUE && !last {
+            // a block whose value is ()
+            check_to(N_A.at(s), unit());
+        } else {
+            let of = check(N_A.at(s), 0, FREE);
+            if kind_of(shallow(of)) == Y_NEVER {
+                DIVERGES.set(1);
+            }
+            if is_try && last && k == S_VALUE {
+                t = of;
+            }
+        }
+        s = N_NEXT.at(s);
+    }
+    let mut last_value = 0;
+    if t != 0 {
+        s = N_A.at(e);
+        while N_NEXT.at(s) != 0 {
+            s = N_NEXT.at(s);
+        }
+        last_value = N_A.at(s);
+    } else if DIVERGES.get() != 0 {
+        t = Y_NEVER;
+    } else {
+        t = unit();
+    }
+    if is_try {
+        let of_try = language(b"Try");
+        let r = RESULT.get();
+        require(of_try, list_of(r));
+        let output = normalize(new_type(Y_ASSOCIATED, member_of(of_try, intern(b"Output"), TYPES), list_of(r), 0));
+        if last_value != 0 {
+            convert_value(last_value, t, output);
+        } else {
+            unify(unit(), output);
+        }
+        RESULT.set(result);
+        t = r;
+    }
+    if label != 0 {
+        let l = LOOPS.get() - 1;
+        if LOOP_BREAKS.at(l) != 0 {
+            if kind_of(shallow(t)) != Y_NEVER {
+                t = merge(LOOP_TYPE.at(l), last_value, t, 0);
+            } else {
+                t = LOOP_TYPE.at(l);
+            }
+            DIVERGES.set(0);
+        }
+        LOOPS.set(l);
+    }
+    SCOPES.set(scope);
+    HERE.set(here);
+    t
+}
+
+fn check_let(s: usize) {
+    let p = N_A.at(s);
+    let mut t = 0;
+    if N_B.at(s) != 0 {
+        t = normalize(lower_type(N_B.at(s)));
+    }
+    if N_C.at(s) != 0 {
+        if t != 0 {
+            check_to(N_C.at(s), t);
+        } else {
+            t = check(N_C.at(s), 0, FREE);
+            if kind_of(shallow(t)) == Y_NEVER {
+                DIVERGES.set(1);
+                t = diverging_type();
+            }
+        }
+    } else if t == 0 {
+        t = open_type(ANY);
+    }
+    set_type(s, t);
+    check_new_pattern(p, t);
+}
+
+fn enter_loop(e: usize, label: usize, t: usize) {
+    let l = LOOPS.next();
+    limit(l, MAX_LOOPS);
+    LOOP_LABEL.put(l, label);
+    LOOP_TYPE.put(l, t);
+    LOOP_BREAKS.put(l, 0);
+    LOOP_NODE.put(l, e);
+}
+
+fn find_loop(label: usize, token: usize) -> usize {
+    let mut l = LOOPS.get();
+    while l > LOOP_START.get() {
+        l -= 1;
+        let of = LOOP_LABEL.at(l);
+        if label == 0 && node(LOOP_NODE.at(l)) != E_BLOCK {
+            return l;
+        }
+        if label != 0 && of != 0 && K_VALUE.at(of) == K_VALUE.at(label) && K_CONTEXT.at(of) == K_CONTEXT.at(label) {
+            return l;
+        }
+    }
+    fail_at(token, b"no such loop")
+}
+
+fn check_condition(e: usize) {
+    if node(e) == E_LET {
+        let t = check(N_B.at(e), 0, FREE);
+        check_new_pattern(N_A.at(e), t);
+        set_type(e, Y_BOOL);
+        return;
+    }
+    if node(e) == E_BINARY && N_C.at(e) == AND_AND {
+        check_condition(N_A.at(e));
+        check_condition(N_B.at(e));
+        set_type(e, Y_BOOL);
+        return;
+    }
+    check_to(e, Y_BOOL);
+}
+
+// The type for the parts of if and match: 0 if nothing is expected
+fn branch_target(hint: usize, mode: usize) -> usize {
+    if mode != TARGET || is_open(hint) {
+        return 0;
+    }
+    hint
+}
+
+fn check_part(e: usize, target: usize, hint: usize, mode: usize, before: usize, earlier: usize) -> usize {
+    if target != 0 {
+        check_to(e, target);
+        if kind_of(shallow(N_TYPE.at(e))) == Y_NEVER && N_CHANGE.at(e) == 0 {
+            if before == 0 {
+                return Y_NEVER;
+            }
+            return before;
+        }
+        return target;
+    }
+    let t = check(e, hint, mode);
+    merge(before, e, t, earlier)
+}
+
+fn check_if(e: usize, hint: usize, mode: usize) -> usize {
+    let scope = SCOPES.get();
+    let target = branch_target(hint, mode);
+    check_condition(N_A.at(e));
+    let start = DIVERGES.get();
+    if N_C.at(e) == 0 {
+        check_to(N_B.at(e), unit());
+        SCOPES.set(scope);
+        DIVERGES.set(start);
+        return unit();
+    }
+    let mut t = check_part(N_B.at(e), target, 0, FREE, 0, 0);
+    let first = DIVERGES.get();
+    SCOPES.set(scope);
+    DIVERGES.set(start);
+    t = check_part(N_C.at(e), target, 0, FREE, t, N_B.at(e));
+    if first == 0 {
+        DIVERGES.set(start);
+    }
+    t
+}
+
+fn check_match(e: usize, hint: usize, mode: usize) -> usize {
+    let of = check(N_A.at(e), 0, FREE);
+    if kind_of(shallow(of)) == Y_NEVER {
+        DIVERGES.set(1);
+    }
+    let start = DIVERGES.get();
+    let target = branch_target(hint, mode);
+    let mut t = 0;
+    let mut all = 1;
+    // all patterns first, since they tell the type of the value
+    let first_scope = SCOPES.get();
+    let mut arm = N_B.at(e);
+    let mut earlier = 0;
+    while arm != 0 {
+        SCOPES.set(first_scope);
+        check_new_pattern(N_A.at(arm), of);
+        N_INFO.put(arm, LOCALS.get());
+        // the variables are put into the scope again when the arm is checked
+        N_D.put(arm, keep_scope(first_scope));
+        arm = N_NEXT.at(arm);
+    }
+    arm = N_B.at(e);
+    while arm != 0 {
+        SCOPES.set(first_scope);
+        let mut one = N_D.at(arm);
+        while one != 0 {
+            SCOPE.put(SCOPES.next(), N_A.at(one));
+            one = N_NEXT.at(one);
+        }
+        DIVERGES.set(start);
+        if N_B.at(arm) != 0 {
+            check_condition(N_B.at(arm));
+        }
+        DIVERGES.set(start);
+        t = check_part(N_C.at(arm), target, 0, FREE, t, earlier);
+        if DIVERGES.get() == 0 {
+            all = 0;
+        }
+        earlier = N_C.at(arm);
+        arm = N_NEXT.at(arm);
+    }
+    SCOPES.set(first_scope);
+    if N_B.at(e) == 0 || all == 1 {
+        DIVERGES.set(1);
+    } else {
+        DIVERGES.set(start);
+    }
+    if t == 0 {
+        return Y_NEVER;
+    }
+    t
+}
+
+fn keep_scope(start: usize) -> usize {
+    let mut list = 0;
+    let mut i = SCOPES.get();
+    while i > start {
+        i -= 1;
+        let n = new_node(USE, SCOPE.at(i), 0, A_LOCAL, 0);
+        N_NEXT.put(n, list);
+        list = n;
+    }
+    list
+}
+
+fn check_loop(e: usize, hint: usize, mode: usize) -> usize {
+    let k = node(e);
+    let scope = SCOPES.get();
+    let start = DIVERGES.get();
+    let mut t = unit();
+    if k == E_LOOP {
+        let mut target = 0;
+        if mode == TARGET {
+            target = hint;
+        }
+        enter_loop(e, N_B.at(e), target);
+        check_to(N_A.at(e), unit());
+        let l = LOOPS.get() - 1;
+        t = Y_NEVER;
+        DIVERGES.set(1);
+        if LOOP_BREAKS.at(l) != 0 {
+            t = LOOP_TYPE.at(l);
+            DIVERGES.set(start);
+        }
+    } else if k == E_WHILE {
+        enter_loop(e, N_C.at(e), unit());
+        check_condition(N_A.at(e));
+        check_to(N_B.at(e), unit());
+        DIVERGES.set(start);
+    } else {
+        // for: IntoIterator::into_iter, then Iterator::next
+        let of = check(N_B.at(e), 0, FREE);
+        let into = D_PARENT.at(language(b"into_iter"));
+        let iterator = D_PARENT.at(language(b"next"));
+        require(into, list_of(of));
+        let iter = normalize(new_type(Y_ASSOCIATED, member_of(into, intern(b"IntoIter"), TYPES), list_of(of), 0));
+        let item = normalize(new_type(Y_ASSOCIATED, member_of(iterator, intern(b"Item"), TYPES), list_of(iter), 0));
+        let u = new_use(A_DEFINITION, into, list_of_two(of, iter));
+        N_INFO.put(e, u);
+        settle();
+        enter_loop(e, N_D.at(e), unit());
+        check_new_pattern(N_A.at(e), item);
+        check_to(N_C.at(e), unit());
+        DIVERGES.set(start);
+    }
+    LOOPS.set(LOOPS.get() - 1);
+    SCOPES.set(scope);
+    t
+}
+
+// A trait of core without a name of its own for the language
+fn check_break(e: usize) -> usize {
+    let l = find_loop(N_A.at(e), N_TOKEN.at(e));
+    N_INFO.put(e, LOOP_NODE.at(l));
+    let first = LOOP_BREAKS.at(l) == 0;
+    LOOP_BREAKS.put(l, 1);
+    if N_B.at(e) != 0 {
+        let before = LOOP_TYPE.at(l);
+        if before != 0 && !(is_open(before) && first) {
+            check_to(N_B.at(e), before);
+        } else {
+            let t = check(N_B.at(e), before, FREE);
+            if before != 0 {
+                convert_value(N_B.at(e), t, before);
+            } else {
+                LOOP_TYPE.put(l, t);
+            }
+        }
+    } else if LOOP_TYPE.at(l) == 0 {
+        LOOP_TYPE.put(l, unit());
+    } else {
+        unify(LOOP_TYPE.at(l), unit());
+    }
+    Y_NEVER
+}
+
+// ------ Calls
+
+// Checks the arguments against the inputs of a function: closures last, since the others tell their types
+fn check_arguments(arguments: usize, inputs: usize, hints: usize, skip: usize, more: bool) {
+    let total = list_count(inputs) - skip;
+    let given = count(arguments);
+    if given < total || given > total && !more {
+        fail(b"wrong number of arguments");
+    }
+    for closures in 0..2 {
+        settle();
+        let mut a = arguments;
+        let mut i = 0;
+        while a != 0 {
+            let is_closure = node(a) == E_CLOSURE;
+            if is_closure == (closures == 1) {
+                if i >= total {
+                    let t = check(a, 0, FREE);
+                    let of = shallow(t);
+                    if kind_of(of) == Y_ITEM {
+                        call_inputs(of);
+                    }
+                } else {
+                    let formal = list_at(inputs, i + skip);
+                    let mut hint = formal;
+                    if hints != 0 {
+                        hint = list_at(hints, i + skip);
+                    }
+                    let known_hint = shallow(hint);
+                    if kind_of(known_hint) == Y_STR || kind_of(known_hint) == Y_SLICE || kind_of(known_hint) == Y_OBJECT {
+                        hint = formal;
+                    }
+                    let t = check(a, hint, TARGET);
+                    if hint == formal || !try_convert(a, t, hint) {
+                        convert_value(a, t, formal);
+                    } else if !unify(hint, formal) {
+                        mismatch(a, hint, formal);
+                    }
+                }
+            }
+            a = N_NEXT.at(a);
+            i += 1;
+        }
+    }
+}
+
+// What the inputs would be if the result had the expected type
+fn expected_inputs(inputs: usize, result: usize, hint: usize, mode: usize) -> usize {
+    if mode != TARGET || hint == 0 || is_open(hint) || is_open(result) {
+        return 0;
+    }
+    let mark = mark_trail();
+    let mut l = 0;
+    if unify(result, hint) {
+        l = resolved_list(inputs);
+    }
+    forget(mark);
+    l
+}
+
+fn check_call(e: usize, hint: usize, mode: usize) -> usize {
+    let f = N_A.at(e);
+    let t = check(f, 0, FREE);
+    let mut of = known(t);
+    let mut derefs = 0;
+    let mut k = kind_of(of);
+    loop {
+        k = kind_of(of);
+        if k == Y_ITEM || k == Y_FUNCTION || k == Y_CLOSURE {
+            if derefs > 0 {
+                add_changes(f, deref_changes(t, derefs));
+            }
+            break;
+        }
+        if k == Y_OPEN {
+            fail_at(N_TOKEN.at(e), b"type of the function must be known here");
+        }
+        let inputs = overloaded_call(e, f, t, of, derefs);
+        if inputs != 0 {
+            let result = CALL_RESULT.get();
+            check_arguments(N_B.at(e), second_of(inputs), 0, 0, false);
+            return result;
+        }
+        let to = dereferred(of);
+        if to == 0 {
+            say_type(resolved(of));
+            fail_at(N_TOKEN.at(e), b" cannot be called");
+        }
+        of = known(to);
+        derefs += 1;
+    }
+    let inputs = call_inputs(of);
+    if inputs == 0 {
+        fail_at(N_TOKEN.at(e), b"closure calls itself");
+    }
+    let result = CALL_RESULT.get();
+    let mut more = false;
+    if k == Y_FUNCTION {
+        more = first_of(of) >= 2;
+    } else if k == Y_ITEM && definition(first_of(of)) == FUNCTION {
+        more = N_C.at(D_NODE.at(first_of(of))) != 0;
+    }
+    let hints = expected_inputs(second_of(inputs), result, hint, mode);
+    place(e);
+    check_arguments(N_B.at(e), second_of(inputs), hints, 0, more);
+    result
+}
+
+// A call through Fn, FnMut or FnOnce. Returns the inputs, 0 if the type has none of them
+fn overloaded_call(e: usize, f: usize, t: usize, of: usize, derefs: usize) -> usize {
+    let words: [&[u8]; 3] = [b"fn", b"fn_mut", b"fn_once"];
+    for i in 0..3 {
+        let of_trait = language(words[i]);
+        let m = mark_list();
+        for _a in 0..count(N_B.at(e)) {
+            push(open_type(ANY));
+        }
+        let inputs = tuple(new_list(m));
+        let arguments = list_of_two(of, inputs);
+        if evaluate(of_trait, arguments) != NOTHING {
+            require(of_trait, arguments);
+            settle();
+            let output = member_of(language(b"fn_once"), intern(b"Output"), TYPES);
+            let result = normalize(new_type(Y_ASSOCIATED, output, resolved_list(arguments), 0));
+            CALL_RESULT.set(result);
+            N_D.put(e, of_trait);
+            add_changes(f, deref_changes(t, derefs));
+            if i < 2 {
+                add_change(f, BORROW, i, refer(of, i));
+            }
+            return inputs;
+        }
+    }
+    0
+}
+
+fn check_method(e: usize, hint: usize, mode: usize) -> usize {
+    let object = N_A.at(e);
+    let s = N_B.at(e);
+    let t = check(object, 0, FREE);
+    place(e);
+    let of = known(t);
+    if !probe_method(of, segment_name(s)) {
+        // a field that is a function is not meant: that is written (x.f)()
+        settle();
+        if !probe_method(of, segment_name(s)) {
+            say_context(K_CONTEXT.at(N_TOKEN.at(e)));
+            say_type(resolved(of));
+            say(b".");
+            say_name(segment_name(s));
+            fail_at(N_A.at(s), b": unknown method");
+        }
+    }
+    let d = PICK_ITEM.get();
+    let picked = PICK_LIST.get();
+    let of_self = PICK_SELF.get();
+    add_changes(object, PICK_CHANGES.get());
+    let owner = D_PARENT.at(d);
+    let outer = list_before(picked, parameter_count(owner));
+    let arguments = lower_arguments(d, s, outer);
+    N_INFO.put(e, new_use(A_DEFINITION, d, arguments));
+    let signature = normal_list(put_in_list(signature_of(d), arguments));
+    if !unify(list_at(signature, 0), of_self) {
+        mismatch(e, of_self, list_at(signature, 0));
+    }
+    require_owner(owner, outer);
+    require_conditions(d, arguments);
+    let last = list_count(signature) - 1;
+    let result = list_at(signature, last);
+    let inputs = list_before(signature, last);
+    let hints = expected_inputs(inputs, result, hint, mode);
+    check_arguments(N_C.at(e), inputs, hints, 1, false);
+    result
+}
+
+// ------ Operators
+
+fn is_scalar(t: usize) -> bool {
+    let of = shallow(t);
+    of <= LAST_SIMPLE && of != Y_STR && of != Y_NEVER || kind_of(of) == Y_OPEN && open_kind(of) != ANY
+}
+
+fn is_whole(t: usize) -> bool {
+    let of = shallow(t);
+    is_integer(of) || kind_of(of) == Y_OPEN && open_kind(of) == AN_INTEGER
+}
+
+fn is_numeric(t: usize) -> bool {
+    let of = shallow(t);
+    is_number(of) || kind_of(of) == Y_OPEN && open_kind(of) != ANY
+}
+
+pub fn operator_trait(operator: usize, assigns: bool) -> usize {
+    if operator == EQUAL || operator == NOT_EQUAL {
+        return language(b"eq");
+    }
+    if operator == LESS || operator == GREATER || operator == LESS_EQUAL || operator == GREATER_EQUAL {
+        return language(b"partial_ord");
+    }
+    let words: [&[u8]; 10] = [b"add", b"sub", b"mul", b"div", b"rem", b"bitxor", b"bitand", b"bitor", b"shl", b"shr"];
+    let mut i = 0;
+    if operator >= ADD && operator <= XOR {
+        i = operator - ADD;
+    } else if operator == AND {
+        i = 6;
+    } else if operator == OR {
+        i = 7;
+    } else if operator == SHL {
+        i = 8;
+    } else {
+        i = 9;
+    }
+    name_text(words[i]);
+    if assigns {
+        name_text(b"_assign");
+    }
+    let name = name_done();
+    language_named(name)
+}
+
+pub fn is_comparison(operator: usize) -> bool {
+    operator >= EQUAL && operator <= GREATER_EQUAL || operator == LESS || operator == GREATER
+}
+
+// Whether the processor does it by itself for these types
+pub fn is_builtin(operator: usize, a: usize, b: usize) -> bool {
+    if operator == SHL || operator == SHR {
+        return is_whole(a) && is_whole(b);
+    }
+    if operator == AND || operator == OR || operator == XOR {
+        return is_whole(a) && is_whole(b) || shallow(a) == Y_BOOL && shallow(b) == Y_BOOL;
+    }
+    if is_comparison(operator) {
+        return is_scalar(a) && is_scalar(b);
+    }
+    is_numeric(a) && is_numeric(b)
+}
+
+fn check_binary(e: usize, hint: usize, mode: usize) -> usize {
+    let operator = N_C.at(e);
+    let a = N_A.at(e);
+    let b = N_B.at(e);
+    if operator == AND_AND || operator == OR_OR {
+        check_to(a, Y_BOOL);
+        let start = DIVERGES.get();
+        check_to(b, Y_BOOL);
+        DIVERGES.set(start);
+        return Y_BOOL;
+    }
+    let mut own_hint = 0;
+    let mut own_mode = FREE;
+    if !is_comparison(operator) && mode != FREE && is_simple(shallow(hint)) {
+        own_hint = hint; // for the numbers in it
+        own_mode = HINT;
+    }
+    let left = check(a, own_hint, own_mode);
+    let of = known(left);
+    let comparison = is_comparison(operator);
+    let of_trait = operator_trait(operator, false);
+    if !comparison && kind_of(of) == Y_REFER && second_of(of) == 1 {
+        // x + y borrows x anew
+        add_change(a, DEREFER, 0, first_of(of));
+        add_change(a, BORROW, 1, of);
+    }
+    if is_scalar(of) && of != Y_BOOL || is_simple(of) {
+        // numbers: mostly both sides have the same type
+        let right_hint = of;
+        let shift = operator == SHL || operator == SHR;
+        let mut right = 0;
+        if shift {
+            right = check(b, 0, FREE);
+        } else {
+            right = check(b, right_hint, HINT);
+        }
+        let other = known(right);
+        if is_builtin(operator, of, other) {
+            if !shift {
+                if !unify(of, other) {
+                    mismatch(b, other, of);
+                }
+            }
+            if comparison {
+                return Y_BOOL;
+            }
+            return of;
+        }
+        return overloaded_binary(e, of_trait, of, other, comparison);
+    }
+    let right = open_type(ANY);
+    if comparison {
+        require(of_trait, list_of_two(of, right));
+        settle();
+        let t = check(b, right, TARGET);
+        convert_value(b, t, right);
+        return Y_BOOL;
+    }
+    let output = overloaded_binary(e, of_trait, of, right, false);
+    settle();
+    let t = check(b, right, TARGET);
+    convert_value(b, t, right);
+    settle();
+    let other = shallow(right);
+    if is_builtin(operator, of, other) && is_scalar(of) && operator != SHL && operator != SHR {
+        unify(of, other);
+        unify(output, of);
+    }
+    output
+}
+
+fn overloaded_binary(e: usize, of_trait: usize, a: usize, b: usize, comparison: bool) -> usize {
+    let arguments = list_of_two(a, b);
+    place(e);
+    require(of_trait, arguments);
+    if comparison {
+        return Y_BOOL;
+    }
+    normalize(new_type(Y_ASSOCIATED, member_of(of_trait, intern(b"Output"), TYPES), arguments, 0))
+}
+
+fn check_assign(e: usize) -> usize {
+    let a = N_A.at(e);
+    let b = N_B.at(e);
+    let operator = N_C.at(e);
+    if operator == 0 {
+        if is_pattern_like(a) {
+            return check_unpacking(e);
+        }
+        let t = check(a, 0, FREE);
+        check_to(b, t);
+        return unit();
+    }
+    // the right side first, as for overloaded operators
+    let left = check(a, 0, FREE);
+    let of = known(left);
+    let of_trait = operator_trait(operator, true);
+    if is_scalar(of) {
+        let shift = operator == SHL || operator == SHR;
+        let mut right = 0;
+        if shift {
+            right = check(b, 0, FREE);
+        } else {
+            right = check(b, of, HINT);
+        }
+        let other = known(right);
+        if is_builtin(operator, of, other) {
+            if !shift && !unify(of, other) {
+                mismatch(b, other, of);
+            }
+            return unit();
+        }
+        require(of_trait, list_of_two(of, other));
+        return unit();
+    }
+    let right = open_type(ANY);
+    require(of_trait, list_of_two(of, right));
+    settle();
+    let t = check(b, right, TARGET);
+    convert_value(b, t, right);
+    unit()
+}
+
+// (a, b) = ... is not in this version of the language, but _ = ... is
+fn is_pattern_like(a: usize) -> bool {
+    node(a) == E_PATH && N_A.at(a) == 0
+}
+
+fn check_unpacking(e: usize) -> usize {
+    set_type(N_A.at(e), unit());
+    check(N_B.at(e), 0, FREE);
+    unit()
+}
+
+fn check_unary(e: usize, hint: usize, mode: usize) -> usize {
+    let operator = N_B.at(e);
+    let a = N_A.at(e);
+    if operator == MUL {
+        let t = check(a, 0, FREE);
+        let of = known(t);
+        let to = dereferred(of);
+        if to == 0 {
+            say_type(resolved(of));
+            fail_at(N_TOKEN.at(e), b" cannot be dereferenced");
+        }
+        return to;
+    }
+    let mut own_mode = mode;
+    if mode == TARGET {
+        own_mode = HINT;
+    }
+    let t = check(a, hint, own_mode);
+    let of = known(t);
+    if is_numeric(of) || operator == NOT && of == Y_BOOL {
+        return of;
+    }
+    if kind_of(of) == Y_NEVER {
+        return of;
+    }
+    let mut of_trait = language(b"not");
+    if operator == SUB {
+        of_trait = language(b"neg");
+    }
+    require(of_trait, list_of(of));
+    normalize(new_type(Y_ASSOCIATED, member_of(of_trait, intern(b"Output"), TYPES), list_of(of), 0))
+}
+
+fn check_index(e: usize) -> usize {
+    let a = N_A.at(e);
+    let t = check(a, 0, FREE);
+    let index = check(N_B.at(e), 0, FREE);
+    let i = known(index);
+    let mut of = known(t);
+    let mut derefs = 0;
+    let of_trait = language(b"index");
+    loop {
+        let k = kind_of(of);
+        if (k == Y_ARRAY || k == Y_SLICE) && (i == Y_USIZE || is_whole(i) && kind_of(i) == Y_OPEN) {
+            unify(i, Y_USIZE);
+            add_changes(a, deref_changes(t, derefs));
+            N_INFO.put(e, 1);
+            return first_of(of);
+        }
+        let mark = mark_trail();
+        // the type of the index may still be open
+        if evaluate(of_trait, list_of_two(of, i)) != NOTHING {
+            add_changes(a, deref_changes(t, derefs));
+            require(of_trait, list_of_two(of, i));
+            N_INFO.put(e, 2);
+            let output = new_type(Y_ASSOCIATED, member_of(of_trait, intern(b"Output"), TYPES), list_of_two(of, i), 0);
+            return normalize(output);
+        }
+        forget(mark);
+        let to = dereferred(of);
+        if to == 0 {
+            break;
+        }
+        of = known(to);
+        derefs += 1;
+    }
+    say_type(resolved(t));
+    say(b" with ");
+    say_type(resolved(i));
+    fail_at(N_TOKEN.at(e), b" cannot be indexed")
+}
+
+fn check_field(e: usize) -> usize {
+    let a = N_A.at(e);
+    let name = token_name(N_B.at(e));
+    let t = check(a, 0, FREE);
+    let mut of = known(t);
+    let mut derefs = 0;
+    loop {
+        let k = kind_of(of);
+        if k == Y_TUPLE {
+            for i in 0..list_count(second_of(of)) {
+                if is_number_name(name, i) {
+                    add_changes(a, deref_changes(t, derefs));
+                    N_INFO.put(e, i + 1);
+                    return list_at(second_of(of), i);
+                }
+            }
+        }
+        if k == Y_DEFINED && definition(first_of(of)) != ENUM && definition(first_of(of)) != FOREIGN_TYPE {
+            let f = field_named(first_of(of), name);
+            if f != 0 && is_visible(f, HERE.get()) {
+                add_changes(a, deref_changes(t, derefs));
+                N_INFO.put(e, D_INDEX.at(f) + 1);
+                return field_type(f, second_of(of));
+            }
+        }
+        let to = dereferred(of);
+        if to == 0 {
+            break;
+        }
+        of = known(to);
+        derefs += 1;
+    }
+    say_context(K_CONTEXT.at(N_TOKEN.at(e)));
+    say_type(resolved(t));
+    say(b".");
+    say_name(name);
+    fail_at(N_TOKEN.at(e), b": unknown field")
+}
+
+fn is_number_name(name: usize, n: usize) -> bool {
+    name_number(n);
+    name_done() == name
+}
+
+fn check_struct(e: usize, hint: usize, mode: usize) -> usize {
+    let u = case_of(N_A.at(e));
+    N_INFO.put(e, u);
+    let t = type_of_use(u);
+    if mode == TARGET && !is_open(hint) {
+        let mark = mark_trail();
+        if !unify(t, hint) {
+            forget(mark);
+        }
+    }
+    let d = N_A.at(u);
+    let mut one = N_B.at(e);
+    while one != 0 {
+        let f = field_named(d, token_name(N_A.at(one)));
+        if f == 0 {
+            fail_at(N_A.at(one), b"unknown field");
+        }
+        N_INFO.put(one, D_INDEX.at(f) + 1);
+        check_to(N_B.at(one), field_type(f, N_B.at(u)));
+        one = N_NEXT.at(one);
+    }
+    if N_C.at(e) != 0 {
+        check_to(N_C.at(e), t);
+    }
+    t
+}
+
+fn range_type(e: usize, of: usize) -> usize {
+    let a = N_A.at(e);
+    let b = N_B.at(e);
+    if a == 0 && b == 0 {
+        return defined(language(b"RangeFull"), 0);
+    }
+    let l = list_of(of);
+    if N_C.at(e) != 0 {
+        if a == 0 {
+            return defined(language(b"RangeToInclusive"), l);
+        }
+        // its fields are private: it is made by a function
+        return defined(language(b"RangeInclusive"), l);
+    }
+    if a == 0 {
+        return defined(language(b"RangeTo"), l);
+    }
+    if b == 0 {
+        return defined(language(b"RangeFrom"), l);
+    }
+    defined(language(b"Range"), l)
+}
+
+fn check_range(e: usize, hint: usize) -> usize {
+    let a = N_A.at(e);
+    let b = N_B.at(e);
+    let mut of = 0;
+    let mut expected = 0;
+    if hint != 0 {
+        let h = shallow(hint);
+        if kind_of(h) == Y_DEFINED && list_count(second_of(h)) == 1 {
+            expected = list_at(second_of(h), 0);
+        }
+    }
+    let mut mode = TARGET;
+    if expected == 0 {
+        mode = FREE;
+    }
+    if a != 0 {
+        of = check(a, expected, mode);
+    }
+    if b != 0 {
+        if of == 0 {
+            of = check(b, expected, mode);
+        } else {
+            let t = check(b, of, TARGET);
+            of = merge(of, b, t, a);
+        }
+    }
+    range_type(e, of)
+}
+
+fn check_array(e: usize, hint: usize, mode: usize) -> usize {
+    let mut target = 0;
+    if hint != 0 {
+        let h = shallow(hint);
+        if (kind_of(h) == Y_ARRAY || kind_of(h) == Y_SLICE) && !is_open(first_of(h)) {
+            target = first_of(h);
+        }
+    }
+    let _ = mode;
+    if node(e) == E_REPEAT {
+        let mut of = target;
+        if target != 0 {
+            check_to(N_A.at(e), target);
+        } else {
+            of = check(N_A.at(e), 0, FREE);
+        }
+        let length = lower_constant(N_B.at(e), Y_USIZE);
+        return new_type(Y_ARRAY, of, length, 0);
+    }
+    let mut of = 0;
+    let mut one = N_A.at(e);
+    let mut earlier = 0;
+    while one != 0 {
+        of = check_part(one, target, of, FREE, of, earlier);
+        earlier = one;
+        one = N_NEXT.at(one);
+    }
+    if of == 0 {
+        of = target;
+        if of == 0 {
+            of = open_type(ANY);
+        }
+    }
+    new_type(Y_ARRAY, of, value_constant(count(N_A.at(e)), Y_USIZE), 0)
+}
+
+fn check_tuple(e: usize, hint: usize, mode: usize) -> usize {
+    let mut hints = 0;
+    if mode == TARGET && kind_of(shallow(hint)) == Y_TUPLE {
+        hints = second_of(shallow(hint));
+    }
+    let m = mark_list();
+    let mut one = N_A.at(e);
+    let mut i = 0;
+    while one != 0 {
+        let mut t = 0;
+        if i < list_count(hints) {
+            t = list_at(hints, i);
+            let from = check(one, t, TARGET);
+            if !try_convert(one, from, t) {
+                t = from;
+            }
+        } else {
+            t = check(one, 0, FREE);
+        }
+        push(t);
+        i += 1;
+        one = N_NEXT.at(one);
+    }
+    tuple(new_list(m))
+}
+
+// x?
+fn check_try(e: usize) -> usize {
+    let t = check(N_A.at(e), 0, FREE);
+    place(e);
+    let of = known(t);
+    let of_try = language(b"Try");
+    require(of_try, list_of(of));
+    let output = normalize(new_type(Y_ASSOCIATED, member_of(of_try, intern(b"Output"), TYPES), list_of(of), 0));
+    let residual = normalize(new_type(Y_ASSOCIATED, member_of(of_try, intern(b"Residual"), TYPES), list_of(of), 0));
+    let from = D_PARENT.at(language(b"from_residual"));
+    let arguments = list_of_two(RESULT.get(), residual);
+    require(from, arguments);
+    N_INFO.put(e, new_use(A_DEFINITION, from, arguments));
+    output
+}
+
+fn check_refer(e: usize, hint: usize, mode: usize) -> usize {
+    let mutable = N_B.at(e);
+    let mut inner = 0;
+    let mut inner_mode = FREE;
+    if hint != 0 {
+        let h = shallow(hint);
+        if kind_of(h) == Y_REFER || kind_of(h) == Y_POINTER {
+            let of = shallow(first_of(h));
+            // an unsized type is only a hint, as [T] for an array
+            inner = of;
+            if mode != FREE && kind_of(of) != Y_SLICE && kind_of(of) != Y_STR && kind_of(of) != Y_OBJECT && is_value_expression(N_A.at(e)) {
+                inner_mode = TARGET;
+            } else if kind_of(of) != Y_SLICE {
+                inner = 0;
+            }
+        }
+    }
+    let t = check(N_A.at(e), inner, inner_mode);
+    if N_C.at(e) != 0 {
+        return pointer(t, mutable);
+    }
+    refer(t, mutable)
+}
+
+fn is_value_expression(e: usize) -> bool {
+    let k = node(e);
+    !(k == E_PATH || k == E_FIELD || k == E_INDEX || k == E_UNARY && N_B.at(e) == MUL)
+}
+
+// Which cast it is shows once the types around it are known
+const MAX_CASTS: usize = 100000;
+static CASTS: Number = Number::new();
+static CAST_AT: Table<MAX_CASTS> = Table::new();
+
+fn check_cast(e: usize) -> usize {
+    let to = normalize(lower_type(N_B.at(e)));
+    let a = N_A.at(e);
+    let mut hint = 0;
+    if is_numeric(shallow(to)) && node(a) == E_LITERAL {
+        hint = to;
+    }
+    let from = check(a, hint, HINT);
+    let target = shallow(to);
+    if has_open(resolved(from)) || has_open(resolved(to)) {
+        N_INFO.put(e, to);
+        limit(CASTS.get(), MAX_CASTS);
+        CAST_AT.put(CASTS.next(), e);
+    } else {
+        finish_cast(e, to);
+    }
+    to
+}
+
+fn finish_cast(e: usize, to: usize) {
+    let a = N_A.at(e);
+    let mark = mark_trail();
+    let of = known(N_TYPE.at(a));
+    let target = known(to);
+    let waits = WAITING.get();
+    if !(is_numeric(of) && is_numeric(target)) && convert(of, target) {
+        add_changes(a, CHANGED.get());
+    } else {
+        forget(mark);
+        WAITING.set(waits);
+        // pointers and numbers. *const [T] as *const _
+        if kind_of(target) == Y_POINTER && is_open(shallow(first_of(target))) {
+            unify(first_of(target), first_of(of));
+        }
+    }
+}
+
+fn finish_casts(first: usize) {
+    for i in first..CASTS.get() {
+        let e = CAST_AT.at(i);
+        finish_cast(e, N_INFO.at(e));
+        N_INFO.put(e, 0);
+    }
+    CASTS.set(first);
+    settle();
+}
+
+// ------ Closures
+
+pub static CLOSURES: Number = Number::new();
+static D_CLOSURE_NODE: Table<MAX_DEFINITIONS> = Table::new();
+pub static CL_SIGNATURE: Table<MAX_DEFINITIONS> = Table::new();
+pub static CL_YIELD: Table<MAX_DEFINITIONS> = Table::new(); // type of the values of yield, 0: no generator
+
+pub fn closure_node(d: usize) -> usize {
+    D_CLOSURE_NODE.at(d)
+}
+
+// Inputs and result of a closure type
+pub fn closure_signature(t: usize) -> usize {
+    let l = CL_SIGNATURE.at(first_of(t));
+    if CL_YIELD.at(first_of(t)) != 0 {
+        return 0;
+    }
+    normal_list(put_in_list(l, second_of(t)))
+}
+
+pub fn generator_value(t: usize, yields: bool) -> usize {
+    let d = first_of(t);
+    if yields {
+        return normalize(put_in(CL_YIELD.at(d), second_of(t)));
+    }
+    let l = CL_SIGNATURE.at(d);
+    normalize(put_in(list_at(l, list_count(l) - 1), second_of(t)))
+}
+
+static WANTED_RESULT: Number = Number::new();
+
+// The inputs that the context expects of a closure, 0 if nothing is known
+fn wanted_inputs(hint: usize) -> usize {
+    WANTED_RESULT.set(0);
+    if hint == 0 {
+        return 0;
+    }
+    let of = shallow(hint);
+    let k = kind_of(of);
+    if k == Y_FUNCTION {
+        let l = second_of(of);
+        WANTED_RESULT.set(list_at(l, list_count(l) - 1));
+        return tuple(list_before(l, list_count(l) - 1));
+    }
+    if k == Y_OBJECT {
+        if !is_fn_trait(first_of(of)) {
+            return 0;
+        }
+        WANTED_RESULT.set(object_value(of, 0));
+        return list_at(second_of(of), 0);
+    }
+    let mut inputs = 0;
+    if k == Y_OPEN {
+        for o in FIRST_WAIT.get()..WAITING.get() {
+            if is_waiting(o) && shallow(first_part(O_LIST.at(o))) == of {
+                if is_fn_trait(O_TRAIT.at(o)) {
+                    inputs = normalize(resolved(list_at(O_LIST.at(o), 1)));
+                    if O_ITEM.at(o) != 0 {
+                        WANTED_RESULT.set(normalize(resolved(O_VALUE.at(o))));
+                    }
+                } else if O_ITEM.at(o) == 0 && inputs == 0 {
+                    // a trait whose bounds contain Fn
+                    inputs = inputs_in_bounds(traits_above(O_TRAIT.at(o)), O_LIST.at(o));
+                }
+            }
+        }
+    } else if k == Y_OPAQUE {
+        inputs = inputs_in_bounds(traits_above(first_of(of)), second_of(of));
+    }
+    inputs
+}
+
+fn inputs_in_bounds(list: usize, inside: usize) -> usize {
+    let mut inputs = 0;
+    let mut q = list;
+    while q > 1 {
+        if is_fn_trait(Q_TRAIT.at(q)) {
+            inputs = normalize(put_in(list_at(Q_LIST.at(q), 1), inside));
+            if Q_ITEM.at(q) != 0 {
+                WANTED_RESULT.set(normalize(put_in(Q_VALUE.at(q), inside)));
+            }
+        }
+        q = Q_NEXT.at(q);
+    }
+    inputs
+}
+
+fn check_closure(e: usize, hint: usize) -> usize {
+    let d = new_definition(CLOSURE, 0, 0);
+    D_PARENT.put(d, OWNER.get());
+    D_MODULE.put(d, HERE.get());
+    D_CRATE.put(d, CRATE.get());
+    D_TOKEN.put(d, N_TOKEN.at(e));
+    D_CLOSURE_NODE.put(d, e);
+    N_INFO.put(e, d);
+    D_INDEX.put(d, BODY.get());
+    let wanted = wanted_inputs(hint);
+    let mut wanted_result = WANTED_RESULT.get();
+    let mut parts = 0;
+    if wanted != 0 && kind_of(shallow(wanted)) == Y_TUPLE {
+        parts = second_of(shallow(wanted));
+    }
+    let m = mark_list();
+    let mut a = N_A.at(e);
+    let mut i = 0;
+    while a != 0 {
+        let mut t = 0;
+        if i < list_count(parts) && list_count(parts) == count(N_A.at(e)) {
+            t = list_at(parts, i);
+        }
+        if N_B.at(a) != 0 {
+            let written = normalize(lower_type(N_B.at(a)));
+            if t != 0 && !unify(written, t) {
+                mismatch(a, t, written);
+            }
+            t = written;
+        }
+        if t == 0 {
+            t = open_type(ANY);
+        }
+        push(t);
+        i += 1;
+        a = N_NEXT.at(a);
+    }
+    let mut result = 0;
+    if N_B.at(e) != 0 {
+        result = normalize(lower_type(N_B.at(e)));
+    } else if wanted_result != 0 {
+        result = wanted_result;
+    } else {
+        result = open_type(ANY);
+    }
+    let inputs = new_list(m);
+    CL_SIGNATURE.put(d, with_result(inputs, result));
+    limit(CLOSURES.get(), MAX_DEFINITIONS);
+    CLOSURE_AT.put(CLOSURES.next(), d);
+    // the body, with everything of the function around it still in scope
+    let scope = SCOPES.get();
+    let body = BODY.get();
+    let outer_result = RESULT.get();
+    let outer_diverges = DIVERGES.get();
+    let outer_loops = LOOP_START.get();
+    BODY.set(d);
+    RESULT.set(result);
+    DIVERGES.set(0);
+    LOOP_START.set(LOOPS.get());
+    a = N_A.at(e);
+    i = 0;
+    while a != 0 {
+        check_new_pattern(N_A.at(a), list_at(inputs, i));
+        i += 1;
+        a = N_NEXT.at(a);
+    }
+    check_to(N_C.at(e), result);
+    if kind_of(shallow(N_TYPE.at(N_C.at(e)))) == Y_NEVER && is_open(result) {
+        unify(result, diverging_type());
+    }
+    BODY.set(body);
+    RESULT.set(outer_result);
+    DIVERGES.set(outer_diverges);
+    LOOP_START.set(outer_loops);
+    SCOPES.set(scope);
+    wanted_result = 0;
+    let _ = wanted_result;
+    new_type(Y_CLOSURE, d, identity(d), 0)
+}
+
+static CLOSURE_AT: Table<MAX_DEFINITIONS> = Table::new();
+
+fn check_yield(e: usize) -> usize {
+    let d = BODY.get();
+    if CL_YIELD.at(d) == 0 {
+        CL_YIELD.put(d, open_type(ANY));
+    }
+    if N_A.at(e) != 0 {
+        check_to(N_A.at(e), CL_YIELD.at(d));
+    } else {
+        unify(CL_YIELD.at(d), unit());
+    }
+    // what resume passes in
+    let l = CL_SIGNATURE.at(d);
+    if list_count(l) > 1 {
+        return list_at(l, 0);
+    }
+    unit()
+}
+
+// ------
+
+fn check(e: usize, hint: usize, mode: usize) -> usize {
+    place(e);
+    let start = DIVERGES.get();
+    let t = check_kind(e, hint, mode);
+    if kind_of(shallow(t)) == Y_NEVER {
+        DIVERGES.set(1);
+    }
+    let _ = start;
+    set_type(e, t);
+    t
+}
+
+fn check_kind(e: usize, hint: usize, mode: usize) -> usize {
+    let k = node(e);
+    if k == E_LITERAL {
+        return check_literal(e, hint);
+    }
+    if k == E_PATH {
+        return check_path(e);
+    }
+    if k == E_UNARY {
+        return check_unary(e, hint, mode);
+    }
+    if k == E_BINARY {
+        return check_binary(e, hint, mode);
+    }
+    if k == E_ASSIGN {
+        return check_assign(e);
+    }
+    if k == E_CAST {
+        return check_cast(e);
+    }
+    if k == E_REFER {
+        return check_refer(e, hint, mode);
+    }
+    if k == E_CALL {
+        return check_call(e, hint, mode);
+    }
+    if k == E_METHOD {
+        return check_method(e, hint, mode);
+    }
+    if k == E_FIELD {
+        return check_field(e);
+    }
+    if k == E_INDEX {
+        return check_index(e);
+    }
+    if k == E_RANGE {
+        return check_range(e, hint);
+    }
+    if k == E_TUPLE {
+        return check_tuple(e, hint, mode);
+    }
+    if k == E_ARRAY || k == E_REPEAT {
+        return check_array(e, hint, mode);
+    }
+    if k == E_STRUCT {
+        return check_struct(e, hint, mode);
+    }
+    if k == E_BLOCK {
+        return check_block(e, hint, mode);
+    }
+    if k == E_IF {
+        return check_if(e, hint, mode);
+    }
+    if k == E_LET {
+        check_condition(e);
+        return Y_BOOL;
+    }
+    if k == E_WHILE || k == E_LOOP || k == E_FOR {
+        return check_loop(e, hint, mode);
+    }
+    if k == E_MATCH {
+        return check_match(e, hint, mode);
+    }
+    if k == E_CLOSURE {
+        return check_closure(e, hint);
+    }
+    if k == E_RETURN {
+        if N_A.at(e) != 0 {
+            check_to(N_A.at(e), RESULT.get());
+        } else {
+            unify(RESULT.get(), unit());
+        }
+        return Y_NEVER;
+    }
+    if k == E_BREAK {
+        return check_break(e);
+    }
+    if k == E_CONTINUE {
+        N_INFO.put(e, LOOP_NODE.at(find_loop(N_A.at(e), N_TOKEN.at(e))));
+        return Y_NEVER;
+    }
+    if k == E_TRY {
+        return check_try(e);
+    }
+    if k == E_YIELD {
+        return check_yield(e);
+    }
+    if k == E_BOX {
+        let mut inner = 0;
+        if hint != 0 && is_box(shallow(hint)) {
+            inner = shallow(list_at(second_of(shallow(hint)), 0));
+            let of_parts = node(N_A.at(e)) == E_ARRAY || node(N_A.at(e)) == E_REPEAT;
+            if kind_of(inner) == Y_OBJECT || kind_of(inner) == Y_STR || kind_of(inner) == Y_SLICE && !of_parts {
+                inner = 0;
+            }
+        }
+        let mut own_mode = TARGET;
+        if inner == 0 {
+            own_mode = FREE;
+        }
+        let of = check(N_A.at(e), inner, own_mode);
+        return defined(language(b"owned_box"), list_of_two(of, default_type(language(b"owned_box"), D_NEXT.at(own_parameters(language(b"owned_box"))))));
+    }
+    fail_at(N_TOKEN.at(e), b"expression not supported")
+}
+
+// ------ Bodies
+
+pub static B_STATE: Bytes<MAX_DEFINITIONS> = Bytes::new(); // 1: at work, 2: checked
+static B_ENTRY: Table<MAX_DEFINITIONS> = Table::new();
+
+fn finish_types(first: usize, first_local: usize) {
+    for i in first..CHECKS.get() {
+        let n = CHECKED.at(i);
+        if node(n) == USE {
+            let l = normal_list(resolved_list(N_B.at(n)));
+            if list_has(l, HAS_OPEN) {
+                say_definition(N_A.at(n));
+                say_types(l);
+                fail(b": arguments could not be found");
+            }
+            N_B.put(n, l);
+        } else {
+            let t = normalize(resolved(N_TYPE.at(n)));
+            if has_open(t) {
+                place(n);
+                say_context(K_CONTEXT.at(N_TOKEN.at(n)));
+                say_type(t);
+                fail(b": type could not be found");
+            }
+            N_TYPE.put(n, t);
+        }
+    }
+    for l in first_local + 1..LOCALS.get() + 1 {
+        LO_TYPE.put(l, normalize(resolved(LO_TYPE.at(l))));
+    }
+}
+
+// Numbers without a known type are i32 and f64, what never comes to be is ()
+fn use_defaults(first_open: usize) {
+    for v in first_open..OPENS.get() {
+        let t = new_type(Y_OPEN, v, 0, 0);
+        if shallow(t) == t {
+            let kind = open_kind(t);
+            if kind == AN_INTEGER {
+                unify(t, Y_I32);
+            } else if kind == A_REAL {
+                unify(t, Y_F64);
+            }
+        }
+    }
+    settle();
+    for v in first_open..OPENS.get() {
+        let t = new_type(Y_OPEN, v, 0, 0);
+        if shallow(t) == t && diverges(t) {
+            unify(t, unit());
+        }
+    }
+}
+
+// Reads and checks the body of a function, constant or static. Its tree with types is D_TREE
+pub fn check_body(d: usize) {
+    if B_STATE.at(d) == 2 {
+        return;
+    }
+    if B_STATE.at(d) == 1 {
+        say_definition(d);
+        fail(b" needs itself");
+    }
+    B_STATE.put(d, 1);
+    let worked = work_on(d);
+    go_to(d);
+    if D_TREE.at(d) == 0 {
+        P.set(D_BODY.at(d));
+        SPLIT.set(0);
+        if definition(d) == FUNCTION {
+            let block = read_block();
+            D_TREE.put(d, block);
+        } else {
+            let e = expression();
+            D_TREE.put(d, e);
+        }
+        HERE.set(D_MODULE.at(d));
+    }
+    IN_BODY.set(1);
+    let environment = ENVIRONMENT.get();
+    let exact = EXACT.get();
+    let opens = OPENS.get();
+    let trail = mark_trail();
+    let first_wait = FIRST_WAIT.get();
+    let scope_start = SCOPE_START.get();
+    let checks = CHECKS.get();
+    let casts = CASTS.get();
+    let body = BODY.get();
+    let result = RESULT.get();
+    let diverging = DIVERGES.get();
+    let loop_start = LOOP_START.get();
+    let closures = CLOSURES.get();
+    let first_local = LOCALS.get();
+    let pattern_start = PATTERN_START.get();
+    EXACT.set(0);
+    ENVIRONMENT.set(environment_of(d));
+    FIRST_WAIT.set(WAITING.get());
+    SCOPE_START.set(SCOPES.get());
+    LOOP_START.set(LOOPS.get());
+    BODY.set(d);
+    DIVERGES.set(0);
+    if definition(d) == FUNCTION {
+        let l = normal_list(signature_of(d));
+        let last = list_count(l) - 1;
+        RESULT.set(open_result(d, list_at(l, last)));
+        let mut a = N_A.at(D_NODE.at(d));
+        let mut i = 0;
+        while a != 0 {
+            check_new_pattern(N_A.at(a), list_at(l, i));
+            i += 1;
+            a = N_NEXT.at(a);
+        }
+    } else {
+        RESULT.set(normalize(type_of(d)));
+    }
+    check_to(D_TREE.at(d), RESULT.get());
+    settle();
+    use_defaults(opens);
+    finish_casts(casts);
+    use_defaults(opens);
+    // the inner closures come last
+    let mut i = CLOSURES.get();
+    while i > closures {
+        i -= 1;
+        find_captures(CLOSURE_AT.at(i));
+    }
+    settle();
+    let waits = settle_waiting(FIRST_WAIT.get(), true);
+    if waits == UNCLEAR {
+        for o in FIRST_WAIT.get()..WAITING.get() {
+            if is_waiting(o) {
+                say_condition(o);
+                fail(b": could not be decided");
+            }
+        }
+    }
+    finish_types(checks, first_local);
+    for i in closures..CLOSURES.get() {
+        let c = CLOSURE_AT.at(i);
+        CL_SIGNATURE.put(c, normal_list(resolved_list(CL_SIGNATURE.at(c))));
+        if CL_YIELD.at(c) != 0 {
+            CL_YIELD.put(c, normalize(resolved(CL_YIELD.at(c))));
+        }
+    }
+    keep_hidden_types(d, RESULT.get());
+    WAITING.set(FIRST_WAIT.get());
+    CLOSURES.set(closures);
+    PATTERN_START.set(pattern_start);
+    LOOP_START.set(loop_start);
+    DIVERGES.set(diverging);
+    RESULT.set(result);
+    BODY.set(body);
+    CHECKS.set(checks);
+    SCOPES.set(SCOPE_START.get());
+    SCOPE_START.set(scope_start);
+    FIRST_WAIT.set(first_wait);
+    forget(trail);
+    OPENS.set(opens);
+    EXACT.set(exact);
+    ENVIRONMENT.set(environment);
+    go_back();
+    work_on(worked);
+    B_STATE.put(d, 2);
+}
+
+// ------ impl Trait as result: an open type in the body of its function
+
+const MAX_HIDDEN: usize = 1000;
+static HIDDEN: Number = Number::new();
+static HIDDEN_AT: Table<MAX_HIDDEN> = Table::new();
+static HIDDEN_OPEN: Table<MAX_HIDDEN> = Table::new();
+static HIDDEN_OF: Table<MAX_HIDDEN> = Table::new();
+static D_HIDDEN: Table<MAX_DEFINITIONS> = Table::new();
+
+fn open_result(d: usize, t: usize) -> usize {
+    if !has_associated(t) {
+        return t;
+    }
+    let k = kind_of(t);
+    if k == Y_OPAQUE && D_PARENT.at(first_of(t)) == d {
+        for i in 0..HIDDEN.get() {
+            if HIDDEN_AT.at(i) == first_of(t) && HIDDEN_OF.at(i) == d {
+                return HIDDEN_OPEN.at(i);
+            }
+        }
+        let open = open_type(ANY);
+        let h = HIDDEN.next();
+        HIDDEN_AT.put(h, first_of(t));
+        HIDDEN_OPEN.put(h, open);
+        HIDDEN_OF.put(h, d);
+        let mut q = traits_above(first_of(t));
+        while q > 1 {
+            // Self is the open type
+            let m = mark_list();
+            push(open);
+            for i in 1..list_count(Q_LIST.at(q)) {
+                push(open_result(d, list_at(Q_LIST.at(q), i)));
+            }
+            let l = new_list(m);
+            if Q_ITEM.at(q) == 0 {
+                require(Q_TRAIT.at(q), l);
+            } else {
+                require_item(Q_ITEM.at(q), l, open_result(d, Q_VALUE.at(q)));
+            }
+            q = Q_NEXT.at(q);
+        }
+        return open;
+    }
+    if k == Y_REFER || k == Y_POINTER || k == Y_SLICE || k == Y_ARRAY {
+        return new_type(k, open_result(d, first_of(t)), second_of(t), 0);
+    }
+    if k == Y_DEFINED || k == Y_TUPLE || k == Y_FUNCTION || k == Y_OBJECT {
+        let m = mark_list();
+        for i in 0..list_count(second_of(t)) {
+            let part = open_result(d, list_at(second_of(t), i));
+            push(part);
+        }
+        return new_type(k, first_of(t), new_list(m), third_of(t));
+    }
+    t
+}
+
+fn keep_hidden_types(d: usize, _result: usize) {
+    while HIDDEN.get() > 0 && HIDDEN_OF.at(HIDDEN.get() - 1) == d {
+        let h = HIDDEN.get() - 1;
+        D_HIDDEN.put(HIDDEN_AT.at(h), normalize(resolved(HIDDEN_OPEN.at(h))));
+        HIDDEN.set(h);
+    }
+}
+
+// The type behind impl Trait
+pub fn hidden_type(d: usize, arguments: usize) -> usize {
+    if D_HIDDEN.at(d) == 0 {
+        check_body(D_PARENT.at(d));
+    }
+    if D_HIDDEN.at(d) == 0 {
+        say_definition(d);
+        fail(b": type behind impl Trait is unknown");
+    }
+    put_in(D_HIDDEN.at(d), arguments)
+}
