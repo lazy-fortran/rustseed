@@ -658,6 +658,36 @@ fn comment_name(f: usize) {
     out(b" */\n");
 }
 
+// Small functions are also written into the files that use them
+const SMALL: usize = 12; // steps
+
+fn is_small(f: usize) -> bool {
+    if is_of_c(f) || WRITTEN_IN.at(f) == FILE.get() {
+        return false;
+    }
+    build(f);
+    let mut n = 0;
+    let mut r = FUN_FIRST.at(f);
+    while r != 0 && n <= SMALL {
+        n += 1;
+        r = R_NEXT.at(r);
+    }
+    n <= SMALL
+}
+
+fn emit_small_functions() {
+    let mut i = 0;
+    while i < USED_COUNT.get() {
+        if USED_KIND.at(i) == A_FUNCTION && is_small(USED.at(i)) {
+            out(b"SMALL ");
+            emit_function(USED.at(i));
+        }
+        i += 1;
+    }
+}
+
+static WRITTEN_IN: Table<20000000> = Table::new(); // the file
+
 fn emit_function(f: usize) {
     build(f);
     comment_name(f);
@@ -820,6 +850,10 @@ fn begin_file() {
 
 fn end_file() {
     out_file(file_name(b'c'));
+    // what the small functions use is declared before them, so they are written twice
+    let end = OUT_END.get();
+    emit_small_functions();
+    OUT_END.set(end);
     // the headers may need more types: these are declared first
     let mut i = 0;
     while i < USED_COUNT.get() {
@@ -856,6 +890,7 @@ fn end_file() {
             }
         }
     }
+    emit_small_functions();
     out_file(file_name(b'h'));
 }
 
@@ -882,6 +917,7 @@ pub fn emit_program(main: usize) {
     while i < QUEUED.get() || j < DATA_QUEUED.get() {
         if i < QUEUED.get() {
             if !is_of_c(QUEUE.at(i)) {
+                WRITTEN_IN.put(QUEUE.at(i), FILE.get());
                 emit_function(QUEUE.at(i));
             }
             i += 1;

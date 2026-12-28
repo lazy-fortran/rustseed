@@ -2,7 +2,8 @@
 use crate::*;
 
 pub fn emit_prelude() {
-    out(b"typedef unsigned char u8;
+    out(b"#define SMALL extern inline __attribute__((gnu_inline))
+typedef unsigned char u8;
 typedef unsigned short u16;
 typedef unsigned int u32;
 typedef unsigned long u64;
