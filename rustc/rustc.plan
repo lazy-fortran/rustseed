@@ -2030,7 +2030,7 @@ extern rustc_interface rustc_interface
 extern rustc_save_analysis rustc_save_analysis
 extern rustc_driver rustc_driver
 extern snap snap
-crate main cg_clif 2018 compiler/rustc_codegen_cranelift/src/bin/cg_clif.rs
+crate main rustc 2018 rustc/main.rs
 extern core core
 extern alloc alloc
 extern std std

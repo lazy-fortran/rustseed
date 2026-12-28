@@ -1,0 +1,898 @@
+cfg unix
+cfg target_os=linux
+cfg target_family=unix
+cfg target_arch=x86_64
+cfg target_endian=little
+cfg target_pointer_width=64
+cfg target_env=gnu
+cfg target_vendor=unknown
+cfg target_has_atomic
+cfg target_has_atomic=8
+cfg target_has_atomic=16
+cfg target_has_atomic=32
+cfg target_has_atomic=64
+cfg target_has_atomic=ptr
+cfg target_has_atomic_load_store=8
+cfg target_has_atomic_load_store=16
+cfg target_has_atomic_load_store=32
+cfg target_has_atomic_load_store=64
+cfg target_has_atomic_load_store=ptr
+cfg target_has_atomic_equal_alignment=8
+cfg target_has_atomic_equal_alignment=16
+cfg target_has_atomic_equal_alignment=32
+cfg target_has_atomic_equal_alignment=64
+cfg target_has_atomic_equal_alignment=ptr
+cfg panic=abort
+crate core core 2018 library/core/src/lib.rs
+crate compiler_builtins compiler_builtins 2015 vendor/compiler_builtins/src/lib.rs
+cfg feature=compiler-builtins
+cfg feature=rustc-dep-of-std
+cfg feature=unstable
+extern core core
+cfg feature=no-asm
+crate libc libc 2015 vendor/libc/src/lib.rs
+cfg feature=rustc-dep-of-std
+cfg feature=align
+cfg feature=rustc-std-workspace-core
+cfg libc_priv_mod_use
+cfg libc_union
+cfg libc_const_size_of
+cfg libc_align
+cfg libc_core_cvoid
+cfg libc_packedN
+cfg libc_cfg_target_vendor
+extern rustc_std_workspace_core core
+extern core core
+crate cfg_if1 cfg_if 2018 vendor/cfg-if-0.1.10/src/lib.rs
+cfg feature=rustc-dep-of-std
+cfg feature=core
+cfg feature=compiler_builtins
+extern core core
+extern compiler_builtins compiler_builtins
+crate alloc alloc 2018 library/alloc/src/lib.rs
+extern core core
+extern compiler_builtins compiler_builtins
+crate unwind unwind 2018 library/unwind/src/lib.rs
+extern core core
+extern compiler_builtins compiler_builtins
+extern libc libc
+extern cfg_if cfg_if1
+crate hashbrown11 hashbrown 2018 vendor/hashbrown/src/lib.rs
+cfg feature=rustc-dep-of-std
+cfg feature=nightly
+cfg feature=core
+cfg feature=compiler_builtins
+cfg feature=alloc
+cfg feature=rustc-internal-api
+extern core core
+extern compiler_builtins compiler_builtins
+extern alloc alloc
+crate std_detect std_detect 2018 library/stdarch/crates/std_detect/src/lib.rs
+cfg feature=rustc-dep-of-std
+cfg feature=core
+cfg feature=compiler_builtins
+cfg feature=alloc
+extern core core
+extern compiler_builtins compiler_builtins
+extern alloc alloc
+extern cfg_if cfg_if1
+extern libc libc
+crate rustc_demangle rustc_demangle 2015 vendor/rustc-demangle/src/lib.rs
+cfg feature=rustc-dep-of-std
+cfg feature=core
+cfg feature=compiler_builtins
+extern core core
+extern compiler_builtins compiler_builtins
+crate panic_abort panic_abort 2018 library/panic_abort/src/lib.rs
+extern core core
+extern compiler_builtins compiler_builtins
+extern alloc alloc
+extern cfg_if cfg_if1
+extern libc libc
+crate std std 2018 library/std/src/lib.rs
+env STD_ENV_ARCH x86_64
+cfg backtrace_in_libstd
+extern core core
+extern compiler_builtins compiler_builtins
+extern alloc alloc
+extern cfg_if cfg_if1
+extern libc libc
+extern unwind unwind
+extern hashbrown hashbrown11
+extern std_detect std_detect
+extern rustc_demangle rustc_demangle
+extern panic_abort panic_abort
+crate proc_macro proc_macro 2018 library/proc_macro/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate anyhow anyhow 2018 vendor/anyhow-1.0.34/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+crate libc_0_2_93 libc 2015 vendor/libc-0.2.93/src/lib.rs
+cfg feature=align
+cfg feature=default
+cfg feature=std
+cfg freebsd11
+cfg libc_priv_mod_use
+cfg libc_union
+cfg libc_const_size_of
+cfg libc_align
+cfg libc_core_cvoid
+cfg libc_packedN
+cfg libc_cfg_target_vendor
+extern core core
+extern alloc alloc
+extern std std
+crate atty atty 2015 vendor/atty/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+crate bytesize bytesize 2015 vendor/bytesize/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate serde_derive serde_derive 2018
+macro derive Serialize derive_serialize
+macro derive Deserialize derive_deserialize
+crate serde serde 2015 vendor/serde-1.0.125/src/lib.rs
+cfg feature=default
+cfg feature=derive
+cfg feature=serde_derive
+cfg feature=std
+cfg ops_bound
+cfg core_reverse
+cfg de_boxed_c_str
+cfg de_boxed_path
+cfg de_rc_dst
+cfg core_duration
+cfg integer128
+cfg range_inclusive
+cfg num_nonzero
+cfg serde_derive
+cfg core_try_from
+cfg num_nonzero_signed
+cfg systemtime_checked_add
+cfg std_atomic64
+cfg std_atomic
+extern core core
+extern alloc alloc
+extern std std
+extern serde_derive serde_derive
+crate cargo_platform cargo_platform 2018 src/tools/cargo/crates/cargo-platform/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern serde serde
+crate typenum typenum 2015 vendor/typenum/src/lib.rs
+env OUT_DIR /out/typenum
+env TYPENUM_BUILD_OP /out/typenum/op.rs
+env TYPENUM_BUILD_CONSTS /out/typenum/consts.rs
+extern core core
+extern alloc alloc
+extern std std
+crate generic_array generic_array 2015 vendor/generic-array/src/lib.rs
+cfg relaxed_coherence
+extern core core
+extern alloc alloc
+extern std std
+extern typenum typenum
+crate block_buffer block_buffer 2018 vendor/block-buffer/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern generic_array generic_array
+crate cfg_if cfg_if 2018 vendor/cfg-if-0.1.10/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate cpuid_bool cpuid_bool 2018 vendor/cpuid-bool/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate digest digest 2018 vendor/digest/src/lib.rs
+cfg feature=alloc
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern generic_array generic_array
+crate opaque_debug opaque_debug 2018 vendor/opaque-debug/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate sha2 sha2 2018 vendor/sha2/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern block_buffer block_buffer
+extern cfg_if cfg_if
+extern cpuid_bool cpuid_bool
+extern digest digest
+extern opaque_debug opaque_debug
+crate crypto_hash crypto_hash 2018 rustc/crypto_hash.rs
+extern core core
+extern alloc alloc
+extern std std
+extern sha2 sha2
+crate cfg_if_1_0_0 cfg_if 2018 vendor/cfg-if/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate filetime filetime 2018 vendor/filetime/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if_1_0_0
+extern libc libc_0_2_93
+crate hex hex 2018 vendor/hex/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+crate jobserver jobserver 2018 vendor/jobserver/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+crate log log 2015 vendor/log/src/lib.rs
+cfg feature=std
+cfg atomic_cas
+cfg has_atomics
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if_1_0_0
+crate same_file same_file 2018 vendor/same-file/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate shell_escape shell_escape 2015 vendor/shell-escape/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate ppv_lite86 ppv_lite86 2018 vendor/ppv-lite86/src/lib.rs
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+crate getrandom getrandom 2018 vendor/getrandom/src/lib.rs
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if
+extern libc libc_0_2_93
+crate rand_core rand_core 2018 vendor/rand_core/src/lib.rs
+cfg feature=alloc
+cfg feature=getrandom
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern getrandom getrandom
+crate rand_chacha rand_chacha 2018 vendor/rand_chacha/src/lib.rs
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern ppv_lite86 ppv_lite86
+extern rand_core rand_core
+crate rand rand 2018 vendor/rand/src/lib.rs
+cfg feature=alloc
+cfg feature=default
+cfg feature=getrandom
+cfg feature=libc
+cfg feature=rand_chacha
+cfg feature=rand_hc
+cfg feature=std
+cfg feature=std_rng
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+extern rand_chacha rand_chacha
+extern rand_core rand_core
+crate remove_dir_all remove_dir_all 2015 vendor/remove_dir_all/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate tempfile tempfile 2018 vendor/tempfile/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if_1_0_0
+extern libc libc_0_2_93
+extern rand rand
+extern remove_dir_all remove_dir_all
+crate walkdir walkdir 2018 vendor/walkdir-2.3.1/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern same_file same_file
+crate cargo_util cargo_util 2018 src/tools/cargo/crates/cargo-util/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern anyhow anyhow
+extern crypto_hash crypto_hash
+extern filetime filetime
+extern hex hex
+extern jobserver jobserver
+extern libc libc_0_2_93
+extern log log
+extern same_file same_file
+extern shell_escape shell_escape
+extern tempfile tempfile
+extern walkdir walkdir
+crate ansi_term ansi_term 2015 vendor/ansi_term-0.11.0/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate bitflags bitflags 2015 vendor/bitflags/src/lib.rs
+cfg feature=default
+cfg bitflags_const_fn
+extern core core
+extern alloc alloc
+extern std std
+crate strsim strsim 2015 vendor/strsim/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate unicode_width unicode_width 2015 vendor/unicode-width/src/lib.rs
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+crate textwrap textwrap 2015 vendor/textwrap/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern unicode_width unicode_width
+crate vec_map vec_map 2015 vendor/vec_map/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate clap clap 2015 vendor/clap/src/lib.rs
+cfg feature=ansi_term
+cfg feature=atty
+cfg feature=color
+cfg feature=default
+cfg feature=strsim
+cfg feature=suggestions
+cfg feature=vec_map
+extern core core
+extern alloc alloc
+extern std std
+extern ansi_term ansi_term
+extern atty atty
+extern bitflags bitflags
+extern strsim strsim
+extern textwrap textwrap
+extern unicode_width unicode_width
+extern vec_map vec_map
+crate libz_sys libz_sys 2015 vendor/libz-sys/src/lib.rs
+cfg feature=default
+cfg feature=libc
+cfg feature=stock-zlib
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+crate curl_sys curl_sys 2015 vendor/curl-sys/lib.rs
+cfg link_libz
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+extern libz_sys libz_sys
+env CARGO_PKG_VERSION 0.4.42+curl-7.76.0
+env CARGO_PKG_NAME crates.io-index
+crate socket2 socket2 2018 vendor/socket2/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+crate curl curl 2015 vendor/curl/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern curl_sys curl_sys
+extern libc libc_0_2_93
+extern socket2 socket2
+env CARGO_PKG_VERSION 0.4.36
+env CARGO_PKG_NAME crates.io-index
+crate percent_encoding percent_encoding 2015 vendor/percent-encoding/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate itoa itoa 2015 vendor/itoa-0.4.6/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate ryu ryu 2018 vendor/ryu/src/lib.rs
+cfg integer128
+cfg maybe_uninit
+extern core core
+extern alloc alloc
+extern std std
+crate serde_json serde_json 2018 vendor/serde_json-1.0.59/src/lib.rs
+cfg feature=default
+cfg feature=raw_value
+cfg feature=std
+cfg limb_width_64
+extern core core
+extern alloc alloc
+extern std std
+extern itoa itoa
+extern ryu ryu
+extern serde serde
+crate matches matches 2015 vendor/matches/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate form_urlencoded form_urlencoded 2018 vendor/form_urlencoded/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern matches matches
+extern percent_encoding percent_encoding
+crate unicode_bidi unicode_bidi 2015 vendor/unicode-bidi-0.3.4/src/lib.rs
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+extern matches matches
+crate tinyvec tinyvec 2018 vendor/tinyvec-0.3.4/src/lib.rs
+cfg feature=alloc
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+crate unicode_normalization unicode_normalization 2018 vendor/unicode-normalization-0.1.13/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern tinyvec tinyvec
+crate idna idna 2015 vendor/idna-0.2.0/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern matches matches
+extern unicode_bidi unicode_bidi
+extern unicode_normalization unicode_normalization
+crate url url 2018 vendor/url/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern form_urlencoded form_urlencoded
+extern idna idna
+extern matches matches
+extern percent_encoding percent_encoding
+crate crates_io crates_io 2018 src/tools/cargo/crates/crates-io/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern anyhow anyhow
+extern curl curl
+extern percent_encoding percent_encoding
+extern serde serde
+extern serde_json serde_json
+extern url url
+crate lazy_static lazy_static 2015 vendor/lazy_static/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate crossbeam_utils crossbeam_utils 2018 vendor/crossbeam-utils-0.8.3/src/lib.rs
+cfg feature=default
+cfg feature=lazy_static
+cfg feature=std
+cfg has_min_const_fn
+cfg has_atomic_u8
+cfg has_atomic_u16
+cfg has_atomic_u32
+cfg has_atomic_u64
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if_1_0_0
+extern lazy_static lazy_static
+crate humantime humantime 2018 vendor/humantime/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate memchr memchr 2018 vendor/memchr/src/lib.rs
+cfg feature=default
+cfg feature=std
+cfg feature=use_std
+extern core core
+extern alloc alloc
+extern std std
+crate aho_corasick aho_corasick 2015 vendor/aho-corasick/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern memchr memchr
+crate regex_syntax regex_syntax 2015 vendor/regex-syntax-0.6.22/src/lib.rs
+cfg feature=default
+cfg feature=unicode
+cfg feature=unicode-age
+cfg feature=unicode-bool
+cfg feature=unicode-case
+cfg feature=unicode-gencat
+cfg feature=unicode-perl
+cfg feature=unicode-script
+cfg feature=unicode-segment
+extern core core
+extern alloc alloc
+extern std std
+crate thread_local thread_local 2015 vendor/thread_local-1.0.1/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern lazy_static lazy_static
+crate regex regex 2015 vendor/regex-1.4.3/src/lib.rs
+cfg feature=aho-corasick
+cfg feature=default
+cfg feature=memchr
+cfg feature=perf
+cfg feature=perf-cache
+cfg feature=perf-dfa
+cfg feature=perf-inline
+cfg feature=perf-literal
+cfg feature=std
+cfg feature=thread_local
+cfg feature=unicode
+cfg feature=unicode-age
+cfg feature=unicode-bool
+cfg feature=unicode-case
+cfg feature=unicode-gencat
+cfg feature=unicode-perl
+cfg feature=unicode-script
+cfg feature=unicode-segment
+extern core core
+extern alloc alloc
+extern std std
+extern aho_corasick aho_corasick
+extern memchr memchr
+extern regex_syntax regex_syntax
+extern thread_local thread_local
+crate termcolor termcolor 2018 vendor/termcolor-1.1.0/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate env_logger env_logger 2018 vendor/env_logger-0.8.1/src/lib.rs
+cfg feature=atty
+cfg feature=default
+cfg feature=humantime
+cfg feature=regex
+cfg feature=termcolor
+extern core core
+extern alloc alloc
+extern std std
+extern atty atty
+extern humantime humantime
+extern log log
+extern regex regex
+extern termcolor termcolor
+crate crc32fast crc32fast 2015 vendor/crc32fast-1.2.0/src/lib.rs
+cfg feature=default
+cfg feature=std
+cfg crc32fast_stdarchx86
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if
+crate flate2 flate2 2018 vendor/flate2-1.0.16/src/lib.rs
+cfg feature=any_zlib
+cfg feature=libz-sys
+cfg feature=zlib
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if
+extern crc32fast crc32fast
+extern libc libc_0_2_93
+extern libz_sys libz_sys
+crate libgit2_sys libgit2_sys 2018 vendor/libgit2-sys/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+extern libz_sys libz_sys
+crate git2 git2 2018 vendor/git2/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern bitflags bitflags
+extern libc libc_0_2_93
+extern libgit2_sys libgit2_sys
+extern log log
+extern url url
+crate git2_curl git2_curl 2018 rustc/git2_curl.rs
+extern core core
+extern alloc alloc
+extern std std
+extern curl curl
+crate glob glob 2015 vendor/glob/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate home home 2018 vendor/home/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate bstr bstr 2015 vendor/bstr/src/lib.rs
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern memchr memchr
+crate fnv fnv 2015 vendor/fnv/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+crate globset globset 2015 vendor/globset/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern aho_corasick aho_corasick
+extern bstr bstr
+extern fnv fnv
+extern log log
+extern regex regex
+crate ignore ignore 2015 vendor/ignore/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern crossbeam_utils crossbeam_utils
+extern globset globset
+extern lazy_static lazy_static
+extern log log
+extern memchr memchr
+extern regex regex
+extern same_file same_file
+extern thread_local thread_local
+extern walkdir walkdir
+crate bitmaps bitmaps 2018 vendor/bitmaps/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern typenum typenum
+crate rand_core_0_5_1 rand_core 2018 vendor/rand_core-0.5.1/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate rand_xoshiro rand_xoshiro 2018 vendor/rand_xoshiro/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rand_core rand_core_0_5_1
+crate sized_chunks sized_chunks 2018 vendor/sized-chunks/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern bitmaps bitmaps
+extern typenum typenum
+crate im_rc im_rc 2018 vendor/im-rc/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern bitmaps bitmaps
+extern rand_core rand_core_0_5_1
+extern rand_xoshiro rand_xoshiro
+extern sized_chunks sized_chunks
+extern typenum typenum
+crate either either 2015 vendor/either-1.6.0/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate itertools itertools 2018 vendor/itertools/src/lib.rs
+cfg feature=default
+cfg feature=use_alloc
+cfg feature=use_std
+extern core core
+extern alloc alloc
+extern std std
+extern either either
+crate lazycell lazycell 2015 vendor/lazycell/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate num_cpus num_cpus 2015 vendor/num_cpus/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+crate opener opener 2018 vendor/opener/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate rustc_workspace_hack rustc_workspace_hack 2018 src/tools/rustc-workspace-hack/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate rustfix rustfix 2018 vendor/rustfix/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern anyhow anyhow
+extern log log
+extern serde serde
+extern serde_json serde_json
+crate semver semver 2018 vendor/semver/src/lib.rs
+cfg feature=default
+cfg feature=serde
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern serde serde
+crate serde_ignored serde_ignored 2018 vendor/serde_ignored/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern serde serde
+crate utf8parse utf8parse 2015 vendor/utf8parse/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate vte vte 2015 vendor/vte/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern utf8parse utf8parse
+crate strip_ansi_escapes strip_ansi_escapes 2015 vendor/strip-ansi-escapes/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern vte vte
+crate tar tar 2018 vendor/tar/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern filetime filetime
+extern libc libc_0_2_93
+crate toml toml 2018 vendor/toml/src/lib.rs
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+extern serde serde
+crate unicode_xid unicode_xid 2015 vendor/unicode-xid-0.2.1/src/lib.rs
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+crate cargo cargo 2018 src/tools/cargo/src/cargo/lib.rs
+env OUT_DIR /out/cargo
+env CARGO_PKG_VERSION_MAJOR 0
+env CARGO_PKG_VERSION_MINOR 55
+env CARGO_PKG_VERSION_PATCH 0
+env CARGO_PKG_VERSION_PRE 
+extern core core
+extern alloc alloc
+extern std std
+extern anyhow anyhow
+extern atty atty
+extern bytesize bytesize
+extern cargo_platform cargo_platform
+extern cargo_util cargo_util
+extern clap clap
+extern crates_io crates_io
+extern crossbeam_utils crossbeam_utils
+extern curl curl
+extern curl_sys curl_sys
+extern env_logger env_logger
+extern filetime filetime
+extern flate2 flate2
+extern git2 git2
+extern git2_curl git2_curl
+extern glob glob
+extern hex hex
+extern home home
+extern humantime humantime
+extern ignore ignore
+extern im_rc im_rc
+extern itertools itertools
+extern jobserver jobserver
+extern lazy_static lazy_static
+extern lazycell lazycell
+extern libc libc_0_2_93
+extern libgit2_sys libgit2_sys
+extern log log
+extern memchr memchr
+extern num_cpus num_cpus
+extern opener opener
+extern percent_encoding percent_encoding
+extern rand rand
+extern rustc_workspace_hack rustc_workspace_hack
+extern rustfix rustfix
+extern semver semver
+extern serde serde
+extern serde_ignored serde_ignored
+extern serde_json serde_json
+extern shell_escape shell_escape
+extern strip_ansi_escapes strip_ansi_escapes
+extern tar tar
+extern tempfile tempfile
+extern termcolor termcolor
+extern toml toml
+extern unicode_width unicode_width
+extern unicode_xid unicode_xid
+extern url url
+extern walkdir walkdir
+env CARGO_PKG_VERSION 0.55.0
+env CARGO_PKG_NAME cargo
+crate main main 2018 src/tools/cargo/src/bin/cargo/main.rs
+extern core core
+extern alloc alloc
+extern std std
+extern anyhow anyhow
+extern atty atty
+extern bytesize bytesize
+extern cargo cargo
+extern cargo_platform cargo_platform
+extern cargo_util cargo_util
+extern clap clap
+extern crates_io crates_io
+extern crossbeam_utils crossbeam_utils
+extern curl curl
+extern curl_sys curl_sys
+extern env_logger env_logger
+extern filetime filetime
+extern flate2 flate2
+extern git2 git2
+extern git2_curl git2_curl
+extern glob glob
+extern hex hex
+extern home home
+extern humantime humantime
+extern ignore ignore
+extern im_rc im_rc
+extern itertools itertools
+extern jobserver jobserver
+extern lazy_static lazy_static
+extern lazycell lazycell
+extern libc libc_0_2_93
+extern libgit2_sys libgit2_sys
+extern log log
+extern memchr memchr
+extern num_cpus num_cpus
+extern opener opener
+extern percent_encoding percent_encoding
+extern rand rand
+extern rustc_workspace_hack rustc_workspace_hack
+extern rustfix rustfix
+extern semver semver
+extern serde serde
+extern serde_ignored serde_ignored
+extern serde_json serde_json
+extern shell_escape shell_escape
+extern strip_ansi_escapes strip_ansi_escapes
+extern tar tar
+extern tempfile tempfile
+extern termcolor termcolor
+extern toml toml
+extern unicode_width unicode_width
+extern unicode_xid unicode_xid
+extern url url
+extern walkdir walkdir
+env OUT_DIR /out/cargo
