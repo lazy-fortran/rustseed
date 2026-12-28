@@ -3,6 +3,7 @@ use crate::*;
 
 const MAX_NODES: usize = 150000000;
 pub const MAX_DEFINITIONS: usize = 20000000;
+pub const NOWHERE: usize = MAX_DEFINITIONS - 1; // kept if an import has nothing in a name space
 
 // A node: kind, up to four parts, the next one of its list, its token. The parts stand behind each kind
 pub const E_LITERAL: usize = 1; // token
@@ -37,7 +38,6 @@ pub const E_YIELD: usize = 29; // value
 pub const E_INITIAL: usize = 30; // name, value: a field in E_STRUCT
 pub const E_ARM: usize = 31; // pattern, condition, value
 pub const E_BOX: usize = 32; // value
-pub const E_BUILTIN: usize = 33; // name, arguments: made by macros of the compiler
 
 pub const S_LET: usize = 40; // pattern, type, value
 pub const S_VALUE: usize = 41; // expression without semicolon
@@ -110,7 +110,6 @@ pub const VARIANT: usize = 12;
 pub const FIELD: usize = 13;
 pub const MACRO: usize = 14;
 pub const PARAMETER: usize = 15; // of generics
-pub const LOCAL: usize = 16;
 pub const FOREIGN_TYPE: usize = 17;
 pub const PRIMITIVE: usize = 18;
 pub const CLOSURE: usize = 19;

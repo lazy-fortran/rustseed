@@ -396,10 +396,6 @@ fn check_to(e: usize, to: usize) {
     convert_value(e, t, to);
 }
 
-fn check_free(e: usize) -> usize {
-    check(e, 0, FREE)
-}
-
 // Several values of which one becomes the result
 fn merge(before: usize, e: usize, t: usize, earlier: usize) -> usize {
     if before == 0 {
@@ -2038,7 +2034,7 @@ fn check_range(e: usize, hint: usize) -> usize {
     range_type(e, of)
 }
 
-fn check_array(e: usize, hint: usize, mode: usize) -> usize {
+fn check_array(e: usize, hint: usize) -> usize {
     let mut target = 0;
     if hint != 0 {
         let h = shallow(hint);
@@ -2046,7 +2042,6 @@ fn check_array(e: usize, hint: usize, mode: usize) -> usize {
             target = first_of(h);
         }
     }
-    let _ = mode;
     if node(e) == E_REPEAT {
         let mut of = target;
         if target != 0 {
@@ -2179,7 +2174,6 @@ fn check_cast(e: usize) -> usize {
         hint = to;
     }
     let from = check(a, hint, HINT);
-    let target = shallow(to);
     if has_open(resolved(from)) || has_open(resolved(to)) {
         N_INFO.put(e, to);
         limit(CASTS.get(), MAX_CASTS);
@@ -2315,7 +2309,7 @@ fn check_closure(e: usize, hint: usize) -> usize {
     N_INFO.put(e, d);
     D_INDEX.put(d, BODY.get());
     let wanted = wanted_inputs(hint);
-    let mut wanted_result = WANTED_RESULT.get();
+    let wanted_result = WANTED_RESULT.get();
     let mut parts = 0;
     if wanted != 0 && kind_of(shallow(wanted)) == Y_TUPLE {
         parts = second_of(shallow(wanted));
@@ -2380,8 +2374,6 @@ fn check_closure(e: usize, hint: usize) -> usize {
     DIVERGES.set(outer_diverges);
     LOOP_START.set(outer_loops);
     SCOPES.set(scope);
-    wanted_result = 0;
-    let _ = wanted_result;
     new_type(Y_CLOSURE, d, identity(d), 0)
 }
 
@@ -2409,12 +2401,10 @@ fn check_yield(e: usize) -> usize {
 
 fn check(e: usize, hint: usize, mode: usize) -> usize {
     place(e);
-    let start = DIVERGES.get();
     let t = check_kind(e, hint, mode);
     if kind_of(shallow(t)) == Y_NEVER {
         DIVERGES.set(1);
     }
-    let _ = start;
     set_type(e, t);
     t
 }
@@ -2461,7 +2451,7 @@ fn check_kind(e: usize, hint: usize, mode: usize) -> usize {
         return check_tuple(e, hint, mode);
     }
     if k == E_ARRAY || k == E_REPEAT {
-        return check_array(e, hint, mode);
+        return check_array(e, hint);
     }
     if k == E_STRUCT {
         return check_struct(e, hint, mode);
@@ -2528,7 +2518,6 @@ fn check_kind(e: usize, hint: usize, mode: usize) -> usize {
 // ------ Bodies
 
 pub static B_STATE: Bytes<MAX_DEFINITIONS> = Bytes::new(); // 1: at work, 2: checked
-static B_ENTRY: Table<MAX_DEFINITIONS> = Table::new();
 
 fn finish_types(first: usize, first_local: usize) {
     for i in first..CHECKS.get() {

@@ -106,6 +106,8 @@ crate cranelift_codegen_shared cranelift_codegen_shared 2018 vendor/cranelift-co
 extern core core
 extern alloc alloc
 extern std std
+env CARGO_PKG_VERSION 0.74.0
+env CARGO_PKG_NAME wasmtime.git?branch=main
 crate cranelift_entity cranelift_entity 2018 vendor/cranelift-entity/src/lib.rs
 extern core core
 extern alloc alloc

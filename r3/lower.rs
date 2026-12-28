@@ -193,7 +193,7 @@ fn type_after(e: usize, n: usize) -> usize {
 }
 
 // Takes the value out of a place
-fn take(to: usize, x: usize, t: usize) {
+fn take_value(to: usize, x: usize, t: usize) {
     move_value(to, x, t);
     if !copies(t) {
         gone(x, t);
@@ -222,7 +222,7 @@ fn into_after(e: usize, n: usize, to: usize) {
     place_message(e);
     if is_place_after(e, n) {
         let t = type_after(e, n);
-        take(to, place_after(e, n, false), t);
+        take_value(to, place_after(e, n, false), t);
         return;
     }
     if n == 0 {
@@ -234,7 +234,7 @@ fn into_after(e: usize, n: usize, to: usize) {
     let t = type_at(c);
     let from = type_after(e, n - 1);
     if kind == BORROW || kind == BORROW_RAW {
-        borrow(e, n - 1, N_B.at(c), from, to, t);
+        borrow(e, n - 1, N_B.at(c), from, to);
     } else if kind == UNSIZE {
         let v = value_after(e, n - 1, 0);
         unsize(to, t, v, from);
@@ -263,8 +263,7 @@ fn place_message(e: usize) {
 }
 
 // &x or &mut x
-fn borrow(e: usize, n: usize, mutable: usize, from: usize, to: usize, t: usize) {
-    let _ = t;
+fn borrow(e: usize, n: usize, mutable: usize, from: usize, to: usize) {
     if n == 0 && (mutable == 0 || node(e) == E_ARRAY && N_A.at(e) == 0) && is_fixed(e) {
         // the value of a constant expression stays for ever
         let place = constant_place(function(F_EXPRESSION, e, LIST.get()));
@@ -279,7 +278,7 @@ fn borrow(e: usize, n: usize, mutable: usize, from: usize, to: usize, t: usize) 
 }
 
 // The value of an expression as an operand that stays the same. rest: the expressions that come before its use
-fn value(e: usize, rest: usize) -> usize {
+fn value_of(e: usize, rest: usize) -> usize {
     value_after(e, change_count(e), rest)
 }
 
@@ -535,7 +534,7 @@ fn indexed_place(e: usize, mutable: bool) -> usize {
     let t = type_behind(a);
     let x = value_place(a, mutable);
     if N_INFO.at(e) == 1 {
-        let i = value(b, 0);
+        let i = value_of(b, 0);
         place_message(e);
         let mut length = X_LENGTH.at(x);
         if kind_of(t) == Y_ARRAY {
@@ -552,7 +551,7 @@ fn indexed_place(e: usize, mutable: bool) -> usize {
         return element(x, first_of(t), i);
     }
     let i = type_behind(b);
-    let index = value(b, 0);
+    let index = value_of(b, 0);
     place_message(e);
     let mut d = language(b"index");
     let mut name: &[u8] = b"index";
@@ -744,14 +743,14 @@ fn into_raw(e: usize, to: usize) {
         into_cast(e, to, t);
     } else if k == E_REFER {
         let n = change_count(a);
-        borrow(a, n, b, type_behind(a), to, t);
+        borrow(a, n, b, type_behind(a), to);
     } else if k == E_CALL {
         into_call(e, to, t);
     } else if k == E_METHOD {
         let u = N_INFO.at(e);
         let list = N_C.at(e);
         let self_type = type_behind(a);
-        let own = value(a, list);
+        let own = value_of(a, list);
         if never_called(list) {
             return;
         }
@@ -888,7 +887,7 @@ fn into_unary(e: usize, to: usize, t: usize) {
     let from = type_behind(a);
     let operator = N_B.at(e);
     if is_simple(from) {
-        let x = value(a, 0);
+        let x = value_of(a, 0);
         if from == Y_NEVER {
             return;
         }
@@ -910,7 +909,7 @@ fn into_unary(e: usize, to: usize, t: usize) {
         name = b"neg";
     }
     let method = member_with_kind(language(name), intern(name), FUNCTION);
-    let x = value(a, 0);
+    let x = value_of(a, 0);
     call_definition(to, method, list_of(from), new_argument(x, from, 0), t);
 }
 
@@ -1061,8 +1060,8 @@ fn into_binary(e: usize, to: usize, t: usize) {
     let left = type_behind(a);
     let right = type_behind(b);
     if (is_simple(left) || kind_of(left) == Y_POINTER && !is_wide(first_of(left)) || kind_of(left) == Y_FUNCTION) && is_simple(right) == is_simple(left) {
-        let x = value(a, b);
-        let y = value(b, 0);
+        let x = value_of(a, b);
+        let y = value_of(b, 0);
         if form_of(left) == EMPTY || form_of(right) == EMPTY {
             return;
         }
@@ -1085,8 +1084,8 @@ fn into_binary(e: usize, to: usize, t: usize) {
     }
     let of_trait = operator_trait(operator, false);
     let method = D_FIRST.at(of_trait);
-    let x = value(a, b);
-    let y = value(b, 0);
+    let x = value_of(a, b);
+    let y = value_of(b, 0);
     used(x, left);
     let list = new_argument(x, left, new_argument(y, right, 0));
     call_definition(to, first_function(method), list_of_two(left, right), list, t);
@@ -1138,7 +1137,7 @@ fn assign(e: usize) {
             into(b, value_place(a, true));
             return;
         }
-        let v = value(b, a);
+        let v = value_of(b, a);
         let x = value_place(a, true);
         used(v, t);
         drop_before(x, t);
@@ -1152,7 +1151,7 @@ fn assign(e: usize) {
         if N_INFO.at(e) == 0 {
             x = value_place(a, true);
         }
-        let y = value(b, a);
+        let y = value_of(b, a);
         if x == 0 {
             x = value_place(a, true);
         }
@@ -1164,7 +1163,7 @@ fn assign(e: usize) {
     let x = value_place(a, true);
     let of_trait = operator_trait(operator, true);
     let own = pointer_to(x, t);
-    let y = value(b, 0);
+    let y = value_of(b, 0);
     let list = new_argument(own, refer(t, 1), new_argument(y, right, 0));
     call_definition(0, first_function(D_FIRST.at(of_trait)), list_of_two(t, right), list, unit());
 }
@@ -1192,7 +1191,7 @@ fn into_cast(e: usize, to: usize, t: usize) {
         step(R_CONVERT, form_of(t), to, n, discriminant_type(from), t);
         return;
     }
-    let x = value(a, 0);
+    let x = value_of(a, 0);
     if k == Y_REFER && kind_of(first_of(from)) == Y_ARRAY || k == Y_REFER || k == Y_POINTER || k == Y_FUNCTION {
         if kind_of(t) == Y_POINTER && is_wide(first_of(t)) {
             move_value(to, x, t);
@@ -1217,7 +1216,7 @@ fn arguments_of(list: usize) -> usize {
     let mark = OPERAND_TOP.get();
     let mut e = list;
     while e != 0 {
-        let x = value(e, N_NEXT.at(e));
+        let x = value_of(e, N_NEXT.at(e));
         OPERAND_STACK.put(OPERAND_TOP.next(), x);
         e = N_NEXT.at(e);
     }
@@ -1250,7 +1249,7 @@ fn never_called(list: usize) -> bool {
     }
     let mut e = list;
     while e != N_NEXT.at(last) {
-        value(e, N_NEXT.at(e));
+        value_of(e, N_NEXT.at(e));
         e = N_NEXT.at(e);
     }
     true
@@ -1282,7 +1281,7 @@ fn into_call(e: usize, to: usize, t: usize) {
         return;
     }
     if k == Y_FUNCTION {
-        let x = value(f, N_B.at(e));
+        let x = value_of(f, N_B.at(e));
         let arguments = arguments_of(N_B.at(e));
         call(to, x, arguments, t);
         return;
@@ -1299,7 +1298,7 @@ fn into_call(e: usize, to: usize, t: usize) {
 fn call_by_trait(e: usize, to: usize, t: usize) {
     let f = N_A.at(e);
     let of_trait = N_D.at(e);
-    let own = value(f, N_B.at(e));
+    let own = value_of(f, N_B.at(e));
     let own_type = type_behind(f);
     let once = of_trait == language(b"fn_once");
     let mut callee = own_type;
@@ -1352,7 +1351,7 @@ fn into_parts(list: usize, to: usize, t: usize, d: usize) {
         let of = type_behind(e);
         let place = part_place(to, t, variant, i);
         if needs_drop(of) && any_leaves(N_NEXT.at(e)) {
-            let x = value(e, N_NEXT.at(e));
+            let x = value_of(e, N_NEXT.at(e));
             OPERAND_STACK.put(OPERAND_TOP.next(), x);
             OPERAND_STACK.put(OPERAND_TOP.next(), place);
         } else {
@@ -1404,7 +1403,7 @@ fn into_struct(e: usize, to: usize, t: usize) {
         }
         let of = type_behind(part);
         if needs_drop(of) && (any_leaves(N_NEXT.at(one)) || leaves(N_C.at(e))) {
-            let x = value(part, N_NEXT.at(one));
+            let x = value_of(part, N_NEXT.at(one));
             OPERAND_STACK.put(OPERAND_TOP.next(), x);
             OPERAND_STACK.put(OPERAND_TOP.next(), place);
         } else {
@@ -1424,7 +1423,7 @@ fn into_struct(e: usize, to: usize, t: usize) {
             }
             if !given {
                 let at = field_place(t, 0, i);
-                take(behind_by(to, at), behind_by(base, at), list_at(types, i));
+                take_value(behind_by(to, at), behind_by(base, at), list_at(types, i));
             }
         }
     }
@@ -1456,7 +1455,7 @@ fn into_repeated(e: usize, to: usize, t: usize) {
         into(a, to);
         return;
     }
-    let x = value(a, a);
+    let x = value_of(a, a);
     if operand(x) == X_NUMBER && (size_of(of) == 1 || X_LOW.at(x) == 0 && X_HIGH.at(x) == 0) {
         step(R_FILL, 0, 0, address(to), x, number(n * size_of(of)));
         return;
@@ -1478,8 +1477,8 @@ fn into_range(e: usize, to: usize, t: usize) {
     if a != 0 && b != 0 && N_C.at(e) != 0 {
         // RangeInclusive::new
         let of = type_behind(a);
-        let x = value(a, b);
-        let y = value(b, 0);
+        let x = value_of(a, b);
+        let y = value_of(b, 0);
         used(x, of);
         let list = new_argument(x, of, new_argument(y, of, 0));
         call_definition(to, language(b"range_inclusive_new"), second_of(t), list, t);
@@ -1553,7 +1552,7 @@ fn into_closure(e: usize, to: usize, t: usize) {
         let x = local_place(N_A.at(c));
         let place = behind_by(to, field_place(t, 0, i));
         if N_B.at(c) == 3 {
-            take(place, x, list_at(types, i));
+            take_value(place, x, list_at(types, i));
         } else {
             move_value(place, pointer_to(x, first_of(list_at(types, i))), list_at(types, i));
         }
@@ -1638,7 +1637,7 @@ fn into_block(e: usize, to: usize) {
             has_value = true;
             if is_try {
                 let of = type_behind(N_A.at(s));
-                let v = value(N_A.at(s), 0);
+                let v = value_of(N_A.at(s), 0);
                 into_output(e, v, of, to);
             } else {
                 into(N_A.at(s), to);
@@ -1794,7 +1793,7 @@ fn condition(e: usize, other: usize) {
         return;
     }
     let mark = HOLDS.get();
-    let x = value(e, 0);
+    let x = value_of(e, 0);
     let mut v = x;
     if HOLDS.get() != mark {
         v = kept(x, Y_BOOL);
@@ -1935,7 +1934,7 @@ fn into_for(e: usize) {
     let of = list_at(l, 0);
     let iter = list_at(l, 1);
     let first = HOLDS.get();
-    let x = value(N_B.at(e), 0);
+    let x = value_of(N_B.at(e), 0);
     let it = new_variable(iter);
     call_definition(variable(it), language(b"into_iter"), list_of(of), new_argument(x, of, 0), iter);
     full(it);
@@ -1969,7 +1968,7 @@ fn into_for(e: usize) {
 fn into_try(e: usize, to: usize, t: usize) {
     let a = N_A.at(e);
     let from = type_behind(a);
-    let x = value(a, 0);
+    let x = value_of(a, 0);
     let branch = language(b"branch");
     let flow = exact(put_in(list_at(signature_of(branch), 1), list_of(from)));
     let v = new_variable(flow);

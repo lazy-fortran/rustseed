@@ -89,11 +89,6 @@ pub fn found_since(mark: usize) -> bool {
     TRAILS.get() > mark
 }
 
-pub fn start_inference() {
-    OPENS.set(0);
-    TRAILS.set(0);
-}
-
 fn occurs(v: usize, t: usize) -> bool {
     if !has_open(t) {
         return false;
@@ -130,7 +125,7 @@ fn find(v: usize, t: usize) {
     TRAIL.put(TRAILS.next(), v);
 }
 
-fn bind(open: usize, t: usize) -> bool {
+fn bind_open(open: usize, t: usize) -> bool {
     let v = first_of(open);
     let kind = V_KIND.at(v) as usize;
     if kind_of(t) == Y_OPEN {
@@ -204,10 +199,10 @@ pub fn unify(first: usize, second: usize) -> bool {
     let k = kind_of(a);
     let l = kind_of(b);
     if k == Y_OPEN {
-        return bind(a, b);
+        return bind_open(a, b);
     }
     if l == Y_OPEN {
-        return bind(b, a);
+        return bind_open(b, a);
     }
     if k == Y_CONSTANT || l == Y_CONSTANT {
         let x = compute(resolved(a));

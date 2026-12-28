@@ -5,9 +5,9 @@ use crate::*;
 pub const BASE: usize = 1 << 44;
 const DATA_END: usize = 4000000000;
 const MEMORY_END: usize = 4200000000;
-const WORDS: usize = 525000000;
-static WORD: Wide<WORDS> = Wide::new();
-static MARK: Bytes<WORDS> = Bytes::new(); // for each word
+const MEMORY_WORDS: usize = 525000000;
+static WORD: Wide<MEMORY_WORDS> = Wide::new();
+static MARK: Bytes<MEMORY_WORDS> = Bytes::new(); // for each word
 const IS_ADDRESS: u8 = 1; // the word is an address in this memory or a function
 const IS_WAITING: u8 = 2; // it belongs to a static whose value nobody asked for yet
 

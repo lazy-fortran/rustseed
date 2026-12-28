@@ -1753,6 +1753,8 @@ extern alloc alloc
 extern std std
 extern rls_span rls_span
 extern serde serde
+env CARGO_PKG_VERSION 0.19.1
+env CARGO_PKG_NAME crates.io-index
 crate rustc_save_analysis rustc_save_analysis 2018 compiler/rustc_save_analysis/src/lib.rs
 extern core core
 extern alloc alloc
@@ -1821,6 +1823,8 @@ crate cranelift_codegen_shared cranelift_codegen_shared 2018 vendor/cranelift-co
 extern core core
 extern alloc alloc
 extern std std
+env CARGO_PKG_VERSION 0.74.0
+env CARGO_PKG_NAME wasmtime.git?branch=main
 crate indexmap_1_6_1 indexmap 2018 vendor/indexmap-1.6.1/src/lib.rs
 cfg has_std
 extern core core
@@ -1888,6 +1892,8 @@ extern cranelift_codegen cranelift_codegen
 extern log log_0_4_14
 extern smallvec smallvec_1_6_1
 extern target_lexicon target_lexicon
+env CARGO_PKG_VERSION 0.74.0
+env CARGO_PKG_NAME wasmtime.git?branch=main
 crate anyhow anyhow 2018 vendor/anyhow-1.0.38/src/lib.rs
 cfg feature=default
 cfg feature=std
@@ -1904,6 +1910,8 @@ extern anyhow anyhow
 extern cranelift_codegen cranelift_codegen
 extern cranelift_entity cranelift_entity
 extern log log_0_4_14
+env CARGO_PKG_VERSION 0.74.0
+env CARGO_PKG_NAME wasmtime.git?branch=main
 crate cranelift_native cranelift_native 2018 vendor/cranelift-native/src/lib.rs
 cfg feature=default
 cfg feature=std
@@ -1912,6 +1920,8 @@ extern alloc alloc
 extern std std
 extern cranelift_codegen cranelift_codegen
 extern target_lexicon target_lexicon
+env CARGO_PKG_VERSION 0.74.0
+env CARGO_PKG_NAME wasmtime.git?branch=main
 crate crc32fast_1_2_1 crc32fast 2015 vendor/crc32fast/src/lib.rs
 cfg feature=default
 cfg feature=std
@@ -1947,6 +1957,8 @@ extern cranelift_module cranelift_module
 extern log log_0_4_14
 extern object object_0_24_0
 extern target_lexicon target_lexicon
+env CARGO_PKG_VERSION 0.74.0
+env CARGO_PKG_NAME wasmtime.git?branch=main
 crate rustc_codegen_cranelift rustc_codegen_cranelift 2018 compiler/rustc_codegen_cranelift/src/lib.rs
 cfg feature=inline_asm
 extern core core

@@ -5,6 +5,15 @@ use crate::*;
 
 pub static HIGH: Number = Number::new();
 
+// How many binary digits a number has
+fn digits_in(n: usize) -> usize {
+    let mut count = 0;
+    while count < 64 && n >> count != 0 {
+        count += 1;
+    }
+    count
+}
+
 pub fn multiply(a: usize, b: usize) -> usize {
     let low = 4294967295;
     let p = (a & low) * (b & low);
@@ -119,7 +128,7 @@ const BIAS: usize = 100000; // exponents are kept as whole numbers above 0
 pub fn pack(sign: usize, m: usize, e: usize, more: bool, t: usize) -> usize {
     let fraction = part_bits(t);
     let middle = middle_of(t);
-    let top = sign << (fraction + (middle + 1).trailing_zeros() as usize + 1);
+    let top = sign << (fraction + digits_in((middle + 1) & !middle));
     if m == 0 {
         return top;
     }
@@ -301,7 +310,7 @@ pub fn multiply_real(a: usize, b: usize, t: usize) -> usize {
     if high == 0 {
         return pack(sign, low, exponent, false, t);
     }
-    let shift = 64 - high.leading_zeros() as usize;
+    let shift = digits_in(high);
     let more = low & (!0 >> (64 - shift)) != 0;
     pack(sign, shift_right(low, high, shift), exponent + shift, more, t)
 }
@@ -386,7 +395,7 @@ pub fn real_from(low: usize, high: usize, sign: usize, t: usize) -> usize {
     if high == 0 {
         return pack(sign, low, BIAS, false, t);
     }
-    let shift = 64 - high.leading_zeros() as usize;
+    let shift = digits_in(high);
     let more = low & (!0 >> (64 - shift)) != 0;
     pack(sign, shift_right(low, high, shift), BIAS + shift, more, t)
 }
@@ -422,7 +431,7 @@ pub fn whole_from(a: usize, from: usize, bits: usize, signed: bool) -> usize {
     let e = R_EXPONENT.get();
     let mut large = k == IS_INFINITE;
     if !large && low != 0 {
-        let length = 64 - low.leading_zeros() as usize;
+        let length = digits_in(low);
         if e + length > BIAS + own {
             large = true;
         } else if e >= BIAS {
@@ -585,7 +594,7 @@ pub fn real_bits(name: usize, t: usize) -> usize {
         while i > 0 && low >> 63 == 0 {
             // bit by bit from the next part
             let next = PART.at(i - 1);
-            let room = low.leading_zeros() as usize;
+            let room = 64 - digits_in(low);
             low = low << room | next >> (32 - room);
             more = more || next & ((1 << (32 - room)) - 1) != 0;
             e += 32 * (i - 1) + 32 - room;

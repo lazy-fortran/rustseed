@@ -25,9 +25,9 @@ pub fn new_change(kind: usize, mutable: usize, to: usize) -> usize {
 
 // ------ x, *x, **x ...
 
-const MAX_STEPS: usize = 100000;
-static STEP: Table<MAX_STEPS> = Table::new();
-static STEPS: Number = Number::new();
+const MAX_LOOKED_AT: usize = 100000;
+static STEP: Table<MAX_LOOKED_AT> = Table::new();
+static LOOKED_AT: Number = Number::new();
 
 pub fn is_box(t: usize) -> bool {
     kind_of(t) == Y_DEFINED && first_of(t) == language(b"owned_box")
@@ -297,21 +297,21 @@ fn finish(of: usize) {
 // Finds the method for a value of type t. The changes that the value needs are in PICK_CHANGES
 pub fn probe_method(t: usize, name: usize) -> bool {
     let before = PROBE_START.get();
-    let first_step = STEPS.get();
+    let first_step = LOOKED_AT.get();
     PROBE_START.set(FOUND_COUNT.get());
     METHOD_ONLY.set(1);
     let mut of = shallow(t);
     loop {
-        STEP.put(STEPS.next(), of);
+        STEP.put(LOOKED_AT.next(), of);
         add_inherent(of, name);
         METHOD_ONLY.set(1);
         let to = dereferred(of);
-        if to == 0 || STEPS.get() - first_step > 50 {
+        if to == 0 || LOOKED_AT.get() - first_step > 50 {
             break;
         }
         of = shallow(to);
     }
-    let steps = STEPS.get() - first_step;
+    let steps = LOOKED_AT.get() - first_step;
     let mut unsized_step = 0;
     if kind_of(of) == Y_ARRAY {
         unsized_step = slice(first_of(of));
@@ -330,7 +330,7 @@ pub fn probe_method(t: usize, name: usize) -> bool {
         }
         i += 1;
     }
-    STEPS.set(first_step);
+    LOOKED_AT.set(first_step);
     FOUND_COUNT.set(PROBE_START.get());
     PROBE_START.set(before);
     found
@@ -365,7 +365,7 @@ fn try_step(t: usize, step: usize, derefs: usize, unsizes: bool) -> bool {
             finish(of);
             let mut changes = deref_changes(t, n);
             if unsizes {
-                let array = STEP.at(STEPS.get() - 1);
+                let array = STEP.at(LOOKED_AT.get() - 1);
                 changes = join(changes, new_change(BORROW, mutable, refer(array, mutable)));
                 changes = join(changes, new_change(UNSIZE, 0, of));
             } else {

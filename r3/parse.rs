@@ -167,11 +167,6 @@ pub fn path_of_token(t: usize) -> usize {
     new_path(new_node(A_SEGMENT, t, 0, 0, t), t)
 }
 
-fn path_of_word(w: usize) -> usize {
-    let t = new_token(NAME, w, 0, K_PLACE.at(P.get()));
-    path_of_token(t)
-}
-
 pub fn is_path_start() -> bool {
     if kind() == NAME {
         let v = value();
@@ -766,7 +761,7 @@ pub fn expression() -> usize {
     e
 }
 
-fn condition() -> usize {
+fn read_condition() -> usize {
     let before = NO_STRUCT.get();
     NO_STRUCT.set(1);
     let e = binary(1);
@@ -1090,7 +1085,7 @@ fn struct_fields(path: usize, t: usize) -> usize {
 fn read_if() -> usize {
     let t = P.get();
     next();
-    let when = condition();
+    let when = read_condition();
     let then = read_block();
     let mut other = 0;
     if take_word(W_ELSE) {
@@ -1107,7 +1102,7 @@ fn read_if() -> usize {
 fn read_match() -> usize {
     let t = P.get();
     next();
-    let of = condition();
+    let of = read_condition();
     expect(OPEN_BRACE);
     skip_inner_attributes();
     let mut arms = 0;
@@ -1181,14 +1176,14 @@ fn read_loop(label: usize) -> usize {
         return new_node(E_LOOP, block, label, 0, t);
     }
     if take_word(W_WHILE) {
-        let when = condition();
+        let when = read_condition();
         let block = read_block();
         return new_node(E_WHILE, when, block, label, t);
     }
     if take_word(W_FOR) {
         let pattern = read_pattern();
         expect_word(W_IN);
-        let values = condition();
+        let values = read_condition();
         let block = read_block();
         let e = new_node(E_FOR, pattern, values, block, t);
         N_D.put(e, label);

@@ -406,20 +406,20 @@ fn without_assembly(open: usize, close: usize, context: usize) -> usize {
 
 // ------ format_args
 
-const MAX_ARGUMENTS: usize = 2000;
-static G_START: Table<MAX_ARGUMENTS> = Table::new(); // arguments of the call
-static G_END: Table<MAX_ARGUMENTS> = Table::new();
-static G_NAME: Table<MAX_ARGUMENTS> = Table::new();
+const MAX_FORMAT_ARGUMENTS: usize = 2000;
+static G_START: Table<MAX_FORMAT_ARGUMENTS> = Table::new(); // arguments of the call
+static G_END: Table<MAX_FORMAT_ARGUMENTS> = Table::new();
+static G_NAME: Table<MAX_FORMAT_ARGUMENTS> = Table::new();
 static GIVEN: Number = Number::new();
-static U_ARGUMENT: Table<MAX_ARGUMENTS> = Table::new(); // argument and way of writing: each pair once
-static U_TRAIT: Table<MAX_ARGUMENTS> = Table::new();
+static U_ARGUMENT: Table<MAX_FORMAT_ARGUMENTS> = Table::new(); // argument and way of writing: each pair once
+static U_TRAIT: Table<MAX_FORMAT_ARGUMENTS> = Table::new();
 static USES: Number = Number::new();
-static H_USE: Table<MAX_ARGUMENTS> = Table::new(); // { } in the text
-static H_FILL: Table<MAX_ARGUMENTS> = Table::new();
-static H_ALIGN: Table<MAX_ARGUMENTS> = Table::new();
-static H_FLAGS: Table<MAX_ARGUMENTS> = Table::new();
-static H_PRECISION: Table<MAX_ARGUMENTS> = Table::new(); // 0 none, 1 + 2 * number, 2 + 2 * use
-static H_WIDTH: Table<MAX_ARGUMENTS> = Table::new();
+static H_USE: Table<MAX_FORMAT_ARGUMENTS> = Table::new(); // { } in the text
+static H_FILL: Table<MAX_FORMAT_ARGUMENTS> = Table::new();
+static H_ALIGN: Table<MAX_FORMAT_ARGUMENTS> = Table::new();
+static H_FLAGS: Table<MAX_FORMAT_ARGUMENTS> = Table::new();
+static H_PRECISION: Table<MAX_FORMAT_ARGUMENTS> = Table::new(); // 0 none, 1 + 2 * number, 2 + 2 * use
+static H_WIDTH: Table<MAX_FORMAT_ARGUMENTS> = Table::new();
 static HOLES: Number = Number::new();
 static W_AT: Number = Number::new(); // in the text
 static W_STOP: Number = Number::new();
@@ -452,7 +452,7 @@ fn read_count() -> usize {
     n
 }
 
-fn new_use(argument: usize, how: usize) -> usize {
+fn new_format_use(argument: usize, how: usize) -> usize {
     for i in 0..USES.get() {
         if U_ARGUMENT.at(i) == argument && U_TRAIT.at(i) == how {
             return i;
@@ -496,7 +496,7 @@ fn read_size(context: usize) -> usize {
         let n = read_count();
         if mark() == b'$' {
             W_AT.next();
-            return 2 + 2 * new_use(n, AS_COUNT);
+            return 2 + 2 * new_format_use(n, AS_COUNT);
         }
         return 1 + 2 * n;
     }
@@ -508,13 +508,13 @@ fn read_size(context: usize) -> usize {
         if i < W_STOP.get() && NAME_BYTES.at(i) == b'$' {
             let name = read_word_name();
             W_AT.next();
-            return 2 + 2 * new_use(argument_named(name, context), AS_COUNT);
+            return 2 + 2 * new_format_use(argument_named(name, context), AS_COUNT);
         }
     }
     0
 }
 
-fn align_of(c: u8) -> usize {
+fn format_align(c: u8) -> usize {
     if c == b'<' {
         return 1;
     }
@@ -543,8 +543,8 @@ fn character_length(c: u8) -> usize {
 // { ... } behind the opening brace
 fn read_hole(context: usize) {
     let h = HOLES.next();
-    limit(h, MAX_ARGUMENTS);
-    let mut argument = MAX_ARGUMENTS;
+    limit(h, MAX_FORMAT_ARGUMENTS);
+    let mut argument = MAX_FORMAT_ARGUMENTS;
     let c = mark();
     if c >= b'0' && c <= b'9' {
         argument = read_count();
@@ -560,7 +560,7 @@ fn read_hole(context: usize) {
     if mark() == b':' {
         W_AT.next();
         let length = character_length(mark());
-        if W_AT.get() + length < W_STOP.get() && align_of(NAME_BYTES.at(W_AT.get() + length)) != 0 {
+        if W_AT.get() + length < W_STOP.get() && format_align(NAME_BYTES.at(W_AT.get() + length)) != 0 {
             let mut fill = mark() as usize;
             if length > 1 {
                 fill = fill % (128 >> length);
@@ -571,8 +571,8 @@ fn read_hole(context: usize) {
             H_FILL.put(h, fill);
             W_AT.set(W_AT.get() + length);
         }
-        if align_of(mark()) != 0 {
-            H_ALIGN.put(h, align_of(mark()));
+        if format_align(mark()) != 0 {
+            H_ALIGN.put(h, format_align(mark()));
             W_AT.next();
         }
         let mut flags = 0;
@@ -596,7 +596,7 @@ fn read_hole(context: usize) {
             W_AT.next();
             if mark() == b'*' {
                 W_AT.next();
-                H_PRECISION.put(h, 2 + 2 * new_use(POSITION.next(), AS_COUNT));
+                H_PRECISION.put(h, 2 + 2 * new_format_use(POSITION.next(), AS_COUNT));
             } else {
                 H_PRECISION.put(h, read_size(context));
             }
@@ -622,10 +622,10 @@ fn read_hole(context: usize) {
         fail(b"} expected in the format");
     }
     W_AT.next();
-    if argument == MAX_ARGUMENTS {
+    if argument == MAX_FORMAT_ARGUMENTS {
         argument = POSITION.next();
     }
-    H_USE.put(h, new_use(argument, how));
+    H_USE.put(h, new_format_use(argument, how));
 }
 
 fn emit_way(how: usize, context: usize) {
@@ -671,7 +671,7 @@ fn read_given(close: usize) {
     let nodes = NODES.get();
     while P.get() < close {
         let i = GIVEN.next();
-        limit(i, MAX_ARGUMENTS);
+        limit(i, MAX_FORMAT_ARGUMENTS);
         G_NAME.put(i, 0);
         if kind() == NAME && ahead(1) == ASSIGN {
             G_NAME.put(i, value());
@@ -985,9 +985,7 @@ fn emit_pairs(d: usize, way: usize) {
         emit(b"match (self, other) {", 0);
     }
     let mut c = first_case(d);
-    let mut cases = 0;
     while c != 0 {
-        cases += 1;
         let mut f = D_FIRST.at(c);
         if f != 0 || definition(d) != ENUM {
             emit(b"(", 0);

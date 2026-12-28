@@ -147,17 +147,10 @@ const MAX_CANDIDATES: usize = 100000;
 static CANDIDATE: Table<MAX_CANDIDATES> = Table::new();
 static SURE: Table<MAX_CANDIDATES> = Table::new(); // UNCLEAR: it depends on what is still open
 static CANDIDATES: Number = Number::new();
-static DEPTH: Number = Number::new();
+static TRAIT_DEPTH: Number = Number::new();
 const DEEPEST: usize = 60;
 static ASKED: Table<1000> = Table::new(); // arguments at each depth, against circles
 static ASKED_TRAIT: Table<1000> = Table::new();
-
-fn fits(q: usize, arguments: usize) -> bool {
-    let mark = mark_trail();
-    let result = unify_lists(Q_LIST.at(q), arguments);
-    forget(mark);
-    result
-}
 
 // The conditions of the function at work hold for its own parameters: nothing is put in
 pub fn placed_list(l: usize, inside: usize) -> usize {
@@ -641,12 +634,12 @@ fn is_special_case(a: usize, b: usize) -> bool {
 }
 
 fn drop_candidates(of_trait: usize, first: usize, arguments: usize) {
-    if DEPTH.get() >= DEEPEST {
+    if TRAIT_DEPTH.get() >= DEEPEST {
         return;
     }
-    ASKED.put(DEPTH.get(), arguments);
-    ASKED_TRAIT.put(DEPTH.get(), of_trait);
-    DEPTH.next();
+    ASKED.put(TRAIT_DEPTH.get(), arguments);
+    ASKED_TRAIT.put(TRAIT_DEPTH.get(), of_trait);
+    TRAIT_DEPTH.next();
     let mut kept = first;
     for i in first..CANDIDATES.get() {
         let d = CANDIDATE.at(i);
@@ -658,7 +651,7 @@ fn drop_candidates(of_trait: usize, first: usize, arguments: usize) {
         }
     }
     CANDIDATES.set(kept);
-    DEPTH.set(DEPTH.get() - 1);
+    TRAIT_DEPTH.set(TRAIT_DEPTH.get() - 1);
 }
 
 fn choose_impl(of_trait: usize, of: usize, arguments: usize) -> usize {
@@ -829,17 +822,17 @@ pub fn evaluate(of_trait: usize, arguments: usize) -> usize {
     }
     let r = evaluate_new(of_trait, asked);
     // no inside of another question can be due to a circle
-    if closed && (r > UNCLEAR || r == NOTHING && DEPTH.get() == 0) {
+    if closed && (r > UNCLEAR || r == NOTHING && TRAIT_DEPTH.get() == 0) {
         keep_known(of_trait, asked, r);
     }
     r
 }
 
 fn evaluate_new(of_trait: usize, asked: usize) -> usize {
-    if DEPTH.get() >= DEEPEST {
+    if TRAIT_DEPTH.get() >= DEEPEST {
         return UNCLEAR;
     }
-    for i in 0..DEPTH.get() {
+    for i in 0..TRAIT_DEPTH.get() {
         if ASKED.at(i) == asked && ASKED_TRAIT.at(i) == of_trait {
             if is_auto(of_trait) {
                 return BY_LANGUAGE;
@@ -847,9 +840,9 @@ fn evaluate_new(of_trait: usize, asked: usize) -> usize {
             return NOTHING;
         }
     }
-    ASKED.put(DEPTH.get(), asked);
-    ASKED_TRAIT.put(DEPTH.get(), of_trait);
-    DEPTH.next();
+    ASKED.put(TRAIT_DEPTH.get(), asked);
+    ASKED_TRAIT.put(TRAIT_DEPTH.get(), of_trait);
+    TRAIT_DEPTH.next();
     let mark = mark_trail();
     let opens = OPENS.get();
     let first = WAITING.get();
@@ -864,7 +857,7 @@ fn evaluate_new(of_trait: usize, asked: usize) -> usize {
     WAITING.set(first);
     forget(mark);
     OPENS.set(opens);
-    DEPTH.set(DEPTH.get() - 1);
+    TRAIT_DEPTH.set(TRAIT_DEPTH.get() - 1);
     r
 }
 
@@ -977,10 +970,10 @@ fn settle_one(o: usize, from: usize) -> usize {
         }
         return NOTHING;
     }
-    if DEPTH.get() >= DEEPEST {
+    if TRAIT_DEPTH.get() >= DEEPEST {
         return UNCLEAR;
     }
-    for i in 0..DEPTH.get() {
+    for i in 0..TRAIT_DEPTH.get() {
         if ASKED.at(i) == arguments && ASKED_TRAIT.at(i) == O_TRAIT.at(o) {
             return NOTHING;
         }

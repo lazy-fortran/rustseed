@@ -37,10 +37,6 @@ fn path(v: usize, above: usize, place: usize, t: usize) -> usize {
     p
 }
 
-pub fn forget_paths(v: usize) {
-    VAR_PATHS.put(v, 0);
-}
-
 // The path of a place, 0 if it does not belong to a variable
 pub fn path_of(x: usize, t: usize) -> usize {
     if operand(x) == X_VARIABLE {

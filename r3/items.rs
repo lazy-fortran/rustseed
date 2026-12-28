@@ -16,7 +16,7 @@ pub static C_NO_CORE: Table<MAX_CRATES> = Table::new(); // 1 for no_std, 2 for n
 
 // Settings of a crate: cfg name[=value], env name=value, extern name crate
 pub static SETTINGS: Number = Number::new();
-static X_KIND: Table<MAX_SETTINGS> = Table::new(); // first letter
+static SETTING_KIND: Table<MAX_SETTINGS> = Table::new(); // first letter
 static X_NAME: Table<MAX_SETTINGS> = Table::new();
 static X_VALUE: Table<MAX_SETTINGS> = Table::new();
 static X_NEXT: Table<MAX_SETTINGS> = Table::new();
@@ -27,7 +27,7 @@ pub static IMPL_AT: Table<2000000> = Table::new();
 pub fn new_setting(crate_: usize, kind: usize, name: usize, value: usize) {
     let x = SETTINGS.next() + 1;
     limit(x, MAX_SETTINGS);
-    X_KIND.put(x, kind);
+    SETTING_KIND.put(x, kind);
     X_NAME.put(x, name);
     X_VALUE.put(x, value);
     X_NEXT.put(x, C_SETTINGS.at(crate_));
@@ -38,7 +38,7 @@ pub fn new_setting(crate_: usize, kind: usize, name: usize, value: usize) {
 pub fn setting(crate_: usize, kind: u8, name: usize) -> usize {
     let mut x = C_SETTINGS.at(crate_);
     while x != 0 {
-        if X_NAME.at(x) == name && X_KIND.at(x) == kind as usize {
+        if X_NAME.at(x) == name && SETTING_KIND.at(x) == kind as usize {
             return x;
         }
         x = X_NEXT.at(x);
@@ -392,7 +392,7 @@ fn read_conditions(generics: usize) {
     N_B.put(generics, list);
 }
 
-fn self_type(t: usize) -> usize {
+fn own_type(t: usize) -> usize {
     let name = new_token(NAME, W_SELF_TYPE, 0, K_PLACE.at(t));
     new_node(T_PATH, path_of_token(name), 0, 0, t)
 }
@@ -423,7 +423,7 @@ fn self_parameter() -> usize {
     if !refers && take(COLON) {
         of = read_type();
     } else {
-        of = self_type(name);
+        of = own_type(name);
         if refers {
             of = new_node(T_REFER, of, mutable, 0, name);
             mutable = 0;
@@ -833,8 +833,8 @@ pub fn folder_of(name: usize) -> usize {
     name_done()
 }
 
-const MAX_PARTS: usize = 100;
-static PART_START: Table<MAX_PARTS> = Table::new();
+const MAX_PATH_PARTS: usize = 100;
+static PART_START: Table<MAX_PATH_PARTS> = Table::new();
 
 // folder/path with .. and . taken out
 pub fn join_folder(folder: usize, path: usize) -> usize {
@@ -973,10 +973,6 @@ fn read_module(d: usize) {
     if attribute(d, b"macro_use") == 0 {
         MACROS.set(macros);
     }
-}
-
-pub fn module_folder() -> usize {
-    FILE_FOLDER.get()
 }
 
 // ------ One item
@@ -1358,7 +1354,7 @@ pub fn uses_crate(crate_: usize, other: usize) -> bool {
         USES_CRATE.put(place, 2);
         let mut x = C_SETTINGS.at(crate_);
         while x != 0 {
-            if X_KIND.at(x) == b'e' as usize {
+            if SETTING_KIND.at(x) == b'e' as usize {
                 let used = extern_crate(crate_, X_NAME.at(x));
                 if used != 0 && uses_crate(used, other) {
                     USES_CRATE.put(place, 1);
@@ -1456,8 +1452,8 @@ pub fn enter_crate(crate_: usize) {
 fn enter_programs(crate_: usize) {
     let mut x = C_SETTINGS.at(crate_);
     while x != 0 {
-        if X_KIND.at(x) <= OF_ATTRIBUTE {
-            enter_program(X_NAME.at(x), X_KIND.at(x), X_VALUE.at(x));
+        if SETTING_KIND.at(x) <= OF_ATTRIBUTE {
+            enter_program(X_NAME.at(x), SETTING_KIND.at(x), X_VALUE.at(x));
         }
         x = X_NEXT.at(x);
     }
@@ -1495,12 +1491,4 @@ pub fn read_crate(crate_: usize) {
         wrong(b"item expected");
     }
     read_late_macros();
-}
-
-// Prepares the reading of a body that belongs to a definition
-pub fn enter_body(d: usize) {
-    enter_crate(D_CRATE.at(d));
-    HERE.set(D_MODULE.at(d));
-    MACROS.set(D_MACROS.at(d));
-    P.set(D_BODY.at(d));
 }

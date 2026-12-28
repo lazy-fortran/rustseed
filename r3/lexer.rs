@@ -125,7 +125,6 @@ pub const W_UNION: usize = 44;
 pub const W_DEFAULT: usize = 45;
 pub const W_AUTO: usize = 46;
 pub const W_MACRO_RULES: usize = 47;
-pub const W_STATIC_LIFETIME: usize = 48;
 pub const W_RAW: usize = 49;
 pub const W_NOTHING: usize = 50;
 const WORDS: &[u8] = b"as break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self \
@@ -528,7 +527,7 @@ fn word() -> usize {
     name_done()
 }
 
-fn number() {
+fn read_number() {
     let start = AT.get();
     let mut base = 10;
     let mut is_real = false;
@@ -753,7 +752,7 @@ pub fn read_tokens(start: usize, end: usize) -> usize {
         } else if c == b'\'' {
             quote();
         } else if is_digit(c) {
-            number();
+            read_number();
         } else if is_letter(c) {
             name_or_text();
         } else if bracket(c) != 0 {
@@ -796,7 +795,7 @@ pub fn read_text(start: usize, end: usize, context: usize, place: usize) {
         } else if c == b'\'' {
             quote();
         } else if is_digit(c) {
-            number();
+            read_number();
         } else if is_letter(c) {
             name_or_text();
             let t = TOKENS.get() - 1;

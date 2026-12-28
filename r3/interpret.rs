@@ -3,15 +3,15 @@ use crate::*;
 
 // ------ Operands
 
-static FRAME: Number = Number::new(); // address of the variables of the function at work
+static RUN_FRAME: Number = Number::new(); // address of the variables of the function at work
 
 fn address_of_operand(x: usize) -> usize {
     let k = operand(x);
     if k == X_VARIABLE {
-        return FRAME.get() + VAR_PLACE.at(X_OF.at(x)) + X_LOW.at(x);
+        return RUN_FRAME.get() + VAR_PLACE.at(X_OF.at(x)) + X_LOW.at(x);
     }
     if k == X_MEMORY {
-        return load(FRAME.get() + VAR_PLACE.at(X_OF.at(x)), 8).wrapping_add(X_LOW.at(x));
+        return load(RUN_FRAME.get() + VAR_PLACE.at(X_OF.at(x)), 8).wrapping_add(X_LOW.at(x));
     }
     if k == X_DATA {
         return X_LOW.at(x);
@@ -477,10 +477,10 @@ fn run_call(r: usize) {
         a = ARG_NEXT.at(a);
         i = ARG_NEXT.at(i);
     }
-    let own = FRAME.get();
-    FRAME.set(frame);
+    let own = RUN_FRAME.get();
+    RUN_FRAME.set(frame);
     run(f);
-    FRAME.set(own);
+    RUN_FRAME.set(own);
     let form = R_FORM.at(r) as usize;
     if form != EMPTY && R_TO.at(r) != 0 && R_C.at(r) != Y_NEVER {
         copy_data(address_of_operand(R_TO.at(r)), frame + VAR_PLACE.at(FUN_RESULT.at(f)), size_of(R_C.at(r)));
@@ -606,10 +606,10 @@ pub fn constant_place(f: usize) -> usize {
         v = VAR_NEXT.at(v);
     }
     find_labels(f);
-    let own = FRAME.get();
-    FRAME.set(BASE);
+    let own = RUN_FRAME.get();
+    RUN_FRAME.set(BASE);
     run(f);
-    FRAME.set(own);
+    RUN_FRAME.set(own);
     FUN_VALUE.put(f, BASE + VAR_PLACE.at(FUN_RESULT.at(f)));
     FUN_VALUE.at(f)
 }

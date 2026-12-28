@@ -181,14 +181,6 @@ pub fn own_parameters(d: usize) -> usize {
     G_FIRST.at(d)
 }
 
-pub fn own_start(d: usize) -> usize {
-    let parent = generic_parent(d);
-    if parent == 0 {
-        return 0;
-    }
-    parameter_count(parent)
-}
-
 pub fn parameter_type(p: usize) -> usize {
     new_type(Y_PARAMETER, D_INDEX.at(p), p, 0)
 }
@@ -475,7 +467,7 @@ fn lower_qualified(path: usize) -> usize {
         fail_at(N_TOKEN.at(item), b"the trait has no such type");
     }
     let t = new_type(Y_ASSOCIATED, member, arguments, 0);
-    lower_rest(settle(t), N_NEXT.at(item))
+    lower_rest(settle_type(t), N_NEXT.at(item))
 }
 
 pub fn path_without_self(path: usize) -> usize {
@@ -485,7 +477,7 @@ pub fn path_without_self(path: usize) -> usize {
 }
 
 // In a body an associated type is replaced at once
-fn settle(t: usize) -> usize {
+fn settle_type(t: usize) -> usize {
     if IN_BODY.get() != 0 {
         return normalize(t);
     }
@@ -500,7 +492,7 @@ fn lower_path(path: usize) -> usize {
     let name = segment_name(first);
     if N_D.at(path) == 0 && K_KIND.at(N_A.at(first)) as usize == NAME {
         if name == W_SELF_TYPE {
-            let t = settle(self_type(OWNER.get()));
+            let t = settle_type(self_type(OWNER.get()));
             BY_SELF.set((N_NEXT.at(first) != 0) as usize);
             return lower_rest(t, N_NEXT.at(first));
         }
@@ -546,7 +538,7 @@ pub fn type_with_arguments(d: usize, segment: usize, path: usize) -> usize {
     }
     if k == ALIAS {
         let arguments = lower_arguments(d, segment, 0);
-        return settle(put_in(type_of(d), arguments));
+        return settle_type(put_in(type_of(d), arguments));
     }
     if k == TRAIT || k == TRAIT_ALIAS {
         let bound = new_node(A_BOUND, path, 0, 0, N_TOKEN.at(path));
@@ -1111,7 +1103,7 @@ pub fn associated_of(t: usize, name: usize, segment: usize) -> usize {
         fail_at(N_TOKEN.at(segment), b": unknown associated type");
     }
     let arguments = lower_arguments(item, segment, ITEM_LIST.get());
-    settle(new_type(Y_ASSOCIATED, item, arguments, 0))
+    settle_type(new_type(Y_ASSOCIATED, item, arguments, 0))
 }
 
 pub fn first_part(l: usize) -> usize {

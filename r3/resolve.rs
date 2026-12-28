@@ -60,7 +60,6 @@ fn keep_target(d: usize, space: usize, target: usize) {
     }
 }
 
-const NOWHERE: usize = MAX_DEFINITIONS - 1; // kept if an import has nothing in a name space
 
 pub fn import_target(d: usize, space: usize) -> usize {
     if has(d, OUTER_CRATE) {

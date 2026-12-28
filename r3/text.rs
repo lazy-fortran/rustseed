@@ -3,7 +3,6 @@ use crate::*;
 
 pub const MAX_SOURCE: usize = 400000000;
 const MAX_FILES: usize = 20000;
-const MAX_LINES: usize = 20000000;
 const MAX_NAMES: usize = 2000000;
 const MAX_NAME_BYTES: usize = 60000000;
 const NAME_HASHES: usize = 4194304;
@@ -167,7 +166,7 @@ fn header_name(block: &[u8], first: usize, most: usize) {
     }
 }
 
-fn read_block(block: &mut [u8]) -> bool {
+fn fill_block(block: &mut [u8]) -> bool {
     for i in 0..512 {
         let byte = get_byte();
         if byte < 0 {
@@ -179,9 +178,9 @@ fn read_block(block: &mut [u8]) -> bool {
 }
 
 pub fn read_archive() {
-    let mut block = [0u8; 512];
+    let mut block: [u8; 512] = [0; 512];
     let mut long = 0;
-    while read_block(&mut block) && block[0] != 0 {
+    while fill_block(&mut block) && block[0] != 0 {
         let size = header_number(&block, 124, 12);
         let kind = block[156];
         let start = SOURCE_END.get();

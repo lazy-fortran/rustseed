@@ -13,9 +13,9 @@ static Q_LENGTH: Table<MAX_REQUESTS> = Table::new();
 static Q_ANSWER: Table<MAX_REQUESTS> = Table::new(); // in SOURCE, 0 if there is none yet
 pub static WANTED: Number = Number::new();
 
-const MAX_LINES: usize = 10000000;
+const MAX_REQUEST_LINES: usize = 10000000;
 static LINES: Number = Number::new();
-static LINE_TOKEN: Table<MAX_LINES> = Table::new(); // the origin of each line of the request
+static LINE_TOKEN: Table<MAX_REQUEST_LINES> = Table::new(); // the origin of each line of the request
 
 // ------ Which macros there are
 
@@ -202,7 +202,7 @@ fn write_number(n: usize) {
 }
 
 fn write_line(text: usize, origin: usize) {
-    limit(LINES.get(), MAX_LINES);
+    limit(LINES.get(), MAX_REQUEST_LINES);
     LINE_TOKEN.put(LINES.next(), origin);
     write_byte(b'0');
     write_byte(b' ');

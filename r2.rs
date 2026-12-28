@@ -11,7 +11,7 @@
 mod host;
 use host::*;
 
-const MAX_SOURCE: usize = 1000000;
+const MAX_SOURCE: usize = 2000000;
 const MAX_NAMES: usize = 20000;
 const MAX_SYMBOLS: usize = 20000;
 const MAX_HASHES: usize = 16384;
@@ -30,6 +30,8 @@ const FUNCTION: usize = 2;
 const CONSTANT: usize = 3;
 const TYPE: usize = 4;
 const FIELD: usize = 5;
+const STATIC: usize = 6;
+const CONSTANT_TEXT: usize = 7;
 
 // Types, and kinds of types
 const UNIT: usize = 0;
@@ -75,6 +77,19 @@ const W_BOOL: usize = 26;
 const W_B: usize = 27;
 const W_OTHERWISE: usize = 28;
 const W_MAIN: usize = 29;
+const W_STATIC: usize = 30;
+const W_PUB: usize = 31;
+const W_TABLE: usize = 32;
+const W_BYTES: usize = 33;
+const W_WIDE: usize = 34;
+const W_AT: usize = 35;
+const W_PUT: usize = 36;
+const W_GET: usize = 37;
+const W_SET: usize = 38;
+const W_NEXT: usize = 39;
+const W_WRAPPING_ADD: usize = 40;
+const W_WRAPPING_SUB: usize = 41;
+const W_WRAPPING_MUL: usize = 42;
 
 // Instructions of A2
 const SET: usize = 1;
@@ -106,6 +121,10 @@ const PUSH: usize = 26;
 const POP: usize = 27;
 const ADDRESS: usize = 28;
 const STACK: usize = 29;
+const BELOW: usize = 30; // LESS and so on for usize. The number is a label
+const BELOW_EQUAL: usize = 31;
+const ABOVE: usize = 32;
+const ABOVE_EQUAL: usize = 33;
 
 const THROUGH: usize = 8; // base of a place whose address stands in the frame at slot
 
@@ -142,6 +161,7 @@ struct Compiler {
     t_field: [usize; MAX_SYMBOLS],
     kind: usize, // present token
     value: usize,
+    number_type: usize,
     text_length: usize,
     text: [u8; MAX_TEXTS],
     texts: usize,
@@ -162,6 +182,7 @@ struct Compiler {
     break_label: usize,
     continue_label: usize,
     has_break: bool,
+    never: bool, // the last call does not come back
     result: usize,
     waiting: usize,
     w_op: [usize; WINDOW],
@@ -299,10 +320,33 @@ fn out_comparison(op: usize) {
     }
 }
 
+// Without sign, by the comparison that jump_outside makes: it jumps unless a < b
+fn out_unsigned(op: usize, label: i64) {
+    let mut otherwise = 0;
+    if op == BELOW_EQUAL || op == ABOVE_EQUAL {
+        otherwise = 1;
+    }
+    out(b"set t2 ");
+    out_digit(otherwise);
+    if op == BELOW || op == ABOVE_EQUAL {
+        out(b"\njump_outside t0 t1");
+    } else {
+        out(b"\njump_outside t1 t0");
+    }
+    out_label(label as usize);
+    out(b"\nset t2 ");
+    out_digit(1 - otherwise);
+    out(b"\n:l");
+    out_hex(label);
+    out(b"\ncopy t0 t2");
+}
+
 fn out_instruction(c: &Compiler, i: usize) {
     let op = c.w_op[i];
     if op >= EQUAL && op <= GREATER_EQUAL {
         out_comparison(op);
+    } else if op >= BELOW {
+        out_unsigned(op, c.w_n[i]);
     } else {
         out_op(op);
         out_register(c.w_a[i]);
@@ -342,7 +386,7 @@ fn move_waiting(c: &mut Compiler, from: usize, to: usize) {
 fn instruction(c: &mut Compiler, op: usize, a: usize, b: usize, n: i64) {
     if c.waiting > 0 && a == 0 && b == 1 && (op == ADD || op == SUBTRACT) {
         let last = c.waiting - 1;
-        if c.w_op[last] == SET && c.w_a[last] == 1 {
+        if c.w_op[last] == SET && c.w_a[last] == 1 && c.w_n[last] + (1 << 31) > 0 && c.w_n[last] < 1 << 31 {
             c.w_op[last] = ADD_NUMBER; // a constant on the right
             c.w_a[last] = 0;
             if op == SUBTRACT {
@@ -417,8 +461,19 @@ fn jump_if_zero(c: &mut Compiler, label: usize) {
     if c.waiting > 0 {
         op = c.w_op[c.waiting - 1];
     }
-    if op >= EQUAL && op <= GREATER_EQUAL {
+    if op >= EQUAL && op <= GREATER_EQUAL || op >= BELOW {
         c.waiting -= 1;
+    }
+    if op == BELOW_EQUAL || op == ABOVE_EQUAL {
+        let goes_on = new_label(c);
+        if op == BELOW_EQUAL {
+            line_with_label(c, b"jump_outside t1 t0", goes_on);
+        } else {
+            line_with_label(c, b"jump_outside t0 t1", goes_on);
+        }
+        jump(c, label);
+        put_label(c, goes_on);
+        return;
     }
     match op {
         EQUAL => line_with_label(c, b"jump_not_equal t0 t1", label),
@@ -427,6 +482,8 @@ fn jump_if_zero(c: &mut Compiler, label: usize) {
         LESS_EQUAL => line_with_label(c, b"jump_less t1 t0", label),
         GREATER => line_with_label(c, b"jump_less_equal t0 t1", label),
         GREATER_EQUAL => line_with_label(c, b"jump_less t0 t1", label),
+        BELOW => line_with_label(c, b"jump_outside t0 t1", label),
+        ABOVE => line_with_label(c, b"jump_outside t1 t0", label),
         _ => line_with_label(c, b"jump_is t0 0", label),
     }
 }
@@ -488,6 +545,12 @@ fn character(c: &mut Compiler) -> usize {
     if b == b't' {
         return 9;
     }
+    if b == b'r' {
+        return 13;
+    }
+    if b == b'0' {
+        return 0;
+    }
     b as usize
 }
 
@@ -515,17 +578,45 @@ fn read_text(c: &mut Compiler) {
     c.value = c.text_bytes;
     while c.source[c.at] != b'"' {
         limit(c, c.text_bytes + 1, MAX_TEXTS);
-        c.text[c.text_bytes] = character(c) as u8;
-        c.text_bytes += 1;
+        if c.source[c.at] == 10 {
+            c.line += 1;
+        }
+        if c.source[c.at] == b'\\' && c.source[c.at + 1] == 10 {
+            c.at += 1; // the text goes on behind the blanks of the next line
+            while c.source[c.at] == b' ' || c.source[c.at] == 10 {
+                if c.source[c.at] == 10 {
+                    c.line += 1;
+                }
+                c.at += 1;
+            }
+        } else {
+            c.text[c.text_bytes] = character(c) as u8;
+            c.text_bytes += 1;
+        }
     }
     c.at += 1;
     c.text_length = c.text_bytes - c.value;
 }
 
+// The operator of += and so on, 0 for another character
+fn assigned_operator(b: u8) -> usize {
+    match b {
+        b'+' => ADD,
+        b'-' => SUBTRACT,
+        b'*' => MULTIPLY,
+        b'/' => DIVIDE,
+        b'%' => REMAINDER,
+        b'&' => AND,
+        b'|' => OR,
+        b'^' => XOR,
+        _ => 0,
+    }
+}
+
 // Two characters that are one token
 fn is_pair(b: u8, d: u8) -> bool {
     if d == b'=' {
-        return b == b'=' || b == b'!' || b == b'<' || b == b'>' || b == b'+' || b == b'-';
+        return b == b'=' || b == b'!' || b == b'<' || b == b'>' || assigned_operator(b) != 0;
     }
     if d == b'>' && (b == b'-' || b == b'=') {
         return true;
@@ -554,13 +645,28 @@ fn next(c: &mut Compiler) {
             c.at += 1;
             c.kind = NUMBER;
             c.value = character(c);
+            c.number_type = U8;
             c.at += 1;
         }
     } else if is_digit(b) {
         c.kind = NUMBER;
-        while is_digit(c.source[c.at]) {
-            c.value = c.value * 10 + c.source[c.at] as usize - 48;
+        while is_digit(c.source[c.at]) || c.source[c.at] == b'_' {
+            if c.source[c.at] != b'_' {
+                c.value = c.value * 10 + c.source[c.at] as usize - 48;
+            }
             c.at += 1;
+        }
+        c.number_type = UNTYPED;
+        if is_letter(c.source[c.at]) { // 0usize
+            let suffix = c.at;
+            while is_letter(c.source[c.at]) || is_digit(c.source[c.at]) {
+                c.at += 1;
+            }
+            let word = find_name(c, suffix, c.at - suffix);
+            if word < W_I64 || word > W_U8 {
+                fail(c, b"unknown number");
+            }
+            c.number_type = word - W_I64 + I64;
         }
     } else {
         c.at += 1;
@@ -705,6 +811,13 @@ fn constant(c: &mut Compiler) -> usize {
     if take(c, b'+') {
         return n + constant(c);
     }
+    if take(c, b'-') {
+        return n - constant(c);
+    }
+    if is_two(c, b'<', b'<') {
+        next(c);
+        return n << constant(c);
+    }
     n
 }
 
@@ -715,6 +828,9 @@ fn read_type(c: &mut Compiler) -> usize {
         let count = constant(c);
         expect(c, b']');
         return new_type(c, ARRAY, element, count, count as i64 * size_of(c, element));
+    }
+    if is(c, b'&') {
+        return argument_type(c);
     }
     if c.kind != NAME {
         fail(c, b"type expected");
@@ -816,6 +932,11 @@ fn load(c: &mut Compiler, t: usize) {
 }
 
 fn store(c: &mut Compiler, t: usize, base: usize, distance: i64) {
+    if kind_of(c, t) == SLICE {
+        instruction(c, STORE64, 2, base, distance);
+        instruction(c, STORE64, 0, base, distance + 8);
+        return;
+    }
     match t {
         U8 | BOOL => instruction(c, STORE8, 0, base, distance),
         I32 => instruction(c, STORE32, 0, base, distance),
@@ -994,6 +1115,18 @@ fn section(c: &mut Compiler, base: usize, slot: i64, distance: i64, t: usize, mu
 
 fn field(c: &mut Compiler) {
     let mut t = c.x_type;
+    if c.kind == NAME && c.value >= W_WRAPPING_ADD && c.value <= W_WRAPPING_MUL {
+        let op = c.value - W_WRAPPING_ADD + ADD;
+        to_value(c);
+        next(c);
+        expect(c, b'(');
+        instruction(c, PUSH, 0, 0, 0);
+        expression(c);
+        to_value(c);
+        operate(c, op, t);
+        expect(c, b')');
+        return;
+    }
     if take_word(c, W_LEN) {
         expect(c, b'(');
         expect(c, b')');
@@ -1116,12 +1249,13 @@ fn call(c: &mut Compiler, s: usize) {
         put_byte(10);
     }
     value_of(c, c.s_type[s]);
+    c.never = c.s_mutable[s];
 }
 
 fn convert(c: &mut Compiler, t: usize) {
     to_value(c);
     let from = c.x_type;
-    if from > U8 || from == UNIT || t > U8 {
+    if from > BOOL || from == UNIT || t > U8 {
         fail(c, b"number expected");
     }
     if t == U8 && from != U8 {
@@ -1150,6 +1284,10 @@ fn named(c: &mut Compiler, name: usize) {
             call(c, s);
         }
         TYPE => fail(c, b"a type has no value"),
+        STATIC => method_of_static(c, s),
+        CONSTANT_TEXT => {
+            refer_to_text(c, c.s_place[s] as usize, c.s_base[s]);
+        }
         _ => {
             c.x_place = true;
             c.x_mutable = c.s_mutable[s];
@@ -1160,21 +1298,95 @@ fn named(c: &mut Compiler, name: usize) {
     }
 }
 
+// b"..."[i]: the slice gets a place of its own
+fn keep_slice(c: &mut Compiler) {
+    let s = new_symbol(c, 0, VARIABLE, UNIT);
+    let t = c.x_type;
+    place_variable(c, s, t);
+    c.x_base = c.s_base[s];
+    c.x_distance = c.s_place[s];
+    store(c, t, c.x_base, c.x_distance);
+    c.x_place = true;
+}
+
+fn refer_to_text(c: &mut Compiler, first: usize, size: usize) {
+    c.text_first[c.texts] = first;
+    c.text_size[c.texts] = size;
+    instruction(c, ADDRESS, 0, 0, c.texts as i64);
+    instruction(c, SET, 2, 0, size as i64);
+    c.texts += 1;
+    limit(c, c.texts, MAX_SYMBOLS);
+    let slice = new_type(c, SLICE, U8, 0, 16);
+    value_of(c, slice);
+}
+
+// Global tables and numbers: name.at(i), name.put(i, value), name.get(), name.set(value), name.next(). s_base = length of the table
+fn method_of_static(c: &mut Compiler, s: usize) {
+    let t = c.s_type[s];
+    let place = c.s_place[s];
+    expect(c, b'.');
+    let word = c.value;
+    next(c);
+    expect(c, b'(');
+    if word == W_AT || word == W_PUT {
+        index_value(c);
+        instruction(c, SET, 1, 0, c.s_base[s] as i64);
+        jump_outside(c, 0, 1);
+        scale(c, size_of(c, t));
+        instruction(c, LOAD64, 3, 6, place);
+        instruction(c, ADD, 0, 3, 0);
+        if word == W_PUT {
+            expect(c, b',');
+            instruction(c, PUSH, 0, 0, 0);
+            expression(c);
+            to_value(c);
+            assignable(c, t);
+            if c.s_mutable[s] {
+                instruction(c, SET, 1, 0, (1 << 32) - 1); // Table keeps 32 bits
+                instruction(c, AND, 0, 1, 0);
+            }
+            instruction(c, POP, 1, 0, 0);
+            store(c, t, 1, 0);
+            value_of(c, UNIT);
+        } else {
+            c.x_base = 0;
+            c.x_distance = 0;
+            load(c, t);
+            value_of(c, t);
+        }
+        expect(c, b')');
+        return;
+    }
+    value_of(c, UNIT);
+    if word == W_SET {
+        expression(c);
+        to_value(c);
+        assignable(c, USIZE);
+        instruction(c, STORE64, 0, 6, place);
+        value_of(c, UNIT);
+    } else {
+        instruction(c, LOAD64, 0, 6, place);
+        value_of(c, USIZE);
+        if word == W_NEXT {
+            instruction(c, ADD_NUMBER, 0, 0, 1);
+            instruction(c, STORE64, 0, 6, place);
+            instruction(c, ADD_NUMBER, 0, 0, -1);
+        } else if word != W_GET {
+            fail(c, b"unknown method");
+        }
+    }
+    expect(c, b')');
+}
+
 fn primary(c: &mut Compiler) {
     if c.kind == NUMBER {
         instruction(c, SET, 0, 0, c.value as i64);
+        let t = c.number_type;
         next(c);
-        value_of(c, UNTYPED);
+        value_of(c, t);
     } else if c.kind == TEXT {
-        c.text_first[c.texts] = c.value;
-        c.text_size[c.texts] = c.text_length;
-        instruction(c, ADDRESS, 0, 0, c.texts as i64);
-        instruction(c, SET, 2, 0, c.text_length as i64);
-        c.texts += 1;
-        limit(c, c.texts, MAX_SYMBOLS);
+        refer_to_text(c, c.value, c.text_length);
         next(c);
-        let slice = new_type(c, SLICE, U8, 0, 16);
-        value_of(c, slice);
     } else if take(c, b'(') {
         expression(c);
         expect(c, b')');
@@ -1189,6 +1401,10 @@ fn primary(c: &mut Compiler) {
         named(c, name);
     }
     while is(c, b'[') || is(c, b'.') {
+        if kind_of(c, c.x_type) == SLICE && (!c.x_place || c.x_base == 0) {
+            to_value(c); // from a text or an array of slices
+            keep_slice(c);
+        }
         if take(c, b'.') {
             field(c);
         } else {
@@ -1211,14 +1427,34 @@ fn unary(c: &mut Compiler) {
         value_of(c, I64);
     } else if take(c, b'!') {
         unary(c);
-        needs_bool(c);
-        instruction(c, SET, 1, 0, 0);
-        instruction(c, EQUAL, 0, 1, 0);
+        to_value(c);
+        let t = c.x_type;
+        if t == BOOL {
+            instruction(c, SET, 1, 0, 0);
+            instruction(c, EQUAL, 0, 1, 0);
+        } else {
+            let mut ones = -1;
+            if t == U8 {
+                ones = 255;
+            }
+            if t > U8 || t == UNIT {
+                fail(c, b"bool or number expected");
+            }
+            if t == UNTYPED {
+                c.x_type = USIZE; // !0 >> 1 depends on it
+            }
+            instruction(c, SET, 1, 0, ones);
+            instruction(c, XOR, 0, 1, 0);
+        }
     } else if take(c, b'&') {
         refer(c);
     } else {
         primary(c);
     }
+}
+
+fn converted(c: &mut Compiler) {
+    unary(c);
     while take_word(c, W_AS) {
         let t = read_type(c);
         convert(c, t);
@@ -1235,15 +1471,18 @@ fn needs_bool(c: &mut Compiler) {
 // Of the operator that stands here, 0 if there is none
 fn level(c: &Compiler) -> usize {
     if is(c, b'*') || is(c, b'/') || is(c, b'%') {
-        return 8;
+        return 9;
     }
     if is(c, b'+') || is(c, b'-') {
-        return 7;
+        return 8;
     }
     if is_two(c, b'<', b'<') || is_two(c, b'>', b'>') {
-        return 6;
+        return 7;
     }
     if is(c, b'&') {
+        return 6;
+    }
+    if is(c, b'^') {
         return 5;
     }
     if is(c, b'|') {
@@ -1281,6 +1520,7 @@ fn operator(c: &mut Compiler) -> usize {
         43 => ADD,
         45 => SUBTRACT,
         124 => OR,
+        94 => XOR,
         60 => {
             if second != 0 {
                 return LEFT;
@@ -1330,11 +1570,11 @@ fn operate(c: &mut Compiler, op: usize, left: usize) {
     } else if right != UNTYPED && right != t && !is_shift {
         fail(c, b"different types");
     }
-    if t > BOOL || t == UNIT || t == BOOL && op != EQUAL && op != NOT_EQUAL {
+    if t > BOOL || t == UNIT || t == BOOL && op != EQUAL && op != NOT_EQUAL && (op < AND || op > XOR) {
         fail(c, b"no operator for this type");
     }
-    if !comparison && t > USIZE {
-        fail(c, b"in this subset only i64 and usize have arithmetic");
+    if !comparison && t > USIZE && t != BOOL && t != U8 {
+        fail(c, b"in this subset only i64, usize and u8 have arithmetic");
     }
     take_left(c);
     if op == DIVIDE || op == REMAINDER {
@@ -1360,9 +1600,25 @@ fn operate(c: &mut Compiler, op: usize, left: usize) {
         instruction(c, SUBTRACT, 2, 3, 0);
         instruction(c, XOR, 0, 2, 0);
     }
-    instruction(c, op, 0, 1, 0);
+    if t == USIZE && (op == DIVIDE || op == REMAINDER) {
+        flush(c);
+        if op == DIVIDE {
+            out(b"call unsigned_divide\n");
+        } else {
+            out(b"call unsigned_remainder\n");
+        }
+    } else if t == USIZE && op >= LESS && comparison {
+        let label = new_label(c);
+        instruction(c, op - LESS + BELOW, 0, 1, label as i64);
+    } else {
+        instruction(c, op, 0, 1, 0);
+    }
     if signed {
         instruction(c, XOR, 0, 2, 0);
+    }
+    if t == U8 && op >= ADD && op <= MULTIPLY {
+        instruction(c, SET, 1, 0, 255);
+        instruction(c, AND, 0, 1, 0);
     }
     if comparison {
         t = BOOL;
@@ -1371,7 +1627,7 @@ fn operate(c: &mut Compiler, op: usize, left: usize) {
 }
 
 fn binary(c: &mut Compiler, least: usize) {
-    unary(c);
+    converted(c);
     let mut l = level(c);
     while l >= least && l > 0 {
         if l < 3 {
@@ -1438,6 +1694,25 @@ fn fill_struct(c: &mut Compiler, t: usize, base: usize, distance: i64) {
     expect(c, b'}');
 }
 
+// [a, b, c]: the first value is known already
+fn listed_array(c: &mut Compiler, of: usize, count: usize, base: usize, distance: i64) {
+    store(c, of, base, distance);
+    let mut n = 1;
+    while take(c, b',') {
+        if !is(c, b']') {
+            expression(c);
+            to_value(c);
+            assignable(c, of);
+            store(c, of, base, distance + n as i64 * size_of(c, of));
+            n += 1;
+        }
+    }
+    expect(c, b']');
+    if n != count {
+        fail(c, b"wrong length");
+    }
+}
+
 // An array of known type: the number in front gets the type of the elements
 fn filled_array(c: &mut Compiler, t: usize, base: usize, distance: i64) {
     next(c);
@@ -1449,6 +1724,10 @@ fn filled_array(c: &mut Compiler, t: usize, base: usize, distance: i64) {
     expression(c);
     to_value(c);
     assignable(c, of);
+    if is(c, b',') || is(c, b']') {
+        listed_array(c, of, count, base, distance);
+        return;
+    }
     let last = c.waiting - 1;
     let is_zero = c.w_op[last] == SET && c.w_n[last] == 0;
     let top = new_label(c);
@@ -1512,8 +1791,8 @@ fn let_statement(c: &mut Compiler) {
             t = c.x_type;
         }
         assignable(c, t);
-        if t > BOOL || t == UNIT {
-            fail(c, b"in this subset a reference is not stored");
+        if t > BOOL && kind_of(c, t) != SLICE || t == UNIT {
+            fail(c, b"in this subset a reference to a struct is not stored");
         }
         s = new_symbol(c, name, VARIABLE, t);
         place_variable(c, s, t);
@@ -1528,7 +1807,7 @@ fn assign(c: &mut Compiler, op: usize) {
     let mut base = c.x_base;
     let slot = c.x_slot;
     let distance = c.x_distance;
-    if !c.x_place || !c.x_mutable || t > BOOL {
+    if !c.x_place || !c.x_mutable || t > BOOL && (op != 0 || kind_of(c, t) != SLICE) {
         fail(c, b"no mutable variable with a single value");
     }
     if base == 0 {
@@ -1700,7 +1979,11 @@ fn range(c: &mut Compiler, top: usize, behind: usize) -> usize {
     put_label(c, top);
     instruction(c, LOAD64, 0, base, c.s_place[counter]);
     instruction(c, LOAD64, 1, base, c.s_place[bound]);
-    instruction(c, LESS, 0, 1, 0);
+    if t == USIZE {
+        instruction(c, BELOW, 0, 1, 0);
+    } else {
+        instruction(c, LESS, 0, 1, 0);
+    }
     jump_if_zero(c, behind);
     counter
 }
@@ -1810,13 +2093,16 @@ fn statement(c: &mut Compiler) -> usize {
             return NEVER;
         }
         _ => {
+            c.never = false;
             expression(c);
+            if c.never && c.x_type == UNIT {
+                return NEVER;
+            }
             if is(c, b'=') {
                 assign(c, 0);
-            } else if is_two(c, b'+', b'=') {
-                assign(c, ADD);
-            } else if is_two(c, b'-', b'=') {
-                assign(c, SUBTRACT);
+            } else if c.kind / 256 == b'=' as usize + 1 {
+                let op = assigned_operator((c.kind & 255) as u8);
+                assign(c, op);
             }
             if c.x_type != UNIT {
                 to_value(c);
@@ -1883,6 +2169,10 @@ fn signature(c: &mut Compiler, function: usize, class: usize) {
     c.s_type[function] = UNIT;
     if is_two(c, b'-', b'>') {
         next(c);
+        if take(c, b'!') {
+            c.s_mutable[function] = true; // it does not come back
+            return;
+        }
         let t = read_type(c);
         if t > BOOL {
             fail(c, b"in this subset a result is a single value");
@@ -1924,6 +2214,7 @@ fn function_body(c: &mut Compiler, s: usize) {
     write_checks(c);
     write_texts(c, first_text);
     leave_scope(c, count);
+    c.symbols = count;
 }
 
 fn skip_block(c: &mut Compiler) {
@@ -1943,8 +2234,68 @@ fn skip_block(c: &mut Compiler) {
     }
 }
 
-fn declaration(c: &mut Compiler) {
+// static name: Table<length> = Table::new();
+fn declare_static(c: &mut Compiler) {
+    next(c);
+    let name = take_name(c);
+    expect(c, b':');
     let word = c.value;
+    next(c);
+    let mut t = USIZE;
+    if word == W_BYTES {
+        t = U8;
+    }
+    let s = new_symbol(c, name, STATIC, t);
+    c.s_base[s] = 0;
+    c.s_mutable[s] = word == W_TABLE;
+    if word >= W_TABLE && word <= W_WIDE {
+        expect(c, b'<');
+        c.s_base[s] = constant(c);
+        expect(c, b'>');
+    }
+    c.globals = (c.globals + 7) / 8 * 8;
+    c.s_place[s] = c.globals;
+    c.globals += 8;
+    while !take(c, b';') {
+        next(c);
+    }
+}
+
+// Every table gets its own memory
+fn write_tables(c: &mut Compiler) {
+    for s in 1..c.symbols + 1 {
+        if c.s_class[s] == STATIC && c.s_base[s] > 0 {
+            instruction(c, SET, 0, 0, c.s_base[s] as i64 * size_of(c, c.s_type[s]));
+            instruction(c, LOAD64, 1, 6, 0);
+            instruction(c, LOAD64, 1, 1, 24);
+            flush(c);
+            out(b"call_address t1\n");
+            instruction(c, STORE64, 0, 6, c.s_place[s]);
+        }
+    }
+    flush(c);
+}
+
+// Either the constants or everything else
+fn declaration(c: &mut Compiler, constants: bool) {
+    take_word(c, W_PUB);
+    let word = c.value;
+    let is_constant = word == W_CONST;
+    if c.kind == NAME && (constants && !is_constant || !constants && is_constant) {
+        let texts = c.text_bytes;
+        while !is(c, b';') && !is(c, b'{') {
+            next(c);
+        }
+        if !take(c, b';') {
+            skip_block(c);
+        }
+        c.text_bytes = texts;
+        return;
+    }
+    if c.kind == NAME && word == W_STATIC {
+        declare_static(c);
+        return;
+    }
     if c.kind != NAME || word > W_FN {
         fail(c, b"declaration expected");
     }
@@ -1968,6 +2319,14 @@ fn declaration(c: &mut Compiler) {
         expect(c, b':');
         let t = read_type(c);
         expect(c, b'=');
+        if kind_of(c, t) == SLICE {
+            let text = new_symbol(c, name, CONSTANT_TEXT, t);
+            c.s_place[text] = c.value as i64;
+            c.s_base[text] = c.text_length;
+            next(c);
+            expect(c, b';');
+            return;
+        }
         let s = new_symbol(c, name, CONSTANT, t);
         c.s_place[s] = constant(c) as i64;
         expect(c, b';');
@@ -1980,7 +2339,7 @@ fn declaration(c: &mut Compiler) {
 
 // In the order of the constants, a blank behind each
 fn enter_words(c: &mut Compiler, s: &[u8]) {
-    let mut place = MAX_SOURCE - 300;
+    let mut place = MAX_SOURCE - 600;
     let mut first = place;
     for i in 0..s.len() {
         c.source[place] = s[i];
@@ -2009,7 +2368,7 @@ fn outside_function(c: &mut Compiler, s: &[u8], argument: usize, result: usize) 
 fn translate(c: &mut Compiler) {
     let mut b = get_byte();
     while b >= 0 {
-        limit(c, c.length, MAX_SOURCE - 400);
+        limit(c, c.length, MAX_SOURCE - 700);
         c.source[c.length] = b as u8;
         c.length += 1;
         b = get_byte();
@@ -2017,7 +2376,7 @@ fn translate(c: &mut Compiler) {
     c.source[c.length] = 10;
     c.line = 1;
     c.globals = 512; // table of operations and memory of the runtime
-    enter_words(c, b"mod use const struct fn let mut if else while loop for in match break continue return as len true false i64 usize i32 u8 bool b _ main ");
+    enter_words(c, b"mod use const struct fn let mut if else while loop for in match break continue return as len true false i64 usize i32 u8 bool b _ main static pub Table Bytes Wide at put get set next wrapping_add wrapping_sub wrapping_mul ");
     c.types = SECTION;
     for t in 0..SECTION {
         c.t_size[t] = 8;
@@ -2030,9 +2389,22 @@ fn translate(c: &mut Compiler) {
     outside_function(c, b"put_error_byte", USIZE, UNIT);
     outside_function(c, b"stop", USIZE, UNIT);
     out(b"jump memory\n:start\ncall f_main\nset t0 0\nload64 t1 t6 0\nload64 t1 t1 20\ncall_address t1\n");
+    out(b":unsigned_divide\nset t2 0\njump_less t0 t2 divide_large\njump_less t1 t2 divide_large\ndivide t0 t1\nreturn\n");
+    out(b":divide_large\ncopy t3 t0\njump_less t1 t2 divide_once\n"); // by half and then twice, one more if enough is left
+    out(b"set t4 1\nshift_right t0 t4\ndivide t0 t1\nshift_left t0 t4\ncopy t4 t0\nmultiply t4 t1\nsubtract t3 t4\n");
+    out(b"jump_outside t3 t1 divide_more\nreturn\n:divide_once\nset t0 0\njump_outside t3 t1 divide_more\nreturn\n");
+    out(b":divide_more\nadd_number t0 1\nreturn\n");
+    out(b":unsigned_remainder\npush t0\npush t1\ncall unsigned_divide\npop t1\nmultiply t0 t1\ncopy t1 t0\npop t0\nsubtract t0 t1\nreturn\n");
+    next(c);
+    // constants may stand behind their use
+    while c.kind != END {
+        declaration(c, true);
+    }
+    c.at = 0;
+    c.line = 1;
     next(c);
     while c.kind != END {
-        declaration(c);
+        declaration(c, false);
     }
     for s in 1..c.symbols + 1 {
         if c.s_class[s] == FUNCTION && c.s_place[s] >= 0 {
@@ -2042,7 +2414,9 @@ fn translate(c: &mut Compiler) {
     flush(c);
     out(b":memory\ncopy t5 t0\nset t0 ");
     out_hex(c.globals);
-    out(b"\nload64 t1 t5 18\ncall_address t1\ncopy t6 t0\nstore64 t5 t6 0\njump start\n");
+    out(b"\nload64 t1 t5 18\ncall_address t1\ncopy t6 t0\nstore64 t5 t6 0\n");
+    write_tables(c);
+    out(b"jump start\n");
     stop(0);
 }
 
@@ -2075,6 +2449,7 @@ fn main() {
         t_field: [0; MAX_SYMBOLS],
         kind: 0,
         value: 0,
+        number_type: 0,
         text_length: 0,
         text: [0; MAX_TEXTS],
         texts: 0,
@@ -2095,6 +2470,7 @@ fn main() {
         break_label: 0,
         continue_label: 0,
         has_break: false,
+        never: false,
         result: 0,
         waiting: 0,
         w_op: [0; WINDOW],

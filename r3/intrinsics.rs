@@ -55,7 +55,7 @@ fn signed_kind(kind: usize, t: usize) -> usize {
 
 static OVERFLOW: Number = Number::new();
 
-fn is_negative(x: usize, t: usize) -> usize {
+fn sign_bit(x: usize, t: usize) -> usize {
     let top = 8 * size_of(t) - 1;
     let v = compute_step(R_SHR, t, x, number(top));
     compute_step(R_DIFFERENT, t, v, number(0))
@@ -88,7 +88,7 @@ fn with_overflow(kind: usize, t: usize, a: usize, b: usize) -> usize {
         } else {
             other = compute_step(R_XOR, t, x, y);
         }
-        OVERFLOW.set(is_negative(compute_step(R_AND, t, one, other), t));
+        OVERFLOW.set(sign_bit(compute_step(R_AND, t, one, other), t));
     }
     r
 }
@@ -109,7 +109,7 @@ fn saturating(kind: usize, to: usize, t: usize, a: usize, b: usize) {
             least = wide_number(0, 1 << 63);
         }
         move_value(result, most, t);
-        jump_unless(is_negative(x, t), end);
+        jump_unless(sign_bit(x, t), end);
         move_value(result, least, t);
     } else if kind == R_ADD {
         move_value(result, wide_number(greatest(width), greatest(width)), t);

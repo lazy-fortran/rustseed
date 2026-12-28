@@ -9,7 +9,7 @@ const MAX_FRAMES: usize = 1000;
 pub static MACROS: Number = Number::new();
 static MACRO_ENTRIES: Number = Number::new();
 static R_MACRO: Table<MAX_MACROS> = Table::new();
-static R_NEXT: Table<MAX_MACROS> = Table::new();
+static RULE_NEXT: Table<MAX_MACROS> = Table::new();
 
 // Every use of a macro has a context of its own, so that the names of its variables differ from all others
 static CONTEXTS: Number = Number::new();
@@ -24,7 +24,7 @@ pub fn add_macro(d: usize) {
     let r = MACRO_ENTRIES.next() + 1;
     limit(r, MAX_MACROS);
     R_MACRO.put(r, d);
-    R_NEXT.put(r, MACROS.get());
+    RULE_NEXT.put(r, MACROS.get());
     MACROS.set(r);
 }
 
@@ -102,7 +102,7 @@ pub fn find_macro(path: usize) -> usize {
             if D_NAME.at(R_MACRO.at(r)) == name {
                 return R_MACRO.at(r);
             }
-            r = R_NEXT.at(r);
+            r = RULE_NEXT.at(r);
         }
     }
     let d = resolve_macro(path, HERE.get());
@@ -136,11 +136,10 @@ const F_NAME_: usize = 1;
 const F_LIFETIME: usize = 2;
 const F_LITERAL: usize = 3;
 const F_TREE: usize = 4;
-const F_EXPRESSION: usize = 5;
+const FRAGMENT_EXPRESSION: usize = 5;
 const F_TYPE: usize = 6;
 const F_PATTERN: usize = 7;
 const F_PATH: usize = 8;
-const F_STATEMENT: usize = 9;
 const F_BLOCK: usize = 10;
 const F_ITEM: usize = 11;
 const F_META: usize = 12;
@@ -255,7 +254,7 @@ fn skip_fragment(of: usize) -> usize {
         }
         return P.get();
     }
-    if of == F_EXPRESSION {
+    if of == FRAGMENT_EXPRESSION {
         if !starts_expression() || is_word(W_UNDERSCORE) || is_word(W_LET) {
             return NO;
         }
@@ -315,7 +314,7 @@ fn same_token(a: usize, b: usize) -> bool {
     true
 }
 
-static FOUND: Number = Number::new(); // list of the last match
+static FRAGMENT_LIST: Number = Number::new(); // list of the last match
 static BROKEN: Number = Number::new(); // a token like >> of which a fragment took only the first part
 
 // The same tokens with the broken one in two parts. Returns the opening bracket
@@ -411,7 +410,7 @@ fn match_tokens(first: usize, m_end: usize, start: usize, t_end: usize) -> usize
                 if after == NO || after == t {
                     break;
                 }
-                let frame = new_node(FRAME, FOUND.get(), 0, 0, 0);
+                let frame = new_node(FRAME, FRAGMENT_LIST.get(), 0, 0, 0);
                 if last == 0 {
                     frames = frame;
                 } else {
@@ -435,7 +434,7 @@ fn match_tokens(first: usize, m_end: usize, start: usize, t_end: usize) -> usize
                 if inside != K_VALUE.at(t) {
                     return NO;
                 }
-                list = join(FOUND.get(), list);
+                list = join(FRAGMENT_LIST.get(), list);
                 t = K_VALUE.at(t) + 1;
                 m = K_VALUE.at(m) + 1;
             } else {
@@ -444,7 +443,7 @@ fn match_tokens(first: usize, m_end: usize, start: usize, t_end: usize) -> usize
             }
         }
     }
-    FOUND.set(list);
+    FRAGMENT_LIST.set(list);
     t
 }
 
@@ -496,7 +495,7 @@ fn write_leaf(leaf: usize) {
     let end = N_C.at(leaf);
     let of = N_D.at(leaf);
     let k = K_KIND.at(start) as usize;
-    if of == F_EXPRESSION && !(end == start + 1 && k >= INTEGER && k <= BYTE) {
+    if of == FRAGMENT_EXPRESSION && !(end == start + 1 && k >= INTEGER && k <= BYTE) {
         write_group(EXPRESSION_GROUP, start, end);
     } else if of == F_TYPE && end > start + 1 {
         write_group(TYPE_GROUP, start, end);
@@ -677,14 +676,14 @@ pub fn expand(path: usize, first: usize) -> usize {
         if D_NODE.at(d) != 0 {
             let pattern = D_NODE.at(d);
             if match_tokens(pattern + 1, K_VALUE.at(pattern), open + 1, close) == close {
-                result = write_body(d, FOUND.get(), body + 1, K_VALUE.at(body), call);
+                result = write_body(d, FRAGMENT_LIST.get(), body + 1, K_VALUE.at(body), call);
             }
         } else {
             let mut rule = body + 1;
             while result == 0 && rule < K_VALUE.at(body) {
                 let arrow = K_VALUE.at(rule) + 1;
                 if match_tokens(rule + 1, K_VALUE.at(rule), open + 1, close) == close {
-                    result = write_body(d, FOUND.get(), arrow + 2, K_VALUE.at(arrow + 1), call);
+                    result = write_body(d, FRAGMENT_LIST.get(), arrow + 2, K_VALUE.at(arrow + 1), call);
                 } else if BROKEN.get() != 0 {
                     open = split_token(open);
                     close = K_VALUE.at(open);

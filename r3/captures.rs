@@ -8,7 +8,7 @@ const MOVE: usize = 3;
 static CL_CAPTURES: Table<MAX_DEFINITIONS> = Table::new(); // list of nodes: variable, way
 static CL_ONCE: Bytes<MAX_DEFINITIONS> = Bytes::new(); // 1: a call uses up what the closure holds
 static CL_READY: Bytes<MAX_DEFINITIONS> = Bytes::new();
-static AT_WORK: Number = Number::new(); // closure
+static CAPTURES_AT_WORK: Number = Number::new(); // closure
 const CAPTURE: usize = 122;
 
 pub fn takes_itself(d: usize) -> bool {
@@ -55,7 +55,7 @@ pub fn owned_inside(l: usize, closure: usize) -> bool {
 }
 
 fn record(l: usize, how: usize) {
-    let d = AT_WORK.get();
+    let d = CAPTURES_AT_WORK.get();
     if owned_inside(l, d) || how == 0 {
         return;
     }
@@ -76,7 +76,7 @@ fn record(l: usize, how: usize) {
 }
 
 pub fn find_captures(d: usize) {
-    AT_WORK.set(d);
+    CAPTURES_AT_WORK.set(d);
     let e = closure_node(d);
     visit(N_C.at(e), MOVE);
     if N_D.at(e) != 0 {
