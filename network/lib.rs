@@ -619,6 +619,10 @@ pub extern "C" fn curl_multi_strerror(_: c_int) -> *const c_char {
     c"wrong use of several transfers".as_ptr()
 }
 #[no_mangle]
+pub extern "C" fn curl_share_strerror(_: c_int) -> *const c_char {
+    c"nothing is shared".as_ptr()
+}
+#[no_mangle]
 pub extern "C" fn curl_easy_strerror(code: c_int) -> *const c_char {
     match code {
         NOT_BUILT_IN => c"not built in",

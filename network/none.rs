@@ -12,5 +12,6 @@ answer!(i32, 0, curl_global_init curl_easy_setopt curl_multi_setopt curl_multi_c
     curl_multi_timeout curl_multi_wait);
 answer!((), (), curl_easy_cleanup curl_easy_reset curl_formfree curl_slist_free_all);
 answer!(i32, 7, curl_easy_perform curl_easy_getinfo curl_multi_add_handle); // no connection
-answer!(*const u8, b"this cargo works without a network\0".as_ptr(), curl_easy_strerror curl_multi_strerror);
+answer!(*const u8, b"this cargo works without a network\0".as_ptr(), curl_easy_strerror curl_multi_strerror
+    curl_share_strerror);
 answer!(usize, 0, curl_multi_info_read curl_version_info);
