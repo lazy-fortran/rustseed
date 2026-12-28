@@ -88,6 +88,16 @@ Open: R3 on RISC-V, rustc on ARM64 and RISC-V, and the comparison with [mrustc](
 
 Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them). Plan for the first release: [docs/plan.md](docs/plan.md).
 
-Licensed under [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), as you like, as is usual for Rust.
+Licensed under [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), the licences of Rust, as you like (`MIT OR Apache-2.0`). MIT applies unless you choose the other one.
 
 Rust is a trademark of the Rust Foundation. This project is independent of the owner and not endorsed by it.
+
+## No warranty, no liability
+
+This applies whichever licence you choose, and in addition to its own terms:
+
+- Everything here is provided free of charge and as it is, without warranty of any kind, whether express or implied. That includes fitness for a purpose, freedom from errors, security and the rights of others.
+- As far as the law permits, the authors and contributors are not liable for any damage, direct or indirect, that arises from this software, from its use, from programs made with it, or from the fact that it
+  cannot be used. That includes lost data, lost profit, interrupted work, damaged devices and gaps in security.
+- Nobody is obliged to give support, corrections or updates.
+- You use it at your own risk and check yourself whether it suits your purpose. It is not made for uses where an error could endanger people, property or the environment.
