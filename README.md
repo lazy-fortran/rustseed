@@ -17,7 +17,7 @@ F0 is a compiler for a small part of Fortran, the first language above assembly 
 | R3, [r3/](r3) | the Rust of R2, 28,600 lines | the Rust of rustc 1.100, itself | translates itself on x86-64 and ARM64, and on x86-64 rustc |
 | rustc 1.100, downloaded | Rust | Rust | builds its library, `cargo` and itself |
 
-No compiler, assembler, linker or library in C or C++ takes part. The kernel, `make`, the shell and tools such as `tar` do, but they translate nothing. What rustc usually takes from C and C++ is Rust here too:
+No compiler, assembler, linker or library in C or C++ takes part. The kernel, `make`, the shell and tools such as `tar` do, but they translate nothing. Some packages in the archive of rustc hold translated files, no step reads them. What rustc usually takes from C and C++ is Rust here too:
 
 | Usually | Here |
 |---|---|
