@@ -92,6 +92,10 @@ Licensed under [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), the licences 
 
 Rust is a trademark of the Rust Foundation. This project is independent of the owner and not endorsed by it.
 
+## Origin
+
+Everything here was written for this project, by Christopher Albert with the help of AI programs. No code was copied or translated from another compiler. [Origin, prior art and licences](https://github.com/lazy-fortran/fortseed/blob/main/docs/origin.md) names the projects that built compilers from a few bytes before, above all [stage0](https://github.com/oriansj/stage0-posix), [GNU Mes](https://www.gnu.org/software/mes/) and [live-bootstrap](https://github.com/fosslinux/live-bootstrap), and the ideas that come from them. rustc, `cargo`, Cranelift and the packages from crates.io are downloaded and keep their licences, mostly MIT or Apache-2.0, also in the programs built from them. [rustc/proc_macro.rs](rustc/proc_macro.rs) has the public declarations of the library `proc_macro`, © The Rust Project Contributors, with our own code behind them. [mrustc](https://github.com/thepowersgang/mrustc) by John Hodge is another way to rustc, through C++. Cranelift in rustc is the work of [bjorn3](https://github.com/rust-lang/rustc_codegen_cranelift) and others.
+
 ## No warranty, no liability
 
 This applies whichever licence you choose, and in addition to its own terms:
