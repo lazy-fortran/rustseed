@@ -207,6 +207,9 @@ fn find_target(d: usize, list: usize) -> usize {
         if owner == language(b"fn_once") {
             return function(F_CALL, 2, list);
         }
+        if owner == language(b"coroutine") {
+            return function(F_RESUME, list_at(list, 0), list);
+        }
         if is_name(D_NAME.at(d), b"clone") {
             return function(F_CLONE, list_at(list, 0), 0);
         }
@@ -474,6 +477,10 @@ pub fn signature_types(f: usize) -> usize {
     }
     if k == F_NAMED {
         return list;
+    }
+    if k == F_RESUME {
+        let method = member_with_kind(language(b"coroutine"), intern(b"resume"), FUNCTION);
+        return exact_list(put_in_list(signature_of(method), list));
     }
     let m = mark_list();
     if k == F_CALL {

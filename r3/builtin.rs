@@ -404,6 +404,22 @@ fn expand_code(name: usize, open: usize, context: usize) -> usize {
         emit(b")", context);
         return finish_tokens(start);
     }
+    if is_name(name, b"iter") {
+        // iter!(|a| { ... yield v; ... }) is a closure that gives an iterator
+        let mut body = open + 2;
+        if K_KIND.at(open + 1) as usize == OR {
+            while K_KIND.at(body) as usize != OR {
+                body = behind(body);
+            }
+            body += 1;
+        }
+        let start = TOKENS.get();
+        emit_copy(open + 1, body);
+        emit(b"_core::iter::from_coroutine(move || ", context);
+        emit_copy(body, close);
+        emit(b")", context);
+        return finish_tokens(start);
+    }
     if is_name(name, b"unreachable") {
         let start = TOKENS.get();
         if EDITION.get() >= 2021 {
@@ -947,11 +963,10 @@ fn write_format(pieces: usize, context: usize) {
     name_name(code);
     name_byte(0);
     code = name_done();
-    emit(b"unsafe { _core::fmt::Arguments::new(", context);
-    give(BYTE_TEXT, code);
-    emit(b", &match (", context);
+    // the values live as long as those of the expression around the macro, or as the variable that gets it
+    emit(b"{ super let arguments = (", context);
     emit_references(context);
-    emit(b") { arguments => [", context);
+    emit(b"); super let list = [", context);
     for i in 0..USES.get() {
         emit(b"_core::fmt::rt::Argument::", context);
         emit_new_argument(U_TRAIT.at(i), context);
@@ -962,7 +977,9 @@ fn write_format(pieces: usize, context: usize) {
             fail(b"argument of the format is missing");
         }
     }
-    emit(b"] }) }", context);
+    emit(b"]; _core::fmt::Arguments::new(", context);
+    give(BYTE_TEXT, code);
+    emit(b", &list) }", context);
 }
 
 fn emit_new_argument(how: usize, context: usize) {
@@ -1516,7 +1533,7 @@ pub fn derive(d: usize, first: usize) {
         if K_KIND.at(t) as usize == NAME && (is_name(K_VALUE.at(t), b"derive") || is_name(K_VALUE.at(t), b"derive_const")) {
             let mut i = t + 2;
             while i < K_VALUE.at(t + 1) {
-                while K_KIND.at(i) as usize == NAME && K_KIND.at(i + 1) as usize == COLONS || K_KIND.at(i) as usize == COLONS {
+                while K_KIND.at(i + 1) as usize == COLONS || K_KIND.at(i) as usize == COLONS {
                     i += 1;
                 }
                 if !derive_one(d, K_VALUE.at(i)) {

@@ -179,6 +179,14 @@ fn add_scope(module: usize, name: usize) {
         let d = N_A.at(one);
         if definition(d) == TRAIT {
             add_from_trait(d, 0, name, 0);
+        } else if definition(d) == TRAIT_ALIAS {
+            let mut q = traits_above(d);
+            while q > 1 {
+                if Q_ITEM.at(q) == 0 {
+                    add_from_trait(Q_TRAIT.at(q), 0, name, 0);
+                }
+                q = Q_NEXT.at(q);
+            }
         }
         one = N_NEXT.at(one);
     }
@@ -253,6 +261,17 @@ fn takes(f: usize, of: usize) -> usize {
             return BY_BOUND;
         }
         return evaluate(owner, list_before(arguments, parameter_count(owner)));
+    }
+    if METHOD_ONLY.get() != 0 {
+        // fn iter(&self) -> <Self as IntoIterator>::IntoIter exists only for those that have such a type
+        let l = signature_of(d);
+        let result = resolved(put_in(list_at(l, list_count(l) - 1), arguments));
+        if kind_of(result) == Y_ASSOCIATED {
+            let of_trait = D_PARENT.at(first_of(result));
+            if evaluate(of_trait, list_before(second_of(result), parameter_count(of_trait))) == NOTHING {
+                return NOTHING;
+            }
+        }
     }
     conditions_hold(owner, arguments)
 }

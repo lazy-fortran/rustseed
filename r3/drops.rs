@@ -66,6 +66,9 @@ pub fn gone(x: usize, t: usize) {
 // Whether there is a part of type t at some place inside a type of the same size
 fn holds_inside(of: usize, t: usize) -> bool {
     let k = kind_of(of);
+    if k == Y_ARRAY {
+        return first_of(of) == t || holds_inside(first_of(of), t);
+    }
     if k == Y_DEFINED && definition(first_of(of)) == ENUM {
         let mut v = D_FIRST.at(first_of(of));
         while v != 0 {
@@ -130,6 +133,7 @@ fn moved_below(v: usize, above: usize, place: usize, t: usize) -> bool {
 
 const MAX_HELD: usize = 10000000;
 static HELD: Table<MAX_HELD> = Table::new(); // variables whose values are to be dropped, the last one first
+static HELD_FROM: Table<MAX_HELD> = Table::new(); // for a reserved place the last step before it
 pub static HOLDS: Number = Number::new();
 
 pub fn hold(v: usize) {
@@ -174,6 +178,7 @@ pub fn end_scope(mark: usize) {
 // Places for values that live longer than their statement, to be filled later
 pub fn reserve_holds(n: usize) {
     for _i in 0..n {
+        HELD_FROM.put(HOLDS.get(), FUN_LAST.at(FUN.get()));
         HELD.put(HOLDS.next(), 0);
     }
 }
@@ -194,8 +199,27 @@ pub fn show_held(start: usize, end: usize) {
 }
 
 pub fn hold_at(place: usize, v: usize) {
-    if needs_drop(VAR_TYPE.at(v)) {
-        HELD.put(place, v);
+    if !needs_drop(VAR_TYPE.at(v)) {
+        return;
+    }
+    HELD.put(place, v);
+    // Not every way leads here, as in  if a { &b() } else { c }.  So it is empty where its place was reserved
+    let f = FUN.get();
+    let from = HELD_FROM.at(place);
+    let last = FUN_LAST.at(f);
+    gone(variable(v), VAR_TYPE.at(v));
+    let new = FUN_LAST.at(f);
+    if new == last || from == last {
+        return;
+    }
+    R_NEXT.put(last, 0);
+    FUN_LAST.put(f, last);
+    if from == 0 {
+        R_NEXT.put(new, FUN_FIRST.at(f));
+        FUN_FIRST.put(f, new);
+    } else {
+        R_NEXT.put(new, R_NEXT.at(from));
+        R_NEXT.put(from, new);
     }
 }
 
@@ -349,7 +373,8 @@ fn drop_piece(v: usize, above: usize, place: usize, t: usize, x: usize) {
     } else if kind_of(t) == Y_ARRAY {
         let of = first_of(t);
         for i in 0..array_count(t) {
-            let at = i * size_of(of);
+            // rustc begins with the last one if some are gone
+            let at = (array_count(t) - 1 - i) * size_of(of);
             drop_piece(v, above, place + at, of, behind_by(x, at));
         }
     } else {
@@ -451,6 +476,8 @@ pub fn build_drop(t: usize) {
         move_value(variable(table), X_LENGTH.at(place), Y_USIZE);
         let f = kept(new_operand(X_MEMORY, table, 0), Y_USIZE);
         call(0, f, new_argument(address(place), Y_USIZE, 0), unit());
+    } else if is_generator(t) {
+        drop_generator(place, t);
     } else {
         let end = new_label();
         let d = drop_impl(t);

@@ -155,6 +155,7 @@ pub const R_NEVER: usize = 42; // here nothing ever comes
 pub const R_HELP: usize = 43; // to, number of the helper, first argument, type
 pub const R_FILL: usize = 44; // address, byte, number of bytes
 pub const R_FRESH: usize = 45; // as R_MOVE, but the memory is really read or written now
+pub const R_YIELD: usize = 46; // only until the variables have their places, see generators
 // steps that become others when the whole function is known, see drops
 pub const R_FULL: usize = 50; // the variable A has a value
 pub const R_GONE: usize = 51; // the value of the path A was moved away
@@ -311,6 +312,7 @@ pub const F_EXPRESSION: usize = 11; // the value of an expression inside a funct
 pub const F_NAMED: usize = 13; // a function with real numbers: name, types of inputs and result
 pub const F_PLACED: usize = 14; // a function that wants the place of its call, without that input
 pub const F_THROUGH: usize = 15; // a call through a table of methods, or of a function that only the compiler knows
+pub const F_RESUME: usize = 16; // resume of a closure that yields: list Self, what comes in
 pub const F_NOTHING: usize = 12; // does nothing: drop of a value without need
 
 pub fn function(kind: usize, of: usize, list: usize) -> usize {

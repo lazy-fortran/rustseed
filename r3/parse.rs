@@ -838,7 +838,7 @@ pub fn starts_expression() -> bool {
         let v = value();
         return !is_reserved(v) || v >= W_SELF && v <= W_SELF_TYPE || v == W_SUPER || v == W_CRATE || v == W_BOX || v == W_BREAK || v == W_CONST
             || v == W_CONTINUE || v == W_FALSE || v == W_FOR || v == W_IF || v == W_LET || v == W_LOOP || v == W_MATCH || v == W_MOVE || v == W_RETURN
-            || v == W_TRUE || v == W_UNSAFE || v == W_WHILE || v == W_YIELD || v == W_STATIC || v == W_TRY || v == W_UNDERSCORE;
+            || v == W_TRUE || v == W_UNSAFE || v == W_WHILE || v == W_YIELD || v == W_STATIC || v == W_TRY || v == W_DO || v == W_UNDERSCORE;
     }
     k >= INTEGER && k <= DOLLAR_CRATE || k == LIFETIME || k == OPEN || k == OPEN_SQUARE || k == OPEN_GROUP || k == COLONS || k == NOT || k == SUB || k == MUL
         || starts(AND) || starts(OR) || starts(LESS) || k == HASH || k == DOTS || k == DOTS_EQUAL
@@ -1188,6 +1188,28 @@ fn read_match() -> usize {
     new_node(E_MATCH, of, arms, 0, t)
 }
 
+// gen { ... yield v; ... } is an iterator made of a closure that yields
+fn starts_generator() -> bool {
+    let moves = (ahead(1) == NAME && K_VALUE.at(P.get() + 1) == W_MOVE) as usize;
+    kind() == NAME && K_VALUE.at(P.get()) == W_GEN && EDITION.get() == 2024 && ahead(1 + moves) == OPEN_BRACE
+}
+
+fn read_generator() -> usize {
+    let t = P.get();
+    next();
+    let moves = take_word(W_MOVE);
+    let body = read_block();
+    let closure = new_node(E_CLOSURE, 0, 0, body, t);
+    N_D.put(closure, moves as usize);
+    let back = P.get();
+    let start = TOKENS.get();
+    emit(b"_core::iter::from_coroutine", 0);
+    P.set(finish_tokens(start));
+    let path = read_path(true);
+    P.set(back);
+    new_node(E_CALL, new_node(E_PATH, path, 0, 0, t), closure, 0, t)
+}
+
 fn read_closure() -> usize {
     let t = P.get();
     let mut moves = 0;
@@ -1355,6 +1377,9 @@ pub fn primary() -> usize {
         next();
         return new_node(E_LITERAL, t, 0, 0, t);
     }
+    if starts_generator() {
+        return read_generator();
+    }
     if k == OPEN {
         next();
         let mut list = 0;
@@ -1475,6 +1500,18 @@ pub fn primary() -> usize {
                 next();
             }
             return new_node(E_CONTINUE, label, 0, 0, t);
+        }
+        if v == W_DO {
+            next();
+            if !is_name(value(), b"yeet") {
+                wrong(b"yeet expected");
+            }
+            next();
+            let mut of = optional_expression();
+            if of == 0 {
+                of = new_node(E_TUPLE, 0, 0, 0, t);
+            }
+            return new_node(E_TRY, of, 1, 0, t);
         }
         if v == W_TRY && ahead(1) == OPEN_BRACE {
             next();

@@ -316,7 +316,7 @@ pub fn lower_constant(n: usize, of: usize) -> usize {
 }
 
 // Arguments of a definition from those written in a segment. first: arguments of the definition around it, with Self for a trait
-pub static AS_WRITTEN: Number = Number::new(); // 1: in <T as Trait>, where missing arguments are the usual ones
+pub static AS_WRITTEN: Number = Number::new(); // 1: in a type, where missing arguments are the usual ones
 
 pub fn lower_arguments(d: usize, segment: usize, first: usize) -> usize {
     let written = AS_WRITTEN.get() != 0;
@@ -361,7 +361,7 @@ pub fn lower_arguments(d: usize, segment: usize, first: usize) -> usize {
             if D_NODE.at(p) != 0 {
                 usual = N_C.at(D_NODE.at(p));
             }
-            if usual != 0 && (IN_BODY.get() == 0 || written || any || is_type_definition(d) && segment != 0 && N_C.at(segment) != 0) {
+            if usual != 0 && (IN_BODY.get() == 0 || written || any) {
                 let before = list_so_far(m);
                 t = put_in(default_type(d, p), before);
             } else if IN_BODY.get() != 0 {
@@ -466,7 +466,7 @@ fn lower_qualified(path: usize) -> usize {
     if member == 0 {
         fail_at(N_TOKEN.at(item), b"the trait has no such type");
     }
-    let t = new_type(Y_ASSOCIATED, member, arguments, 0);
+    let t = new_type(Y_ASSOCIATED, member, lower_arguments(member, item, arguments), 0);
     lower_rest(settle_type(t), N_NEXT.at(item))
 }
 
@@ -628,7 +628,10 @@ pub fn lower_type(n: usize) -> usize {
     let k = node(n);
     work_at(n);
     if k == T_PATH {
-        return lower_path(N_A.at(n));
+        AS_WRITTEN.set(1);
+        let of = lower_path(N_A.at(n));
+        AS_WRITTEN.set(0);
+        return of;
     }
     if k == T_REFER || k == T_POINTER {
         let of = lower_type(N_A.at(n));
@@ -841,6 +844,7 @@ pub fn lower_bounds(t: usize, bounds: usize, after: usize) -> usize {
                     list = new_bound(Q_TRAIT.at(q), put_in_list(Q_LIST.at(q), given), Q_ITEM.at(q), put_in(Q_VALUE.at(q), given), list);
                     q = Q_NEXT.at(q);
                 }
+                list = lower_bindings(d, given, N_B.at(s), list);
                 b = N_NEXT.at(b);
                 continue;
             }
@@ -1398,6 +1402,28 @@ fn enter_impl(d: usize, of_trait: usize, head: usize) {
     IMPL_HASH.put(h, v);
 }
 
+// The head of the type of an impl. A constant among its arguments can itself need the impls, so they are not looked at
+fn own_head(d: usize) -> usize {
+    let n = D_OTHER.at(d);
+    if node(n) == T_ARRAY {
+        return Y_ARRAY + 200;
+    }
+    if node(n) == T_PATH && N_B.at(N_A.at(n)) == 0 {
+        let path = N_A.at(n);
+        go_to(d);
+        work_at(n);
+        let mut of = 0;
+        if N_NEXT.at(N_A.at(path)) != 0 || find_parameter(d, segment_name(N_A.at(path))) == 0 {
+            of = resolve(path, HERE.get(), TYPES);
+        }
+        go_back();
+        if of != 0 && REST.get() == 0 && (definition(of) == STRUCT || definition(of) == ENUM || definition(of) == UNION) {
+            return 1000 + of;
+        }
+    }
+    head_of(type_of(d))
+}
+
 // Enters all impl blocks read since the last time
 pub fn enter_impls() {
     while IMPLS_DONE.get() < IMPLS.get() {
@@ -1406,13 +1432,13 @@ pub fn enter_impls() {
             continue;
         }
         if D_NODE.at(d) == 0 {
-            enter_impl(d, 0, head_of(type_of(d)));
+            enter_impl(d, 0, own_head(d));
         } else {
             go_to(d);
             work_at(D_NODE.at(d));
             let of_trait = trait_of_bound(D_NODE.at(d));
             go_back();
-            enter_impl(d, of_trait, head_of(type_of(d)));
+            enter_impl(d, of_trait, own_head(d));
         }
     }
 }

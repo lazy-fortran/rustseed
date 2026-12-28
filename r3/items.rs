@@ -16,10 +16,11 @@ pub static C_NO_CORE: Table<MAX_CRATES> = Table::new(); // 1 for no_std, 2 for n
 
 // Settings of a crate: cfg name[=value], env name=value, extern name crate
 pub static SETTINGS: Number = Number::new();
-static SETTING_KIND: Table<MAX_SETTINGS> = Table::new(); // first letter
+pub static SETTING_KIND: Table<MAX_SETTINGS> = Table::new(); // first letter
 static X_NAME: Table<MAX_SETTINGS> = Table::new();
 static X_VALUE: Table<MAX_SETTINGS> = Table::new();
-static X_NEXT: Table<MAX_SETTINGS> = Table::new();
+pub static X_NEXT: Table<MAX_SETTINGS> = Table::new();
+static X_CRATE: Table<MAX_SETTINGS> = Table::new(); // the crate of an extern, once it is known
 
 pub static IMPLS: Number = Number::new(); // all impl blocks in the order in which they were read
 pub static IMPL_AT: Table<2000000> = Table::new();
@@ -181,8 +182,11 @@ pub fn attributes_allow(list: usize) -> bool {
     let mut a = list;
     while a != 0 {
         let t = N_A.at(a);
-        if K_KIND.at(t) as usize == NAME && is_name(K_VALUE.at(t), b"cfg") && !holds(t + 2) {
-            return false;
+        if K_KIND.at(t) as usize == NAME {
+            let name = K_VALUE.at(t);
+            if is_name(name, b"cfg") && !holds(t + 2) || is_name(name, b"test") || is_name(name, b"bench") {
+                return false;
+            }
         }
         a = N_NEXT.at(a);
     }
@@ -460,6 +464,9 @@ fn self_parameter() -> usize {
 }
 
 fn is_typed_pattern() -> bool {
+    if EDITION.get() != 2015 {
+        return true;
+    }
     // without a name in traits of 2015
     if is(AND) || is_word(W_MUT) || is_word(W_UNDERSCORE) || is(OPEN) {
         let start = P.get();
@@ -477,10 +484,7 @@ fn is_typed_pattern() -> bool {
         NODES.set(nodes);
         return result;
     }
-    if is_free_name() {
-        return ahead(1) == COLON;
-    }
-    EDITION.get() != 2015
+    is_free_name() && ahead(1) == COLON
 }
 
 fn read_function(d: usize, abi: usize) {
@@ -490,7 +494,7 @@ fn read_function(d: usize, abi: usize) {
     expect(OPEN);
     let mut list = 0;
     let signature = new_node(A_SIGNATURE, 0, 0, 0, t);
-    skip_attributes();
+    let mut before = read_attributes(0); // of the first one
     let first = self_parameter();
     if first != 0 {
         set_flag(d, HAS_SELF);
@@ -498,9 +502,11 @@ fn read_function(d: usize, abi: usize) {
         if !is(CLOSE) {
             expect(COMMA);
         }
+        before = 0;
     }
     while !is(CLOSE) {
-        let wanted = read_attributes(0);
+        let wanted = read_attributes(before);
+        before = 0;
         let place = P.get();
         if take(DOTS3) {
             N_C.put(signature, 1);
@@ -816,11 +822,13 @@ fn read_import(prefix: usize, global: usize, visible: usize) {
             next();
             return;
         }
+        take(OPEN_GROUP); // a type given to a macro
         let name = P.get();
         if kind() != NAME && kind() != DOLLAR_CRATE {
             wrong(b"name expected");
         }
         next();
+        take(CLOSE_GROUP);
         let is_self = K_VALUE.at(name) == W_SELF && list != 0;
         if !is_self {
             list = join(list, new_node(A_SEGMENT, name, 0, 0, name));
@@ -1040,6 +1048,7 @@ fn read_macro(attributes: usize, visible: usize, rules: bool) {
     }
     let braces = is(OPEN_BRACE);
     D_BODY.put(d, P.get());
+    note_programs(D_NAME.at(d), P.get(), value());
     P.set(value() + 1);
     if rules && !braces {
         take(SEMICOLON);
@@ -1162,8 +1171,10 @@ pub static EARLY: Number = Number::new();
 pub static EARLY_AT: Table<MAX_EARLY> = Table::new();
 
 fn find_impl(d: usize, first: usize, end: usize) {
+    // const _: () = { name! { ... } }: only for its impl blocks, which the macros may make
+    let nameless = definition(d) == CONSTANT && D_NAME.at(d) == 0;
     for t in first..end {
-        if K_KIND.at(t) as usize == NAME && (K_VALUE.at(t) == W_IMPL || is_program_name(K_VALUE.at(t))) {
+        if K_KIND.at(t) as usize == NAME && (K_VALUE.at(t) == W_IMPL || is_program_name(K_VALUE.at(t)) || nameless && K_KIND.at(t + 1) as usize == NOT) {
             limit(EARLY.get(), MAX_EARLY);
             EARLY_AT.put(EARLY.next(), d);
             return;
@@ -1388,12 +1399,14 @@ pub fn extern_crate(crate_: usize, name: usize) -> usize {
     if x == 0 {
         return 0;
     }
-    for i in 1..CRATES.get() + 1 {
+    let mut i = 1;
+    while X_CRATE.at(x) == 0 && i <= CRATES.get() {
         if C_ID.at(i) == X_VALUE.at(x) {
-            return i;
+            X_CRATE.put(x, i);
         }
+        i += 1;
     }
-    0
+    X_CRATE.at(x)
 }
 
 static USES_CRATE: Bytes<1000000> = Bytes::new(); // 1: yes, 2: no
@@ -1420,6 +1433,18 @@ pub fn uses_crate(crate_: usize, other: usize) -> bool {
     USES_CRATE.at(place) == 1
 }
 
+// Reads the items that a macro makes from the arguments at open, or keeps this for later
+pub fn use_macro(path: usize, open: usize, owner: usize) {
+    if find_macro(path) == 0 {
+        wait_for_macro(path, open, owner);
+        return;
+    }
+    P.set(expand(path, open));
+    while !is(END) {
+        read_item(HERE.get(), owner);
+    }
+}
+
 // name! { ... } among the items
 fn read_macro_items(owner: usize) {
     let path = read_path(true);
@@ -1427,15 +1452,7 @@ fn read_macro_items(owner: usize) {
     let open = P.get();
     let end = K_VALUE.at(open) + 1;
     let braces = is(OPEN_BRACE);
-    let d = find_macro(path);
-    if d == 0 {
-        wait_for_macro(path, open, owner);
-    } else {
-        P.set(expand(path, open));
-        while !is(END) {
-            read_item(HERE.get(), owner);
-        }
-    }
+    use_macro(path, open, owner);
     P.set(end);
     if !braces {
         expect(SEMICOLON);
@@ -1545,4 +1562,10 @@ pub fn read_crate(crate_: usize) {
         wrong(b"item expected");
     }
     read_late_macros();
+    // the modules of a::b::* now, since a name that is looked for later may come around to them in a circle
+    for d in root..DEFINITIONS.get() {
+        if definition(d) == IMPORT && has(d, GLOB) {
+            glob_target(d);
+        }
+    }
 }

@@ -521,6 +521,16 @@ pub unsafe extern "C" fn dl_iterate_phdr(_each: usize, _argument: usize) -> i32 
     0
 }
 #[no_mangle]
-pub unsafe extern "C" fn dladdr(_address: usize, _to: usize) -> i32 {
-    0
+pub unsafe extern "C" fn dladdr(address: usize, to: *mut [usize; 4]) -> i32 {
+    // Only for the program itself, whose parts are all this near: its path, no name of the function
+    static mut PATH: [u8; 4097] = [0; 4097];
+    let here = dl_iterate_phdr as usize;
+    if address.max(here) - address.min(here) >> 31 != 0 {
+        return 0;
+    }
+    if kernel(89, &[b"/proc/self/exe\0".as_ptr() as usize, PATH.as_mut_ptr() as usize, 4096]) <= 0 {
+        return 0;
+    }
+    *to = [PATH.as_ptr() as usize, 0, 0, 0];
+    1
 }

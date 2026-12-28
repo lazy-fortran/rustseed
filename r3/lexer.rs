@@ -76,7 +76,7 @@ const OPERATORS: &[u8] =
     b"<<= >>= ... ..= :: -> => == != <= >= && || += -= *= /= %= ^= &= |= << >> .. + - * / % ^ ! & | = < > @ . , ; : # $ ? ~ ";
 const LAST_OPERATOR: usize = 64;
 
-// Words of the language: names 1 to 43
+// Words of the language: names 1 to 44
 pub const W_AS: usize = 1;
 pub const W_BREAK: usize = 2;
 pub const W_CONST: usize = 3;
@@ -119,21 +119,22 @@ pub const W_BOX: usize = 39;
 pub const W_YIELD: usize = 40;
 pub const W_MACRO: usize = 41;
 pub const W_TRY: usize = 42;
-pub const W_UNDERSCORE: usize = 43;
-pub const LAST_WORD: usize = 43;
+pub const W_DO: usize = 43;
+pub const W_UNDERSCORE: usize = 44;
+pub const LAST_WORD: usize = 44;
 // Names that are no reserved words
-pub const W_UNION: usize = 44;
-pub const W_DEFAULT: usize = 45;
-pub const W_AUTO: usize = 46;
-pub const W_MACRO_RULES: usize = 47;
-pub const W_RAW: usize = 49;
-pub const W_SAFE: usize = 50;
-pub const W_GEN: usize = 51; // reserved since 2024
-pub const W_BUILTIN: usize = 52;
-pub const W_FINAL: usize = 53;
-pub const W_NOTHING: usize = 54;
+pub const W_UNION: usize = 45;
+pub const W_DEFAULT: usize = 46;
+pub const W_AUTO: usize = 47;
+pub const W_MACRO_RULES: usize = 48;
+pub const W_RAW: usize = 50;
+pub const W_SAFE: usize = 51;
+pub const W_GEN: usize = 52; // reserved since 2024
+pub const W_BUILTIN: usize = 53;
+pub const W_FINAL: usize = 54;
+pub const W_NOTHING: usize = 55;
 const WORDS: &[u8] = b"as break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self \
-static struct super trait true type unsafe use where while async await box yield macro try _ union default auto macro_rules 'static raw safe gen builtin final ";
+static struct super trait true type unsafe use where while async await box yield macro try do _ union default auto macro_rules 'static raw safe gen builtin final ";
 
 pub static TOKENS: Number = Number::new();
 pub static K_KIND: Bytes<MAX_TOKENS> = Bytes::new();
@@ -338,24 +339,6 @@ fn skip_comment() {
     }
 }
 
-static BRACKETS: Number = Number::new(); // how many are open
-static MACRO_BRACKET: Number = Number::new(); // the one that holds the arguments of a macro, 0 outside
-
-fn follow_bracket(k: usize) {
-    if closes(k) {
-        if BRACKETS.get() == MACRO_BRACKET.get() {
-            MACRO_BRACKET.set(0);
-        }
-        BRACKETS.set(BRACKETS.get() - 1);
-        return;
-    }
-    BRACKETS.next();
-    let t = TOKENS.get();
-    if MACRO_BRACKET.get() == 0 && (K_KIND.at(t - 1) as usize == NOT || K_KIND.at(t - 1) as usize == NAME && K_KIND.at(t - 2) as usize == NOT) {
-        MACRO_BRACKET.set(BRACKETS.get());
-    }
-}
-
 // Macros see the text for the documentation as an attribute
 fn comment() {
     let from = AT.get();
@@ -367,7 +350,7 @@ fn comment() {
     } else {
         skip_comment();
     }
-    if !documents || MACRO_BRACKET.get() == 0 {
+    if !documents {
         return;
     }
     let mut end = AT.get();
@@ -748,8 +731,6 @@ pub fn pair_brackets(first: usize) {
 // Tokens of a part of SOURCE. Returns the first one, END is behind the last one
 pub fn read_tokens(start: usize, end: usize) -> usize {
     let first = TOKENS.get();
-    BRACKETS.set(0);
-    MACRO_BRACKET.set(0);
     AT.set(start);
     STOP.set(end);
     if byte(0) == 239 && byte(1) == 187 {
@@ -777,7 +758,6 @@ pub fn read_tokens(start: usize, end: usize) -> usize {
         } else if is_letter(c) {
             name_or_text();
         } else if bracket(c) != 0 {
-            follow_bracket(bracket(c));
             put(bracket(c), 0);
             skip(1);
         } else {

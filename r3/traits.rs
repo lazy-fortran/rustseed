@@ -41,7 +41,7 @@ pub fn start_traits() {
     T_FN_ONCE.set(language(b"fn_once"));
     T_POINTEE.set(language(b"pointee_trait"));
     T_DISCRIMINANT.set(language(b"discriminant_kind"));
-    T_GENERATOR.set(language(b"generator"));
+    T_GENERATOR.set(language(b"coroutine"));
     T_UNSIZE.set(language(b"unsize"));
     T_COERCE.set(language(b"coerce_unsized"));
     T_ANY_SIZE.set(language(b"pointee_sized"));
@@ -219,6 +219,18 @@ pub fn bounds_above(d: usize) -> usize {
     ABOVE.at(d)
 }
 
+// T: Sized, or what demands it, among the bounds at work
+fn is_known_sized(t: usize) -> bool {
+    let mut q = ENVIRONMENT.get();
+    while q > 1 {
+        if Q_TRAIT.at(q) == T_SIZED.get() && resolved(first_part(Q_LIST.at(q))) == resolved(t) {
+            return true;
+        }
+        q = Q_NEXT.at(q);
+    }
+    false
+}
+
 pub fn has_size(t: usize) -> bool {
     let of = shallow(t);
     let k = kind_of(of);
@@ -229,17 +241,10 @@ pub fn has_size(t: usize) -> bool {
         if !may_be_unsized(second_of(of)) {
             return true;
         }
-        let mut q = ENVIRONMENT.get();
-        while q > 1 {
-            if Q_TRAIT.at(q) == T_SIZED.get() && first_part(Q_LIST.at(q)) == of {
-                return true;
-            }
-            q = Q_NEXT.at(q);
-        }
-        return false;
+        return is_known_sized(of);
     }
     if k == Y_ASSOCIATED {
-        return !has_maybe_bound(first_of(of));
+        return !has_maybe_bound(first_of(of)) || is_known_sized(of);
     }
     if k == Y_DEFINED {
         let d = first_of(of);
@@ -302,6 +307,9 @@ fn copy_by_language(of: usize, of_trait: usize) -> usize {
     }
     if k == Y_ITEM || k == Y_FUNCTION {
         return BY_LANGUAGE;
+    }
+    if is_generator(of) {
+        return NOTHING;
     }
     if k == Y_CLOSURE {
         return captures_have(of, of_trait);
@@ -587,13 +595,14 @@ static IMPL_LIST: Number = Number::new();
 
 fn impl_fits(d: usize, arguments: usize) -> bool {
     let own = open_arguments(d, 0);
-    IMPL_LIST.set(own);
     let q = impl_bound(d);
     let mut given = put_in_list(Q_LIST.at(q), own);
     if list_has(given, HAS_ASSOCIATED) {
         given = normal_list(given);
     }
-    unify_lists(given, arguments)
+    let fits = unify_lists(given, arguments);
+    IMPL_LIST.set(own); // last, since the steps before may try other impls
+    fits
 }
 
 fn try_impls(of_trait: usize, head: usize, arguments: usize) {
@@ -765,19 +774,17 @@ pub fn choose(of_trait: usize, given: usize) -> usize {
             return r;
         }
     }
-    if k == Y_ASSOCIATED || k == Y_OPAQUE {
-        let r = choose_bound(bounds_above(first_of(of)), second_of(of), of_trait, arguments);
-        if r != NOTHING {
-            return r;
-        }
-    }
-    if k == Y_ASSOCIATED && kind_of(shallow(first_part(second_of(of)))) == Y_OPAQUE {
-        // impl Trait<Item: Copy>
-        let above = shallow(first_part(second_of(of)));
+    // its own bounds and those of the types inside, as in impl Trait<Item: Copy> and type Id: Trait<Item: Copy>
+    let mut above = of;
+    while kind_of(above) == Y_ASSOCIATED || kind_of(above) == Y_OPAQUE {
         let r = choose_bound(bounds_above(first_of(above)), second_of(above), of_trait, arguments);
         if r != NOTHING {
             return r;
         }
+        if second_of(above) == 0 {
+            break;
+        }
+        above = shallow(first_part(second_of(above)));
     }
     if k == Y_OBJECT && first_of(of) != 0 {
         let r = choose_in_object(of, of_trait, arguments);
@@ -877,6 +884,37 @@ pub fn evaluate(of_trait: usize, arguments: usize) -> usize {
     r
 }
 
+// Whether two types differ only in their open types
+fn same_shape(a: usize, b: usize) -> bool {
+    if a == b {
+        return true;
+    }
+    let k = kind_of(a);
+    if k != kind_of(b) || !has_open(a) || !has_open(b) {
+        return false;
+    }
+    if k == Y_OPEN {
+        return open_kind(a) == open_kind(b);
+    }
+    if k == Y_ARRAY {
+        return same_shape(first_of(a), first_of(b)) && same_shape(second_of(a), second_of(b));
+    }
+    if k == Y_REFER || k == Y_POINTER || k == Y_SLICE || k == Y_LIMITED {
+        return same_shape(first_of(a), first_of(b)) && second_of(a) == second_of(b);
+    }
+    first_of(a) == first_of(b) && third_of(a) == third_of(b) && same_shapes(second_of(a), second_of(b))
+}
+
+fn same_shapes(a: usize, b: usize) -> bool {
+    let n = list_count(a);
+    for i in 0..n {
+        if n != list_count(b) || !same_shape(list_at(a, i), list_at(b, i)) {
+            return false;
+        }
+    }
+    n == list_count(b)
+}
+
 fn evaluate_new(of_trait: usize, asked: usize) -> usize {
     if TRAIT_DEPTH.get() >= DEEPEST {
         return UNCLEAR;
@@ -887,6 +925,9 @@ fn evaluate_new(of_trait: usize, asked: usize) -> usize {
                 return BY_LANGUAGE;
             }
             return NOTHING;
+        }
+        if ASKED_TRAIT.at(i) == of_trait && list_has(asked, HAS_OPEN) && same_shapes(ASKED.at(i), asked) {
+            return UNCLEAR; // the same question again, about another open type
         }
     }
     ASKED.put(TRAIT_DEPTH.get(), asked);
@@ -1026,12 +1067,15 @@ fn settle_one(o: usize, from: usize) -> usize {
         if ASKED.at(i) == arguments && ASKED_TRAIT.at(i) == O_TRAIT.at(o) {
             return NOTHING;
         }
+        if ASKED_TRAIT.at(i) == O_TRAIT.at(o) && list_has(arguments, HAS_OPEN) && same_shapes(ASKED.at(i), arguments) {
+            return UNCLEAR;
+        }
     }
     // a closure that becomes an object learns its result from it, so that is done although the answer is known
     let of_trait = O_TRAIT.at(o);
     if !list_has(arguments, HAS_OPEN) && of_trait != T_UNSIZE.get() && of_trait != T_COERCE.get() {
         let n = find_known(of_trait, arguments);
-        if n != 0 {
+        if n != 0 && !any_open_closure(arguments) {
             return KN_RESULT.at(n);
         }
     }
@@ -1145,6 +1189,28 @@ pub fn normal(t: usize) -> usize {
 
 // 0 also when it depends on what is still open, as with Shl<i32> and Shl<u32>
 fn value_in_bounds(list: usize, inside: usize, item: usize, arguments: usize) -> usize {
+    for i in 0..LOOKING.get() {
+        if LOOKED_ITEM.at(i) == item && LOOKED_ARGUMENTS.at(i) == arguments && LOOKED_LIST.at(i) == list {
+            return 0; // Item<Self>: Iterator is among its own bounds
+        }
+    }
+    let l = LOOKING.next();
+    limit(l, MAX_LOOKING);
+    LOOKED_ITEM.put(l, item);
+    LOOKED_ARGUMENTS.put(l, arguments);
+    LOOKED_LIST.put(l, list);
+    let t = value_among(list, inside, item, arguments);
+    LOOKING.set(l);
+    t
+}
+
+const MAX_LOOKING: usize = 10000;
+static LOOKING: Number = Number::new();
+static LOOKED_ITEM: Table<MAX_LOOKING> = Table::new();
+static LOOKED_ARGUMENTS: Table<MAX_LOOKING> = Table::new();
+static LOOKED_LIST: Table<MAX_LOOKING> = Table::new();
+
+fn value_among(list: usize, inside: usize, item: usize, arguments: usize) -> usize {
     let mut found = 0;
     let mut found_list = 0;
     let mut q = list;
@@ -1286,11 +1352,16 @@ fn project_new(item: usize, arguments: usize) -> usize {
             return t;
         }
     }
-    if k == Y_ASSOCIATED || k == Y_OPAQUE {
-        let t = value_in_bounds(bounds_above(first_of(of)), second_of(of), item, trait_arguments);
+    let mut above = of;
+    while kind_of(above) == Y_ASSOCIATED || kind_of(above) == Y_OPAQUE {
+        let t = value_in_bounds(bounds_above(first_of(above)), second_of(above), item, trait_arguments);
         if t != 0 {
             return normal(t);
         }
+        if second_of(above) == 0 {
+            break;
+        }
+        above = shallow(first_part(second_of(above)));
     }
     if k == Y_OBJECT {
         for i in 0..object_items(of) {

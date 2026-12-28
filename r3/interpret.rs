@@ -664,5 +664,16 @@ pub fn compute(t: usize) -> usize {
         return value_constant(n, own);
     }
     let n = data_number(place, form_of(own));
+    if size_of(own) == 16 && load(place + 8, 8) != high_half(n, own) {
+        fail(b": constant argument beyond 64 bits");
+    }
     value_constant(n, own)
+}
+
+// The upper half of a constant argument with 128 bits: only the lower one is kept
+pub fn high_half(n: usize, t: usize) -> usize {
+    if is_signed(t) && n >> 63 != 0 {
+        return !0;
+    }
+    0
 }

@@ -21,12 +21,15 @@ plain! {
     90 chmod(path, mode);
     91 fchmod(file, mode);
     92 chown(path, user, group);
+    94 lchown(path, user, group);
     73 flock(file, what);
     74 fsync(file);
     75 fdatasync(file);
     77 ftruncate64(file, size);
     82 rename(from, to);
+    264 renameat(folder, from, other, to);
     83 mkdir(path, mode);
+    258 mkdirat(folder, path, mode);
     84 rmdir(path);
     86 link(from, to);
     87 unlink(path);
@@ -48,10 +51,20 @@ plain! {
     22 pipe(to);
     137 statfs(path, to);
     138 fstatfs(file, to);
+    275 splice(from, start, to, at, size, flags);
     332 statx(folder, path, flags, mask, to);
 }
 
 // These numbers have fewer bits, and those that are missing count
+#[no_mangle]
+pub unsafe extern "C" fn fchmodat(folder: i32, path: *const u8, mode: u32, flags: i32) -> i32 {
+    // The old call knows no flags
+    call(if flags == 0 { 268 } else { 452 }, &[folder as usize, path as usize, mode as usize, flags as usize]) as i32
+}
+#[no_mangle]
+pub unsafe extern "C" fn mkfifo(path: *const u8, mode: u32) -> i32 {
+    call(133, &[path as usize, (mode | 0o10000) as usize, 0]) as i32
+}
 #[no_mangle]
 pub unsafe extern "C" fn close(file: i32) -> i32 {
     call(3, &[file as usize]) as i32
@@ -100,6 +113,10 @@ pub unsafe extern "C" fn stat64(path: *const u8, to: Address) -> i32 {
 #[no_mangle]
 pub unsafe extern "C" fn fstat64(file: i32, to: Address) -> i32 {
     call(5, &[file as usize, to as usize]) as i32
+}
+#[no_mangle]
+pub unsafe extern "C" fn fstat(file: i32, to: Address) -> i32 {
+    fstat64(file, to)
 }
 #[no_mangle]
 pub unsafe extern "C" fn lstat64(path: *const u8, to: Address) -> i32 {

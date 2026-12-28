@@ -31,7 +31,9 @@ pub fn common(number: usize, [a, b, c, d, e, f]: [usize; 6], time: &mut [usize; 
         89 => return (78, [HERE, a, b, c, 0, 0]),           // readlink, readlinkat
         90 => return (53, [HERE, a, b, 0, 0, 0]),           // chmod, fchmodat
         92 => return (54, [HERE, a, b, c, 0, 0]),           // chown, fchownat
+        94 => return (54, [HERE, a, b, c, LINK_ITSELF, 0]), // lchown, fchownat
         97 => return (261, [0, a, 0, b, 0, 0]),             // getrlimit, prlimit64
+        133 => return (33, [HERE, a, b, c, 0, 0]),          // mknod, mknodat
         160 => return (261, [0, a, b, 0, 0, 0]),            // setrlimit, prlimit64
         // Files
         0 => 63,    // read
@@ -59,9 +61,13 @@ pub fn common(number: usize, [a, b, c, d, e, f]: [usize; 6], time: &mut [usize; 
         161 => 51,  // chroot
         217 => 61,  // getdents64
         257 => 56,  // openat
+        258 => 34,  // mkdirat
         262 => 79,  // newfstatat
         263 => 35,  // unlinkat
+        264 => 276, // renameat, renameat2 without flags
         265 => 37,  // linkat
+        268 => 53,  // fchmodat
+        275 => 76,  // splice
         280 => 88,  // utimensat
         293 => 59,  // pipe2
         332 => 291, // statx
@@ -127,6 +133,7 @@ pub fn common(number: usize, [a, b, c, d, e, f]: [usize; 6], time: &mut [usize; 
         116 => 159, // setgroups
         228 => 113, // clock_gettime
         318 => 278, // getrandom
+        452 => 452, // fchmodat2
         _ => usize::MAX, // the kernel answers that it does not know this
     };
     (same, [a, b, c, d, e, f])

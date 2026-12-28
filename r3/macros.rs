@@ -79,13 +79,15 @@ fn exported_macro(crate_: usize, name: usize) -> usize {
 }
 
 fn macro_of_used_crates(crate_: usize, name: usize) -> usize {
-    for other in 1..CRATES.get() + 1 {
-        if setting(crate_, b'm', C_ROOT.at(other)) != 0 {
-            let d = exported_macro(other, name);
+    let mut x = C_SETTINGS.at(crate_);
+    while x != 0 {
+        if SETTING_KIND.at(x) == b'm' as usize {
+            let d = exported_macro(setting_value(x), name);
             if d != 0 {
                 return d;
             }
         }
+        x = X_NEXT.at(x);
     }
     0
 }
@@ -171,10 +173,21 @@ fn fragment(name: usize) -> usize {
 
 fn is_item() -> bool {
     skip_attributes();
-    is_item_start() || kind() == NAME && ahead(1) == NOT && ahead(2) == NAME || is_path_start() && kind() == NAME && ahead(1) == NOT
+    if is_item_start() {
+        return true;
+    }
+    let mut n = 0;
+    while ahead(n) == NAME && ahead(n + 1) == COLONS {
+        n += 2;
+    }
+    ahead(n) == NAME && ahead(n + 1) == NOT
 }
 
 const NO: usize = 0; // no token has this number: the first one is an END
+
+fn starts_type_word() -> bool {
+    is_word(W_UNDERSCORE) || is_word(W_FOR) || is_word(W_IMPL) || is_word(W_FN) || is_word(W_UNSAFE) || is_word(W_EXTERN) || is_word(W_DYN)
+}
 
 // Behind the fragment at the present token, NO if it is not there
 fn skip_fragment(of: usize) -> usize {
@@ -271,7 +284,7 @@ fn skip_fragment(of: usize) -> usize {
         }
         expression();
     } else if of == F_TYPE {
-        if !is_path_start() && !starts(AND) && k != NAME && k != MUL && k != NOT && k != OPEN && k != OPEN_SQUARE && k != QUESTION && k != LIFETIME {
+        if !is_path_start() && !starts(AND) && !starts_type_word() && k != MUL && k != NOT && k != OPEN && k != OPEN_SQUARE && k != QUESTION && k != LIFETIME {
             return NO;
         }
         read_type_without_plus();
@@ -486,6 +499,9 @@ fn find_leaf(name: usize) -> usize {
 }
 
 fn context_of(context: usize) -> usize {
+    if TRANSPARENT.get() != 0 {
+        return CALL_CONTEXT.get();
+    }
     for i in FIRST_CONTEXT.get()..CONTEXTS.get() + 1 {
         if X_PARENT.at(i) == context {
             return i;
@@ -504,14 +520,15 @@ fn write_group(kind: usize, start: usize, end: usize) {
     new_token(CLOSE_GROUP, 0, kind, K_PLACE.at(start));
 }
 
-fn write_leaf(leaf: usize) {
+// followed: whether < or << comes behind it, which belongs to a type only if both came together
+fn write_leaf(leaf: usize, followed: bool) {
     let start = N_B.at(leaf);
     let end = N_C.at(leaf);
     let of = N_D.at(leaf);
     let k = K_KIND.at(start) as usize;
     if of == FRAGMENT_EXPRESSION && !(end == start + 1 && k >= INTEGER && k <= BYTE) {
         write_group(EXPRESSION_GROUP, start, end);
-    } else if of == F_TYPE && end > start + 1 {
+    } else if of == F_TYPE && (end > start + 1 || followed) {
         write_group(TYPE_GROUP, start, end);
     } else {
         emit_copy(start, end);
@@ -744,7 +761,8 @@ fn write_tokens(first: usize, end: usize) {
             if after == NAME {
                 let leaf = find_leaf(K_VALUE.at(b + 1));
                 if leaf != 0 {
-                    write_leaf(leaf);
+                    let behind = K_KIND.at(b + 2) as usize;
+                    write_leaf(leaf, behind == LESS || behind == SHL);
                     b += 2;
                     continue;
                 }
@@ -755,11 +773,17 @@ fn write_tokens(first: usize, end: usize) {
     }
 }
 
+static TRANSPARENT: Number = Number::new(); // names of the macro mean what they mean around its use
+static CALL_CONTEXT: Number = Number::new();
+
 fn write_body(d: usize, list: usize, first: usize, end: usize, call: usize) -> usize {
     let start = TOKENS.get();
     WRITER.set(d);
     LOCAL_INNER.set(attribute_word(d, b"macro_export", b"local_inner_macros"));
     USED_PLACE.set(place_of(call));
+    let kept = attribute(d, b"rustc_macro_transparency");
+    TRANSPARENT.set((kept != 0 && is_name(K_VALUE.at(kept + 1), b"transparent")) as usize);
+    CALL_CONTEXT.set(K_CONTEXT.at(call));
     FIRST_CONTEXT.set(CONTEXTS.get() + 1);
     FRAME_AT.put(0, list);
     FRAMES.set(1);
@@ -780,6 +804,9 @@ pub fn expand(path: usize, first: usize) -> usize {
     let split = SPLIT.get();
     let d = find_macro(path);
     let call = N_TOKEN.at(path);
+    if d == 0 && WANTED.get() != 0 {
+        return finish_tokens(TOKENS.get()); // one of the programs still to run makes it
+    }
     if d == 0 {
         say_name(token_name(N_A.at(N_A.at(path))));
         fail_at(call, b" is an unknown macro");
@@ -807,6 +834,9 @@ pub fn expand(path: usize, first: usize) -> usize {
         } else {
             let mut rule = body + 1;
             while result == 0 && rule < K_VALUE.at(body) {
+                if K_KIND.at(rule) as usize == NAME {
+                    rule += 3; // derive()
+                }
                 let arrow = K_VALUE.at(rule) + 1;
                 if match_tokens(rule + 1, K_VALUE.at(rule), open + 1, close) == close {
                     result = write_body(d, FRAGMENT_LIST.get(), arrow + 2, K_VALUE.at(arrow + 1), call);

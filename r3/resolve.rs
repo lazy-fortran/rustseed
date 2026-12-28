@@ -53,6 +53,7 @@ fn known_target(d: usize, space: usize) -> usize {
 }
 
 fn keep_target(d: usize, space: usize, target: usize) {
+    NEWS.next();
     if space == TYPES {
         D_GENERICS.put(d, target);
     } else if space == VALUES {
@@ -164,31 +165,68 @@ pub fn glob_target(d: usize) -> usize {
     EDITION.set(edition);
     D_FLAGS.put(d, D_FLAGS.at(d) - flag);
     D_GENERICS.put(d, target);
+    if target != 0 {
+        NEWS.next();
+    }
     target
 }
 
+// Names that a glob did not bring, as long as nothing new is known since. Without this, globs that lead to each other cost exponential time
+const MISSES: usize = 1048576;
+static MISS_GLOB: Table<MISSES> = Table::new();
+static MISS_NAME: Table<MISSES> = Table::new(); // name * 4 + name space
+static MISS_SINCE: Table<MISSES> = Table::new();
+static NEWS: Number = Number::new(); // changes with every name that becomes known
+static GLOB_NAME: Table<MAX_DEFINITIONS> = Table::new(); // what is looked for behind a glob at work
+static LEFT_OUT: Number = Number::new(); // how often a glob was left out because another name was looked for behind it
+
 fn lookup_globs(owner: usize, name: usize, space: usize, from: usize) -> usize {
+    let wanted = name * 4 + space;
     let mut g = D_INDEX.at(owner);
     while g != 0 {
         if is_visible(g, from) {
-            let flag = RESOLVING << 4;
-            if has(g, flag) {
-                CIRCLE.set(1);
-            } else {
-                let target = glob_target(g);
-                if target != 0 && target != owner {
-                    set_flag(g, flag);
-                    let d = lookup(target, name, space, D_PARENT.at(g));
-                    D_FLAGS.put(g, D_FLAGS.at(g) - flag);
-                    if d != 0 {
-                        return d;
-                    }
-                }
+            let d = lookup_glob(g, owner, wanted);
+            if d != 0 {
+                return d;
             }
         }
         g = D_INDEX.at(g);
     }
     0
+}
+
+fn lookup_glob(g: usize, owner: usize, wanted: usize) -> usize {
+    let flag = RESOLVING << 4;
+    if has(g, flag) {
+        CIRCLE.set(1);
+        if GLOB_NAME.at(g) != wanted {
+            LEFT_OUT.next();
+        }
+        return 0;
+    }
+    let news = NEWS.get() + DEFINITIONS.get();
+    let place = (g * 7919 + wanted * 31) % MISSES;
+    if MISS_GLOB.at(place) == g && MISS_NAME.at(place) == wanted && MISS_SINCE.at(place) == news {
+        CIRCLE.set(1);
+        return 0;
+    }
+    let left_out = LEFT_OUT.get();
+    let target = glob_target(g);
+    let mut d = 0;
+    if target != 0 && target != owner {
+        set_flag(g, flag);
+        GLOB_NAME.put(g, wanted);
+        d = lookup(target, wanted / 4, wanted % 4, D_PARENT.at(g));
+        D_FLAGS.put(g, D_FLAGS.at(g) - flag);
+    }
+    if d != 0 {
+        NEWS.next();
+    } else if LEFT_OUT.get() == left_out && NEWS.get() + DEFINITIONS.get() == news {
+        MISS_GLOB.put(place, g);
+        MISS_NAME.put(place, wanted);
+        MISS_SINCE.put(place, news);
+    }
+    d
 }
 
 // ------ Names that are known everywhere
@@ -466,7 +504,7 @@ fn collect_traits(module: usize, list: usize, from: usize) -> usize {
                 result = add_trait(result, d);
             } else if k == IMPORT && !has(d, GLOB) && !has(d, OUTER_CRATE) {
                 let target = import_target(d, TYPES);
-                if target != 0 && definition(target) == TRAIT {
+                if target != 0 && (definition(target) == TRAIT || definition(target) == TRAIT_ALIAS) {
                     result = add_trait(result, target);
                 }
             } else if k == IMPORT && has(d, GLOB) {

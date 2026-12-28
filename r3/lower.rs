@@ -33,29 +33,76 @@ pub fn put_local(l: usize, x: usize) {
 }
 
 fn local_place(l: usize) -> usize {
-    let d = CLOSURE_AT_WORK.get();
-    if d != 0 && !owned_inside(l, d) {
-        let mut c = captures_of(d);
-        let mut i = 0;
-        while c != 0 && N_A.at(c) != l {
-            c = N_NEXT.at(c);
-            i += 1;
-        }
-        if c == 0 {
+    if is_outside(l) {
+        let x = held_place(l, 0);
+        if x == 0 {
             say_name(LO_NAME.at(l));
             fail(b": the closure does not hold this variable");
         }
-        let x = field_of(CLOSURE_PLACE.get(), CLOSURE_TYPE.get(), 0, i);
-        if N_B.at(c) == 3 {
-            return x;
-        }
-        return pointed_by(x, of_type(LO_TYPE.at(l)));
+        return x;
     }
     if LOCAL_FUN.at(l) != FUN.get() {
         say_name(LO_NAME.at(l));
         fail(b": compiler: variable without a place");
     }
     LOCAL_PLACE.at(l)
+}
+
+// Whether a variable is not one of the closure at work
+fn is_outside(l: usize) -> bool {
+    CLOSURE_AT_WORK.get() != 0 && !owned_inside(l, CLOSURE_AT_WORK.get())
+}
+
+// The place of l.path in what the closure at work holds, 0 if it does not hold all of it
+fn held_place(l: usize, path: usize) -> usize {
+    let mut c = captures_of(CLOSURE_AT_WORK.get());
+    let mut i = 0;
+    while c != 0 && !(N_A.at(c) == l && begins_path(N_C.at(c), path)) {
+        c = N_NEXT.at(c);
+        i += 1;
+    }
+    if c == 0 {
+        return 0;
+    }
+    let mut t = of_type(LO_TYPE.at(l));
+    let held = list_count(N_C.at(c));
+    for j in 0..held {
+        t = type_along(t, list_at(path, j));
+    }
+    let mut x = field_of(CLOSURE_PLACE.get(), CLOSURE_TYPE.get(), 0, i);
+    if !holds_itself(c) {
+        x = pointed_by(x, t);
+    }
+    along_path(x, t, path, held)
+}
+
+fn type_along(t: usize, step: usize) -> usize {
+    if step == PATH_DEREF {
+        if is_box(t) {
+            return list_at(second_of(t), 0);
+        }
+        return first_of(t);
+    }
+    list_at(field_types(t, 0), step - 1)
+}
+
+// From the place x of type t along the fields of a path, whose first ones are behind already
+fn along_path(first: usize, of: usize, path: usize, start: usize) -> usize {
+    let mut x = first;
+    let mut t = of;
+    for j in start..list_count(path) {
+        let i = list_at(path, j);
+        let to = type_along(t, i);
+        if i != PATH_DEREF {
+            x = field_of(x, t, 0, i - 1);
+        } else if is_box(t) {
+            x = box_content(x, t, path_of(x, t));
+        } else {
+            x = pointed_by(x, to);
+        }
+        t = to;
+    }
+    x
 }
 
 // ------ Loops and blocks that can be left
@@ -172,11 +219,11 @@ fn find_leaving(e: usize) -> bool {
 
 // ------ Values
 
-fn change_count(e: usize) -> usize {
+pub fn change_count(e: usize) -> usize {
     count(N_CHANGE.at(e))
 }
 
-fn change_at(e: usize, i: usize) -> usize {
+pub fn change_at(e: usize, i: usize) -> usize {
     let mut c = N_CHANGE.at(e);
     for _n in 0..i {
         c = N_NEXT.at(c);
@@ -476,6 +523,12 @@ fn place_after(e: usize, n: usize, mutable: bool) -> usize {
 
 // *x for the value behind n changes
 fn dereferred_place(e: usize, n: usize, from: usize, mutable: bool) -> usize {
+    if CLOSURE_AT_WORK.get() != 0 && kind_of(from) != Y_POINTER && is_chain(e, n) && is_outside(CHAIN_LOCAL.get()) {
+        let x = held_place(CHAIN_LOCAL.get(), longer_path(CHAIN_PATH.get(), PATH_DEREF));
+        if x != 0 {
+            return x;
+        }
+    }
     if is_box(from) {
         let x = place_after(e, n, mutable);
         return box_content(x, from, path_of(x, from));
@@ -495,7 +548,7 @@ fn dereferred_place(e: usize, n: usize, from: usize, mutable: bool) -> usize {
     pointed_by(value_after(e, n, 0), to)
 }
 
-fn deref_by_trait(x: usize, from: usize, to: usize, mutable: bool) -> usize {
+pub fn deref_by_trait(x: usize, from: usize, to: usize, mutable: bool) -> usize {
     let mut d = language(b"deref");
     let mut name: &[u8] = b"deref";
     let mut way = 0;
@@ -507,7 +560,7 @@ fn deref_by_trait(x: usize, from: usize, to: usize, mutable: bool) -> usize {
     let result = refer(to, way);
     let v = variable(new_variable(result));
     let method = member_with_kind(d, intern(name), FUNCTION);
-    call_definition(v, method, list_of(from), new_argument(address(x), refer(from, way), 0), result);
+    call_definition(v, method, list_of(from), new_argument(pointer_to(x, from), refer(from, way), 0), result);
     pointed_by(v, to)
 }
 
@@ -536,6 +589,12 @@ fn place_raw(e: usize, mutable: bool) -> usize {
         return new_place(e, 0);
     }
     if k == E_FIELD {
+        if CLOSURE_AT_WORK.get() != 0 && is_chain(e, 0) && is_outside(CHAIN_LOCAL.get()) {
+            let x = held_place(CHAIN_LOCAL.get(), CHAIN_PATH.get());
+            if x != 0 {
+                return x;
+            }
+        }
         let a = N_A.at(e);
         let t = type_behind(a);
         let x = value_place(a, mutable);
@@ -680,7 +739,7 @@ fn is_fixed(e: usize) -> bool {
         }
         if d == CONSTANT {
             let t = type_at(e);
-            return !needs_drop(t) && !(has_inner_change(t) && constant_may_change(e));
+            return !may_drop(e) && !(has_inner_change(t) && constant_may_change(e));
         }
         return true;
     }
@@ -705,16 +764,16 @@ fn is_fixed(e: usize) -> bool {
             return node(N_A.at(e)) == E_ARRAY && N_A.at(N_A.at(e)) == 0;
         }
         let t = type_behind(N_A.at(e));
-        return N_C.at(e) == 0 && is_fixed(N_A.at(e)) && !needs_drop(t) && !has_inner_change(t);
+        return N_C.at(e) == 0 && is_fixed(N_A.at(e)) && !may_drop(N_A.at(e)) && !has_inner_change(t);
     }
     if k == E_TUPLE || k == E_ARRAY {
-        return all_fixed(N_A.at(e)) && !needs_drop(type_at(e));
+        return all_fixed(N_A.at(e)) && !may_drop(e);
     }
     if k == E_REPEAT {
-        return is_fixed(N_A.at(e)) && !needs_drop(type_at(e));
+        return is_fixed(N_A.at(e)) && !may_drop(e);
     }
     if k == E_FIELD {
-        return is_fixed(N_A.at(e)) && N_CHANGE.at(N_A.at(e)) == 0;
+        return is_fixed(N_A.at(e)) && N_CHANGE.at(N_A.at(e)) == 0 && !needs_drop(type_at(e));
     }
     if k == E_STRUCT {
         let t = type_at(e);
@@ -725,7 +784,7 @@ fn is_fixed(e: usize) -> bool {
             }
             one = N_NEXT.at(one);
         }
-        return N_C.at(e) == 0 && !needs_drop(t) && !has_inner_change(t);
+        return N_C.at(e) == 0 && !may_drop(e) && !has_inner_change(t);
     }
     if k == E_RANGE {
         return N_C.at(e) == 0 && (N_A.at(e) == 0 || is_fixed(N_A.at(e))) && (N_B.at(e) == 0 || is_fixed(N_B.at(e)));
@@ -733,11 +792,58 @@ fn is_fixed(e: usize) -> bool {
     if k == E_CALL {
         let t = type_at(e);
         let f = type_behind(N_A.at(e));
-        if kind_of(f) != Y_ITEM || needs_drop(t) || has_inner_change(t) || !all_fixed(N_B.at(e)) {
+        if kind_of(f) != Y_ITEM || may_drop(e) || has_inner_change(t) || !all_fixed(N_B.at(e)) {
             return false;
         }
         let d = first_of(f);
         return definition(d) != FUNCTION || attribute(d, b"rustc_promotable") != 0;
+    }
+    false
+}
+
+// Does this constant value have an end of its own? None does not, whatever could be in it
+fn may_drop(e: usize) -> bool {
+    let t = type_at(e);
+    if !needs_drop(t) {
+        return false;
+    }
+    let k = node(e);
+    if k == E_TUPLE || k == E_ARRAY {
+        return any_may_drop(N_A.at(e));
+    }
+    if k == E_REPEAT {
+        return may_drop(N_A.at(e));
+    }
+    if kind_of(t) != Y_DEFINED || drop_impl(t) != 0 || is_box(t) {
+        return true;
+    }
+    if k == E_PATH {
+        return definition(N_A.at(N_INFO.at(e))) != VARIANT && constant_may_change(e);
+    }
+    if k == E_CALL {
+        let f = type_behind(N_A.at(e));
+        return kind_of(f) != Y_ITEM || definition(first_of(f)) == FUNCTION || any_may_drop(N_B.at(e));
+    }
+    if k == E_STRUCT && N_C.at(e) == 0 {
+        let mut one = N_B.at(e);
+        while one != 0 {
+            if may_drop(N_B.at(one)) {
+                return true;
+            }
+            one = N_NEXT.at(one);
+        }
+        return false;
+    }
+    true
+}
+
+fn any_may_drop(list: usize) -> bool {
+    let mut e = list;
+    while e != 0 {
+        if may_drop(e) {
+            return true;
+        }
+        e = N_NEXT.at(e);
     }
     false
 }
@@ -816,10 +922,15 @@ fn into_raw(e: usize, to: usize) {
         into_closure(e, to, t);
     } else if k == E_RETURN {
         if a != 0 {
-            into(a, result_place());
+            into(a, return_place());
         }
         drop_to(FLOOR.get());
-        step(R_RETURN, 0, 0, 0, 0, 0);
+        leave_function();
+    } else if k == E_YIELD {
+        if a != 0 {
+            into(a, yield_place());
+        }
+        lower_yield();
     } else if k == E_BREAK {
         let o = out_of(N_INFO.at(e));
         if b != 0 {
@@ -857,7 +968,12 @@ fn into_path(e: usize, to: usize, t: usize) {
         if kind_of(t) == Y_DEFINED {
             own = whole_type(size_of(t));
         }
-        move_value(to, number(constant_value(compute(of_type(first_part(N_B.at(u)))))), own);
+        let n = constant_value(compute(of_type(first_part(N_B.at(u)))));
+        let mut high = 0;
+        if size_of(own) == 16 {
+            high = high_half(n, own);
+        }
+        move_value(to, wide_number(n, high), own);
         return;
     }
     let d = N_A.at(u);
@@ -1178,7 +1294,7 @@ fn assign(e: usize) {
     let right = type_behind(b);
     if operator == 0 {
         if node(a) == E_PATH && N_A.at(a) == 0 {
-            new_place(b, change_count(b));
+            value_place(b, false); // a place is not used up
             return;
         }
         if form_of(t) != PIECE && !needs_drop(t) && node(a) == E_PATH && N_CHANGE.at(a) == 0 {
@@ -1614,10 +1730,19 @@ fn into_closure(e: usize, to: usize, t: usize) {
     let mut c = captures_of(d);
     let mut i = 0;
     let types = field_types(t, 0);
+    if is_generator(t) {
+        move_value(to, number(0), Y_USIZE);
+    }
     while c != 0 {
-        let x = local_place(N_A.at(c));
+        let l = N_A.at(c);
+        let mut x = 0;
+        if is_outside(l) {
+            x = held_place(l, N_C.at(c));
+        } else {
+            x = along_path(local_place(l), of_type(LO_TYPE.at(l)), N_C.at(c), 0);
+        }
         let place = behind_by(to, field_place(t, 0, i));
-        if N_B.at(c) == 3 {
+        if holds_itself(c) {
             take_value(place, x, list_at(types, i));
         } else {
             move_value(place, pointer_to(x, first_of(list_at(types, i))), list_at(types, i));
@@ -1662,8 +1787,24 @@ fn mark_long(e: usize) -> usize {
             s = N_NEXT.at(s);
         }
         if node(s) == S_VALUE {
-            return mark_supers(e) + mark_long(N_A.at(s));
+            return mark_supers(e, 2) + mark_long(N_A.at(s));
         }
+    }
+    if k == E_IF {
+        let mut n = mark_long(N_B.at(e));
+        if N_C.at(e) != 0 {
+            n += mark_long(N_C.at(e));
+        }
+        return n;
+    }
+    if k == E_MATCH {
+        let mut n = 0;
+        let mut arm = N_B.at(e);
+        while arm != 0 {
+            n += mark_long(N_C.at(arm));
+            arm = N_NEXT.at(arm);
+        }
+        return n;
     }
     if k == E_CALL && node(N_A.at(e)) == E_PATH && is_constructor(N_INFO.at(N_A.at(e))) {
         // Some(&value)
@@ -1686,14 +1827,14 @@ fn is_constructor(u: usize) -> bool {
     k == VARIANT || k == STRUCT
 }
 
-// The super lets of a block that are not marked yet
-fn mark_supers(e: usize) -> usize {
+// The super lets of a block and what they borrow. way: 1 they live as long as the expression around the block, 2 as a variable around it
+fn mark_supers(e: usize, way: usize) -> usize {
     let mut n = 0;
     let mut s = N_A.at(e);
     while s != 0 {
-        if node(s) == S_LET && N_D.at(s) == SUPER_LET && N_LONG.at(s) == 0 {
-            N_LONG.put(s, 1);
-            n += 1;
+        if node(s) == S_LET && N_D.at(s) == SUPER_LET && N_LONG.at(s) as usize <= way {
+            N_LONG.put(s, way as u8);
+            n += 1 + mark_long(N_C.at(s));
         }
         s = N_NEXT.at(s);
     }
@@ -1711,7 +1852,7 @@ fn mark_borrowed(e: usize) -> usize {
 
 fn into_block(e: usize, to: usize) {
     let long_before = LONG_NEXT.get();
-    let supers = mark_supers(e);
+    let supers = mark_supers(e, 1);
     if supers != 0 {
         LONG_NEXT.set(HOLDS.get());
         reserve_holds(supers);
@@ -1820,11 +1961,11 @@ fn lower_let(s: usize) {
         return;
     }
     let before = LONG_NEXT.get();
-    let mut long = mark_long(e);
     if N_D.at(s) == SUPER_LET {
         lower_super_let(s, t);
         return;
     }
+    let mut long = mark_long(e);
     let simple = node(p) == P_BIND && N_C.at(p) == 0 && N_B.at(p) == 0;
     let own_place = is_place_after(e, change_count(e));
     if !simple && !own_place && binds_reference(p) {
@@ -2161,6 +2302,11 @@ fn into_try(e: usize, to: usize, t: usize) {
     let a = N_A.at(e);
     let from = type_behind(a);
     let x = value_of(a, 0);
+    let l = list_in(N_B.at(N_INFO.at(e)));
+    if N_B.at(e) == 1 {
+        leave_with(language(b"from_yeet"), l, new_argument(x, from, 0));
+        return;
+    }
     let branch = language(b"branch");
     let flow = exact(put_in(list_at(signature_of(branch), 1), list_of(from)));
     let v = new_variable(flow);
@@ -2173,23 +2319,25 @@ fn into_try(e: usize, to: usize, t: usize) {
     }
     let fine = new_label();
     jump_if(is_variant(variable(v), flow, goes_on), fine);
-    let l = list_in(N_B.at(N_INFO.at(e)));
-    let residual = list_at(l, 1);
     let own = behind_by(variable(v), field_place(flow, stops, 0));
-    let list = new_argument(own, residual, 0);
+    leave_with(language(b"from_residual"), l, new_argument(own, list_at(l, 1), 0));
+    put_label(fine);
+    move_value(to, behind_by(variable(v), field_place(flow, goes_on, 0)), t);
+}
+
+// Out of the try block or the function with the result of a method
+fn leave_with(method: usize, l: usize, list: usize) {
     let result = list_at(l, 0);
     if TRY_BLOCK.get() != 0 && OUT_FUN.at(TRY_BLOCK.get() - 1) == FUN.get() {
         let o = TRY_BLOCK.get() - 1;
-        call_definition(OUT_PLACE.at(o), language(b"from_residual"), l, list, result);
+        call_definition(OUT_PLACE.at(o), method, l, list, result);
         drop_to(OUT_HOLDS.at(o));
         jump(OUT_BREAK.at(o));
     } else {
-        call_definition(result_place(), language(b"from_residual"), l, list, result);
+        call_definition(result_place(), method, l, list, result);
         drop_to(FLOOR.get());
         step(R_RETURN, 0, 0, 0, 0, 0);
     }
-    put_label(fine);
-    move_value(to, behind_by(variable(v), field_place(flow, goes_on, 0)), t);
 }
 
 // ------ Whole functions
@@ -2297,6 +2445,28 @@ pub fn lower_function(f: usize) {
         into(N_C.at(e), result_place());
         end_scope(FLOOR.get());
         finish_function();
+        work_on(work);
+    } else if k == F_RESUME {
+        let d = first_of(of);
+        LIST.set(second_of(of));
+        set_ends(body_owner(d));
+        work = work_on(body_owner(d));
+        check_body(body_owner(d));
+        new_inputs(signature_types(f));
+        let held = tuple(field_types(of, 0));
+        let v = new_variable(held);
+        CLOSURE_AT_WORK.set(d);
+        CLOSURE_TYPE.set(held);
+        CLOSURE_PLACE.set(variable(v));
+        full(v);
+        hold(v);
+        leave_if_unwanted();
+        into(N_C.at(closure_node(d)), return_place());
+        end_scope(FLOOR.get());
+        leave_function();
+        finish_drops();
+        make_state(v);
+        keep_state(of, v);
         work_on(work);
     } else {
         set_ends(of);

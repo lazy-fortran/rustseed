@@ -18,9 +18,9 @@ names! {
         __res_init freeaddrinfo gai_strerror getaddrinfo
     }
     files {
-        access chdir chmod chown close closedir dirfd dup dup2 fchmod fcntl fdatasync fdopendir flock fstat64 fstatat64 fstatfs
-        fsync ftruncate ftruncate64 futimes getcwd ioctl isatty link linkat lseek lseek64 lstat64 lutimes mkdir open open64 openat openat64 opendir
-        pipe pipe2 poll pread pread64 puts pwrite pwrite64 read readdir64 readdir64_r readlink readv realpath rename rmdir sendfile sendfile64 stat64
+        access chdir chmod chown close closedir dirfd dup dup2 fchmod fchmodat fcntl fdatasync fdopendir flock fstat fstat64 fstatat64 fstatfs
+        fsync ftruncate ftruncate64 futimes getcwd ioctl isatty lchown link linkat lseek lseek64 lstat64 lutimes mkdir mkdirat mkfifo open open64 openat openat64 opendir
+        pipe pipe2 poll pread pread64 puts pwrite pwrite64 read readdir64 readdir64_r readlink readv realpath rename renameat rmdir sendfile sendfile64 splice stat64
         statfs statx symlink unlink unlinkat utimensat utimes write writev
     }
     loading {

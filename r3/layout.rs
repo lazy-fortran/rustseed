@@ -12,7 +12,7 @@ pub const M_F4: usize = 6;
 pub const M_F8: usize = 7;
 pub const PIECE: usize = 8;
 
-const MAX_SIZED: usize = 50000000;
+pub const MAX_SIZED: usize = 50000000;
 static Z_SIZE: Wide<MAX_SIZED> = Wide::new(); // without the last part if that has no fixed size
 static Z_ALIGN: Table<MAX_SIZED> = Table::new(); // 0: not yet known
 static Z_FORM: Bytes<MAX_SIZED> = Bytes::new();
@@ -180,6 +180,7 @@ pub fn field_place(t: usize, variant: usize, i: usize) -> usize {
 const AS_WRITTEN_DOWN: usize = 0;
 const LARGE_FIRST: usize = 1;
 const SMALL_FIRST: usize = 2;
+const FREE_LAST: usize = 3; // LARGE_FIRST with the unused values as far back as possible
 
 static END_PLACE: Number = Number::new();
 static MOST_ALIGN: Number = Number::new();
@@ -198,20 +199,62 @@ fn keep_free(at: usize, width: usize, first: usize, free: usize) {
     }
 }
 
-// What decides the order of the fields: the smallest number comes first
+static TOP_ALIGN: Number = Number::new(); // of the fields that may be moved, as power of two
+static TOP_FREE: Number = Number::new(); // most unused values among them
+
+fn align_power(align: usize) -> usize {
+    let mut n = 0;
+    while align >> (n + 1) << (n + 1) == align {
+        n += 1;
+    }
+    n
+}
+
+// What decides the order of the fields: the smallest number comes first. Fields are grouped by alignment, where a size that is a multiple
+// of a larger power of two counts as well. In a group the field with most unused values is next to the end that others may use
 fn order_of(t: usize, i: usize, way: usize, most: usize) -> usize {
     if way == AS_WRITTEN_DOWN {
         return i;
     }
-    let align = packed_align(t, most);
+    let mut free = Z_FREE_COUNT.at(t);
+    let mut group = align_power(packed_align(t, most));
+    if most == 0 && !is_nothing(t) && size_of(t) != 0 && !(way == FREE_LAST && free == TOP_FREE.get()) {
+        let by_size = align_power(size_of(t));
+        if by_size > group {
+            group = by_size;
+        }
+        if TOP_FREE.get() != 0 && way != FREE_LAST && group > TOP_ALIGN.get() {
+            group = TOP_ALIGN.get();
+        }
+    }
+    if group > 31 {
+        group = 31;
+    }
+    if free > MOST_FREE {
+        free = MOST_FREE;
+    }
     if way == SMALL_FIRST {
-        return align;
+        return group << 56 | free << 16;
     }
-    if is_nothing(t) {
-        return (1 << 40) - align;
+    let mut place = 0;
+    if way == LARGE_FIRST {
+        if free != 0 {
+            place = Z_FREE_AT.at(t);
+        }
+        free = MOST_FREE - free;
+    } else if free != 0 {
+        let behind = size_of(t) - Z_FREE_AT.at(t) - Z_FREE_WIDTH.at(t) as usize;
+        if behind < 65535 {
+            place = 65535 - behind;
+        }
     }
-    (1 << 41) - align
+    if place > 65535 {
+        place = 65535;
+    }
+    (31 - group) << 56 | free << 16 | place
 }
+
+const MOST_FREE: usize = 1099511627775;
 
 fn packed_align(t: usize, most: usize) -> usize {
     let own = align_of(t);
@@ -233,6 +276,13 @@ fn put_fields(types: usize, places: usize, start: usize, way: usize, last_stays:
     let mut full = 0;
     for i in 0..n {
         lay_out(list_at(types, i)); // before the results of this one are written
+    }
+    TOP_ALIGN.set(0);
+    TOP_FREE.set(0);
+    for i in 0..n - (last_stays && n != 0) as usize {
+        let t = list_at(types, i);
+        TOP_ALIGN.set(larger(TOP_ALIGN.get(), align_power(align_of(t))));
+        TOP_FREE.set(larger(TOP_FREE.get(), Z_FREE_COUNT.at(t)));
     }
     MOST_ALIGN.set(1);
     FREE_COUNT.set(0);
@@ -263,6 +313,9 @@ fn put_fields(types: usize, places: usize, start: usize, way: usize, last_stays:
             MOST_ALIGN.set(own);
         }
         if Z_FREE_COUNT.at(t) != 0 {
+            if way == FREE_LAST && Z_FREE_COUNT.at(t) == FREE_COUNT.get() {
+                FREE_COUNT.set(0);
+            }
             keep_free(at + Z_FREE_AT.at(t), Z_FREE_WIDTH.at(t) as usize, Z_FREE_FIRST.at(t), Z_FREE_COUNT.at(t));
         }
         if !is_nothing(t) {
@@ -282,6 +335,31 @@ fn put_fields(types: usize, places: usize, start: usize, way: usize, last_stays:
 
 const NOT_YET: usize = 1 << 62;
 
+// Puts the fields so that the unused values are close to the begin or the end. The rest of the space may then hold another variant of an enum
+fn put_best(types: usize, places: usize, last_stays: bool, most: usize) {
+    put_fields(types, places, 0, LARGE_FIRST, last_stays, most);
+    if last_stays || list_count(types) < 2 || FREE_COUNT.get() == 0 {
+        return;
+    }
+    let room = free_room();
+    if room != 0 {
+        put_fields(types, places, 0, FREE_LAST, false, most);
+        if free_room() >= room {
+            put_fields(types, places, 0, LARGE_FIRST, false, most);
+        }
+    }
+}
+
+// The smaller part of the space before and behind the unused values
+fn free_room() -> usize {
+    let before = FREE_AT.get();
+    let behind = round_up(END_PLACE.get(), MOST_ALIGN.get()) - before - FREE_WIDTH.get();
+    if before < behind {
+        return before;
+    }
+    behind
+}
+
 fn keep_layout(t: usize, size: usize, align: usize, form: usize) {
     Z_SIZE.put(t, size);
     let mut of = form;
@@ -300,7 +378,11 @@ fn keep_layout(t: usize, size: usize, align: usize, form: usize) {
 
 fn lay_out_fields(t: usize, types: usize, way: usize, last_stays: bool, most: usize, least: usize) {
     let places = new_places(list_count(types));
-    put_fields(types, places, 0, way, last_stays, most);
+    if way == LARGE_FIRST {
+        put_best(types, places, last_stays, most);
+    } else {
+        put_fields(types, places, 0, way, last_stays, most);
+    }
     Z_IMPOSSIBLE.put(t, any_impossible(types) as u8);
     let mut align = MOST_ALIGN.get();
     if least > align {
@@ -541,6 +623,41 @@ fn width_for(least: usize, most: usize) -> usize {
 static CASE_TYPES: Table<100000> = Table::new(); // stack
 static CASES: Number = Number::new();
 
+// All variants in the space of the largest one, whose unused values tell them apart. main: the largest one. false if they do not fit
+fn put_around(starts: usize, first: usize, main: usize) -> bool {
+    let mut align = 1;
+    let cases = CASES.get() - first;
+    for i in 0..cases {
+        put_best(CASE_TYPES.at(first + i), AT_PLACE.at(starts + i), false, 0);
+        align = larger(align, MOST_ALIGN.get());
+    }
+    put_best(CASE_TYPES.at(first + main), AT_PLACE.at(starts + main), false, 0);
+    let size = round_up(END_PLACE.get(), align);
+    let tag_at = FREE_AT.get();
+    let behind = tag_at + FREE_WIDTH.get();
+    for i in 0..cases {
+        let types = CASE_TYPES.at(first + i);
+        let places = AT_PLACE.at(starts + i);
+        if i != main {
+            put_best(types, places, false, 0);
+            let own = round_up(END_PLACE.get(), MOST_ALIGN.get());
+            let from = round_up(behind, MOST_ALIGN.get());
+            if own > tag_at {
+                if from + own > size {
+                    return false;
+                }
+                for j in 0..list_count(types) {
+                    AT_PLACE.put(places + j, AT_PLACE.at(places + j) + from);
+                }
+            }
+        }
+    }
+    put_best(CASE_TYPES.at(first + main), AT_PLACE.at(starts + main), false, 0);
+    MOST_ALIGN.set(align);
+    END_PLACE.set(size);
+    true
+}
+
 // Every variant as a struct of its own. Returns the size, the alignment is in MOST_ALIGN
 fn put_variants(starts: usize, first: usize, start: usize, way: usize) -> usize {
     let mut size = start;
@@ -595,10 +712,8 @@ fn lay_out_cases(t: usize, starts: usize, first: usize, explicit: bool) {
     let align_given = larger(repr_number(d, b"align"), 1);
     // a variant that can not exist and holds nothing is left out
     let mut present = 0;
-    let mut main = cases; // the only variant with something in it
-    let mut full = 0;
-    let mut low = cases; // the others from here to high
-    let mut high = 0;
+    let mut main = 0; // the largest variant
+    let mut main_size = 0;
     let mut possible = 0;
     let mut least = 0;
     let mut most = 0;
@@ -611,14 +726,13 @@ fn lay_out_cases(t: usize, starts: usize, first: usize, explicit: bool) {
         if !(impossible && nothing) {
             present += 1;
             only = i;
-            if !nothing {
-                full += 1;
+        }
+        if plain {
+            put_best(types, AT_PLACE.at(starts + i), false, 0);
+            let size = round_up(END_PLACE.get(), MOST_ALIGN.get());
+            if size >= main_size {
                 main = i;
-            } else {
-                if low == cases {
-                    low = i;
-                }
-                high = i;
+                main_size = size;
             }
         }
         if !impossible {
@@ -642,33 +756,35 @@ fn lay_out_cases(t: usize, starts: usize, first: usize, explicit: bool) {
         return;
     }
     if present == 1 && plain {
-        put_fields(CASE_TYPES.at(first + only), AT_PLACE.at(starts + only), 0, LARGE_FIRST, false, 0);
+        put_best(CASE_TYPES.at(first + only), AT_PLACE.at(starts + only), false, 0);
         let align = larger(MOST_ALIGN.get(), align_given);
         let size = round_up(END_PLACE.get(), align);
         Z_MAIN.put(t, only);
         keep_layout(t, size, align, whole_form(size));
         return;
     }
-    // unused values of a field in the main variant tell the others apart, if one has enough of them
-    let mut free_size = 0;
-    let mut free_field = NOT_YET;
-    let mut free = 0;
-    let others = high + 1 - low;
-    if plain && full == 1 && !explicit {
-        let types = CASE_TYPES.at(first + main);
-        for i in 0..list_count(types) {
-            let n = Z_FREE_COUNT.at(list_at(types, i));
-            if n != 0 && n >= free {
-                free = n;
-                free_field = i;
+    // unused values of a field in the largest variant tell the others apart, if there are enough of them. The others are from low to high
+    let mut low = cases;
+    let mut high = 0;
+    for i in 0..cases {
+        let types = CASE_TYPES.at(first + i);
+        if i != main && !(any_impossible(types) && all_nothing(types)) {
+            if low == cases {
+                low = i;
             }
+            high = i;
         }
-        if free_field != NOT_YET && free >= others {
-            put_fields(types, AT_PLACE.at(starts + main), 0, LARGE_FIRST, false, 0);
-            free_size = round_up(END_PLACE.get(), larger(MOST_ALIGN.get(), align_given));
-            free -= others;
-        } else {
-            free_field = NOT_YET;
+    }
+    let mut free = 0;
+    let mut free_size = 0;
+    let others = high + 1 - low;
+    let mut fits = false;
+    if plain && !explicit && main_size != 0 {
+        put_best(CASE_TYPES.at(first + main), AT_PLACE.at(starts + main), false, 0);
+        if FREE_COUNT.get() >= others {
+            free = FREE_COUNT.get() - others;
+            fits = put_around(starts, first, main);
+            free_size = round_up(END_PLACE.get(), align_given);
         }
     }
     // a number of its own
@@ -715,21 +831,20 @@ fn lay_out_cases(t: usize, starts: usize, first: usize, explicit: bool) {
     align = larger(align, MOST_ALIGN.get());
     size = round_up(size, align);
     let tag_free = least.wrapping_sub(most).wrapping_sub(1) & greatest(width);
-    if free_field != NOT_YET && (free_size < size || free_size == size && free > tag_free) {
-        put_variants(starts, first, 0, LARGE_FIRST);
+    if fits && (free_size < size || free_size == size && free > tag_free) {
+        put_around(starts, first, main);
         align = larger(MOST_ALIGN.get(), align_given);
-        let types = CASE_TYPES.at(first + main);
-        put_fields(types, AT_PLACE.at(starts + main), 0, LARGE_FIRST, false, 0);
-        let of = list_at(types, free_field);
+        let width = FREE_WIDTH.get();
+        let start = FREE_FIRST.get();
         Z_WAY.put(t, BY_FREE as u8);
         Z_MAIN.put(t, main);
         Z_LOW.put(t, low);
         Z_OTHERS.put(t, others);
-        Z_TAG_AT.put(t, AT_PLACE.at(AT_PLACE.at(starts + main) + free_field) + Z_FREE_AT.at(of));
-        Z_TAG_WIDTH.put(t, Z_FREE_WIDTH.at(of));
-        Z_TAG_FIRST.put(t, Z_FREE_FIRST.at(of));
-        FREE_COUNT.set(0);
-        keep_free(Z_TAG_AT.at(t), Z_FREE_WIDTH.at(of) as usize, Z_FREE_FIRST.at(of).wrapping_add(others) & greatest(Z_FREE_WIDTH.at(of) as usize), free);
+        Z_TAG_AT.put(t, FREE_AT.get());
+        Z_TAG_WIDTH.put(t, width as u8);
+        Z_TAG_FIRST.put(t, start);
+        FREE_FIRST.set(start.wrapping_add(others) & greatest(width));
+        FREE_COUNT.set(free);
         keep_layout(t, free_size, align, whole_form(free_size));
         return;
     }
@@ -923,6 +1038,17 @@ pub fn lay_out(t: usize) {
     } else if k == Y_OBJECT {
         FREE_COUNT.set(0);
         keep_layout(t, 0, 1, EMPTY);
+    } else if is_generator(t) {
+        let types = field_types(t, 0);
+        let start = lay_out_generator(t);
+        let held = tuple(types);
+        let places = new_places(list_count(types));
+        for i in 0..list_count(types) {
+            AT_PLACE.put(places + i, start + field_place(held, 0, i));
+        }
+        Z_FIELDS.put(t, places);
+        FREE_COUNT.set(0);
+        keep_layout(t, GENERATOR_SIZE.at(t), GENERATOR_ALIGN.at(t), PIECE);
     } else if k == Y_TUPLE || k == Y_CLOSURE {
         let types = field_types(t, 0);
         lay_out_fields(t, types, LARGE_FIRST, k == Y_TUPLE && types != 0, 0, 0);
@@ -1004,6 +1130,9 @@ fn find_drop(t: usize) -> bool {
     }
     if k == Y_SLICE {
         return needs_drop(first_of(t));
+    }
+    if is_generator(t) {
+        return true;
     }
     if k == Y_TUPLE || k == Y_CLOSURE {
         return any_drops(field_types(t, 0));

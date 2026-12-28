@@ -22,7 +22,7 @@ pub fn find_binding(p: usize, least: usize) -> bool {
         return find_binding(N_B.at(p), least);
     }
     let mut one = 0;
-    if k == P_REFER || k == P_BOX || k == P_TUPLE || k == P_SLICE || k == P_OR {
+    if k == P_REFER || k == P_BOX || k == P_DEREF || k == P_TUPLE || k == P_SLICE || k == P_OR {
         one = N_A.at(p);
     } else if k == P_CALL || k == P_STRUCT {
         one = N_B.at(p);
@@ -45,7 +45,7 @@ fn has_variables(p: usize) -> bool {
 // The first part of a pattern, the others follow in the list
 fn first_part_of(p: usize) -> usize {
     let k = node(p);
-    if k == P_REFER || k == P_BOX || k == P_TUPLE || k == P_SLICE {
+    if k == P_REFER || k == P_BOX || k == P_DEREF || k == P_TUPLE || k == P_SLICE {
         return N_A.at(p);
     }
     if k == P_CALL || k == P_STRUCT {
@@ -191,6 +191,9 @@ pub fn test(p: usize, first: usize, first_type: usize, other: usize) {
         test(N_A.at(p), pointed_by(x, first_of(t)), first_of(t), other);
     } else if k == P_BOX {
         test(N_A.at(p), box_content(x, t, 0), list_at(second_of(t), 0), other);
+    } else if k == P_DEREF {
+        let to = target_type(t);
+        test(N_A.at(p), deref_by_trait(x, t, to, false), to, other);
     } else if k == P_TUPLE {
         test_list(N_A.at(p), x, t, 0, other);
     } else if k == P_CALL || k == P_STRUCT {
@@ -350,6 +353,11 @@ fn test_slice(p: usize, x: usize, t: usize, other: usize) {
     }
 }
 
+// What a smart pointer refers to
+fn target_type(t: usize) -> usize {
+    exact(new_type(Y_ASSOCIATED, member_of(language(b"deref"), intern(b"Target"), TYPES), list_of(t), 0))
+}
+
 // ------ Variables
 
 pub fn bind(p: usize, first: usize, first_type: usize) {
@@ -371,6 +379,9 @@ pub fn bind(p: usize, first: usize, first_type: usize) {
         bind(N_A.at(p), pointed_by(x, first_of(t)), first_of(t));
     } else if k == P_BOX {
         bind(N_A.at(p), box_content(x, t, path_of(x, t)), list_at(second_of(t), 0));
+    } else if k == P_DEREF {
+        let to = target_type(t);
+        bind(N_A.at(p), deref_by_trait(x, t, to, needs_mutable(p)), to);
     } else if k == P_TUPLE {
         bind_list(N_A.at(p), x, t, 0);
     } else if k == P_CALL || k == P_STRUCT {
@@ -477,8 +488,13 @@ fn bind_slice(p: usize, x: usize, t: usize) {
                 let length = length_of(x, t);
                 let others = count(list) - 1;
                 if kind_of(t) == Y_ARRAY {
-                    let own = new_type(Y_ARRAY, of, value_constant(array_count(t) - others, Y_USIZE), 0);
-                    bind_variable(one, start, own);
+                    let more = array_count(t) - others;
+                    bind_variable(one, start, new_type(Y_ARRAY, of, value_constant(more, Y_USIZE), 0));
+                    for j in 0..more {
+                        if N_B.at(one) == 0 && !copies(of) && WITHOUT_MOVES.get() == 0 {
+                            gone(element(x, of, number(i + j)), of); // the array ends element by element
+                        }
+                    }
                 } else {
                     let left = compute_step(R_SUB, Y_USIZE, length, number(others));
                     bind_variable(one, with_length(start, left), t);

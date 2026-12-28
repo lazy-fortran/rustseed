@@ -4,8 +4,9 @@ use crate::*;
 const READ: usize = 1; // by reference
 const WRITE: usize = 2; // by mutable reference
 const MOVE: usize = 3;
+const COPY: usize = 4; // the reference in this place itself, because only what it shows is used
 
-static CL_CAPTURES: Table<MAX_DEFINITIONS> = Table::new(); // list of nodes: variable, way
+static CL_CAPTURES: Table<MAX_DEFINITIONS> = Table::new(); // list of nodes: variable, way, path, expression, and in N_INFO how many of its changes belong to the place
 static CL_ONCE: Bytes<MAX_DEFINITIONS> = Bytes::new(); // 1: a call uses up what the closure holds
 static CL_READY: Bytes<MAX_DEFINITIONS> = Bytes::new();
 static CAPTURES_AT_WORK: Number = Number::new(); // closure
@@ -19,10 +20,18 @@ pub fn captures_of(d: usize) -> usize {
     CL_CAPTURES.at(d)
 }
 
+// Whether a closure holds the thing itself and not its address
+pub fn holds_itself(c: usize) -> bool {
+    N_B.at(c) >= MOVE
+}
+
 // Type of the i-th thing that a closure holds
 pub fn capture_type(c: usize) -> usize {
-    let t = LO_TYPE.at(N_A.at(c));
-    if N_B.at(c) == MOVE {
+    let mut t = LO_TYPE.at(N_A.at(c));
+    if N_C.at(c) != 0 {
+        t = open_type_after(N_D.at(c), N_INFO.at(c));
+    }
+    if holds_itself(c) {
         return t;
     }
     refer(t, N_B.at(c) - 1)
@@ -54,7 +63,142 @@ pub fn owned_inside(l: usize, closure: usize) -> bool {
     false
 }
 
-fn record(l: usize, how: usize) {
+// ------ Paths: since edition 2021 a closure takes only the part a.b.c that it uses, not all of a, and *a instead of a pointer a
+
+pub static CHAIN_LOCAL: Number = Number::new();
+pub static CHAIN_PATH: Number = Number::new(); // list of field numbers + 1 and PATH_DEREF, 0: the variable itself
+pub const PATH_DEREF: usize = 1 << 20;
+
+fn open_type_after(e: usize, n: usize) -> usize {
+    if n == 0 {
+        return N_TYPE.at(e);
+    }
+    N_TYPE.at(change_at(e, n - 1))
+}
+
+// Whether e behind its first n changes is a variable or a part of one
+pub fn is_chain(e: usize, n: usize) -> bool {
+    let k = node(e);
+    if n == 0 && k == E_PATH {
+        let u = N_INFO.at(e);
+        if u == 0 || N_C.at(u) != A_LOCAL {
+            return false;
+        }
+        CHAIN_LOCAL.set(N_A.at(u));
+        CHAIN_PATH.set(0);
+        return true;
+    }
+    if !go_out(e, n) || !is_chain(OUT_E.get(), OUT_N.get()) {
+        return false;
+    }
+    let mut last = PATH_DEREF;
+    if n == 0 && k == E_FIELD {
+        last = N_INFO.at(e);
+    }
+    CHAIN_PATH.set(longer_path(CHAIN_PATH.get(), last));
+    true
+}
+
+pub fn longer_path(path: usize, last: usize) -> usize {
+    let m = mark_list();
+    push_list(path);
+    push(last);
+    new_list(m)
+}
+
+static OUT_E: Number = Number::new();
+static OUT_N: Number = Number::new();
+
+// The place of which e behind n changes is a field, or that points to it
+fn go_out(e: usize, n: usize) -> bool {
+    let k = node(e);
+    if n == 0 && (k == E_FIELD || k == E_UNARY && N_B.at(e) == MUL) {
+        OUT_E.set(N_A.at(e));
+        OUT_N.set(change_count(N_A.at(e)));
+    } else if n > 0 && N_A.at(change_at(e, n - 1)) == DEREFER {
+        OUT_E.set(e);
+        OUT_N.set(n - 1);
+    } else {
+        return false;
+    }
+    let from = shallow(open_type_after(OUT_E.get(), OUT_N.get()));
+    if n == 0 && k == E_FIELD {
+        return kind_of(from) != Y_DEFINED || definition(first_of(from)) != UNION;
+    }
+    kind_of(from) == Y_REFER || is_box(from)
+}
+
+pub fn begins_path(first: usize, path: usize) -> bool {
+    list_count(first) <= list_count(path) && list_before(path, list_count(first)) == first
+}
+
+// Whether the fields of this type can be taken one by one, those of a type with Drop only as a copy
+fn is_divisible(t: usize, copied: bool) -> bool {
+    let of = shallow(t);
+    if kind_of(of) == Y_TUPLE {
+        return true;
+    }
+    if kind_of(of) != Y_DEFINED || definition(first_of(of)) != STRUCT || attribute_word(first_of(of), b"repr", b"packed") != 0 {
+        return false;
+    }
+    copied || !moves_all() || drop_impl(of) == 0
+}
+
+fn moves_all() -> bool {
+    N_D.at(closure_node(CAPTURES_AT_WORK.get())) != 0
+}
+
+// A part of a variable, e behind n changes, that is used in this way. The closure may have to take more than it
+fn record_part(e: usize, n: usize, how: usize) {
+    let mut end = e; // the place to take
+    let mut end_n = n;
+    let mut way = how;
+    if way == MOVE || moves_all() {
+        // no more than the first pointer on the way
+        let mut one = e;
+        let mut one_n = n;
+        while go_out(one, one_n) {
+            let field = one_n == 0 && node(one) == E_FIELD;
+            one = OUT_E.get();
+            one_n = OUT_N.get();
+            if !field {
+                end = one;
+                end_n = one_n;
+            }
+        }
+    }
+    let copied = is_copy(open_type_after(end, end_n));
+    let mut one = end;
+    let mut one_n = end_n;
+    let mut shown = false; // behind a reference &
+    while go_out(one, one_n) {
+        let field = one_n == 0 && node(one) == E_FIELD;
+        one = OUT_E.get();
+        one_n = OUT_N.get();
+        let from = open_type_after(one, one_n);
+        if EDITION.get() < 2021 || field && !is_divisible(from, copied) {
+            end = one;
+            end_n = one_n;
+            shown = false;
+            if way == COPY {
+                way = READ;
+            }
+            if !field && way != MOVE {
+                way = through(from, way);
+            }
+        } else if !field && !shown && kind_of(shallow(from)) == Y_REFER && second_of(shallow(from)) == 0 {
+            end = one;
+            end_n = one_n;
+            way = COPY;
+            shown = true;
+        }
+    }
+    is_chain(end, end_n);
+    record(CHAIN_LOCAL.get(), way, CHAIN_PATH.get(), end, end_n);
+}
+
+// A place that is used in this way, e behind n changes is an expression for it
+fn record(l: usize, how: usize, path: usize, e: usize, n: usize) {
     let d = CAPTURES_AT_WORK.get();
     if owned_inside(l, d) || how == 0 {
         return;
@@ -62,17 +206,45 @@ fn record(l: usize, how: usize) {
     if how == MOVE {
         CL_ONCE.put(d, 1);
     }
+    let mut most = how % COPY;
+    let mut own = 0; // the entry that takes all of it
+    let mut before = 0;
     let mut c = CL_CAPTURES.at(d);
     while c != 0 {
-        if N_A.at(c) == l {
-            if N_B.at(c) < how {
+        let next = N_NEXT.at(c);
+        if N_A.at(c) == l && begins_path(N_C.at(c), path) {
+            if N_B.at(c) == COPY && N_C.at(c) == path || N_B.at(c) < how % COPY {
                 N_B.put(c, how);
             }
             return;
         }
-        c = N_NEXT.at(c);
+        if N_A.at(c) == l && begins_path(path, N_C.at(c)) {
+            if N_B.at(c) % COPY > most {
+                most = N_B.at(c);
+            }
+            if own == 0 {
+                own = c;
+                N_C.put(c, path);
+                N_D.put(c, e);
+                N_INFO.put(c, n);
+            } else {
+                N_NEXT.put(before, next);
+                c = before;
+            }
+            N_B.put(own, most);
+            if how == COPY {
+                N_B.put(own, COPY);
+            }
+        }
+        before = c;
+        c = next;
     }
-    CL_CAPTURES.put(d, join(CL_CAPTURES.at(d), new_node(CAPTURE, l, how, 0, 0)));
+    if own == 0 {
+        let new = new_node(CAPTURE, l, how, path, 0);
+        N_D.put(new, e);
+        N_INFO.put(new, n);
+        CL_CAPTURES.put(d, join(CL_CAPTURES.at(d), new));
+    }
 }
 
 pub fn find_captures(d: usize) {
@@ -119,6 +291,9 @@ fn through(from: usize, how: usize) -> usize {
     if is_box(of) {
         return how;
     }
+    if kind_of(of) == Y_REFER && second_of(of) == 0 {
+        return COPY;
+    }
     if kind_of(of) == Y_REFER && second_of(of) == 1 && how == WRITE {
         return WRITE;
     }
@@ -130,23 +305,44 @@ fn visit(e: usize, how: usize) {
     if e == 0 {
         return;
     }
-    visit_place(e, use_before(N_CHANGE.at(e), N_TYPE.at(e), how));
+    let mut n = change_count(e);
+    while n > 0 && !is_chain(e, n) {
+        n -= 1;
+    }
+    let mut c = N_CHANGE.at(e);
+    if n > 0 {
+        c = N_NEXT.at(change_at(e, n - 1));
+    }
+    let way = use_before(c, open_type_after(e, n), how);
+    if is_chain(e, n) {
+        if !owned_inside(CHAIN_LOCAL.get(), CAPTURES_AT_WORK.get()) && way != 0 {
+            record_part(e, n, way);
+        }
+    } else {
+        visit_place(e, way);
+    }
 }
 
 fn use_before(c: usize, from: usize, how: usize) -> usize {
     if c == 0 {
-        if how == MOVE && is_copy(from) {
-            return READ;
-        }
-        return how;
+        return copied_use(from, how);
     }
     let rest = use_before(N_NEXT.at(c), N_TYPE.at(c), how);
     let kind = N_A.at(c);
     let way = before_change(kind, N_B.at(c), from, rest);
-    if way == MOVE && is_copy(from) {
-        return READ;
+    copied_use(from, way)
+}
+
+// A value that is copied is only read
+fn copied_use(t: usize, how: usize) -> usize {
+    if how != MOVE || !is_copy(t) {
+        return how;
     }
-    way
+    let of = shallow(t);
+    if kind_of(of) == Y_REFER {
+        return COPY;
+    }
+    READ
 }
 
 pub fn pattern_use(p: usize) -> usize {
@@ -169,7 +365,7 @@ pub fn pattern_use(p: usize) -> usize {
         }
         return how;
     }
-    if k == P_REFER || k == P_BOX {
+    if k == P_REFER || k == P_BOX || k == P_DEREF {
         return pattern_use(N_A.at(p));
     }
     if k == P_PATH || k == P_LITERAL || k == P_RANGE {
@@ -199,12 +395,7 @@ pub fn pattern_use(p: usize) -> usize {
 
 fn visit_place(e: usize, how: usize) {
     let k = node(e);
-    if k == E_PATH {
-        let u = N_INFO.at(e);
-        if u != 0 && N_C.at(u) == A_LOCAL {
-            record(N_A.at(u), how);
-        }
-    } else if k == E_FIELD {
+    if k == E_FIELD {
         visit(N_A.at(e), how);
     } else if k == E_INDEX {
         if N_INFO.at(e) == 1 {
@@ -246,6 +437,8 @@ fn visit_value(e: usize, k: usize) {
         }
         visit(N_A.at(e), how);
         visit(N_B.at(e), how);
+    } else if k == E_ASSIGN && node(N_A.at(e)) == E_PATH && N_A.at(N_A.at(e)) == 0 {
+        visit_match(N_B.at(e), 0); // _ = value
     } else if k == E_ASSIGN {
         visit(N_A.at(e), WRITE);
         visit(N_B.at(e), MOVE);
@@ -321,11 +514,9 @@ fn visit_value(e: usize, k: usize) {
         // what the closure inside takes along
         let mut c = CL_CAPTURES.at(N_INFO.at(e));
         while c != 0 {
-            let mut how = N_B.at(c);
-            if how == MOVE && is_copy(LO_TYPE.at(N_A.at(c))) {
-                how = READ;
+            if !owned_inside(N_A.at(c), CAPTURES_AT_WORK.get()) {
+                record_part(N_D.at(c), N_INFO.at(c), copied_use(open_type_after(N_D.at(c), N_INFO.at(c)), N_B.at(c)));
             }
-            record(N_A.at(c), how);
             c = N_NEXT.at(c);
         }
     }

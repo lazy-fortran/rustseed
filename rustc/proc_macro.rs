@@ -26,6 +26,34 @@ impl Span {
     pub fn located_at(&self, _other: Span) -> Span {
         *self
     }
+    /// The places are lost: everything seems to be at the begin of one file
+    pub fn join(&self, _other: Span) -> Option<Span> {
+        Some(*self)
+    }
+    pub fn source(&self) -> Span {
+        *self
+    }
+    pub fn byte_range(&self) -> std::ops::Range<usize> {
+        0..0
+    }
+    pub fn start(&self) -> Span {
+        *self
+    }
+    pub fn end(&self) -> Span {
+        *self
+    }
+    pub fn line(&self) -> usize {
+        1
+    }
+    pub fn column(&self) -> usize {
+        1
+    }
+    pub fn file(&self) -> String {
+        String::new()
+    }
+    pub fn local_file(&self) -> Option<std::path::PathBuf> {
+        None
+    }
     pub fn error<T: Into<String>>(self, message: T) -> Diagnostic {
         Diagnostic::spanned(self, Level::Error, message)
     }
@@ -120,6 +148,9 @@ impl Ident {
         }
         Ident { name: name.into(), span }
     }
+    pub fn new_raw(name: &str, span: Span) -> Ident {
+        Ident { name: format!("r#{}", Ident::new(name, span).name).into(), span }
+    }
     pub fn span(&self) -> Span {
         self.span
     }
@@ -191,6 +222,16 @@ impl Literal {
     }
     pub fn character(c: char) -> Literal {
         Literal::from_text(format!("{:?}", c))
+    }
+    pub fn byte_character(byte: u8) -> Literal {
+        Literal::from_text(format!("b'{}'", std::ascii::escape_default(byte)))
+    }
+    pub fn c_string(text: &std::ffi::CStr) -> Literal {
+        let escaped: String = text.to_bytes().iter().flat_map(|b| std::ascii::escape_default(*b)).map(char::from).collect();
+        Literal::from_text(format!("c\"{}\"", escaped))
+    }
+    pub fn subspan<R: std::ops::RangeBounds<usize>>(&self, _part: R) -> Option<Span> {
+        Some(self.span)
     }
     pub fn byte_string(bytes: &[u8]) -> Literal {
         let escaped: String = bytes.iter().flat_map(|b| std::ascii::escape_default(*b)).map(char::from).collect();
@@ -545,6 +586,25 @@ impl<'a> Reader<'a> {
     }
 }
 
+impl FromStr for Literal {
+    type Err = LexError;
+    fn from_str(text: &str) -> Result<Literal, LexError> {
+        let mut trees = text.parse::<TokenStream>()?.into_iter();
+        let mut minus = "";
+        let mut tree = trees.next();
+        if let Some(TokenTree::Punct(p)) = &tree {
+            if p.character == '-' {
+                minus = "-";
+                tree = trees.next();
+            }
+        }
+        match (tree, trees.next()) {
+            (Some(TokenTree::Literal(l)), None) => Ok(Literal::from_text(format!("{}{}", minus, l.text))),
+            _ => Err(LexError),
+        }
+    }
+}
+
 impl FromStr for TokenStream {
     type Err = LexError;
     fn from_str(text: &str) -> Result<TokenStream, LexError> {
@@ -732,4 +792,13 @@ impl TokenStream {
         write_trees(out, self);
         write_token(out, Span(0), "$.");
     }
+}
+
+/// What a macro reads besides its input
+pub mod tracked {
+    pub fn env_var<K: AsRef<std::ffi::OsStr> + AsRef<str>>(key: K) -> Result<String, std::env::VarError> {
+        std::env::var(AsRef::<std::ffi::OsStr>::as_ref(&key))
+    }
+
+    pub fn path<P: AsRef<std::path::Path>>(_: P) {}
 }

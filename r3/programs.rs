@@ -40,8 +40,22 @@ pub fn is_program(d: usize) -> bool {
     D_OTHER.at(d) != 0
 }
 
+// Names of macros by example that use such a macro
+static USES_PROGRAM: Bytes<2000000> = Bytes::new();
+
 pub fn is_program_name(name: usize) -> bool {
-    PROGRAM_OF.at(name) != 0
+    PROGRAM_OF.at(name) != 0 || USES_PROGRAM.at(name) != 0
+}
+
+pub fn note_programs(name: usize, first: usize, end: usize) {
+    for t in first..end {
+        let k = K_KIND.at(t + 1) as usize;
+        // name! or derive(name)
+        if K_KIND.at(t) as usize == NAME && (k == NOT || k == CLOSE) && PROGRAM_OF.at(K_VALUE.at(t)) != 0 {
+            USES_PROGRAM.put(name, 1);
+            return;
+        }
+    }
 }
 
 pub fn program_named(name: usize, way: usize) -> usize {
@@ -52,7 +66,22 @@ pub fn program_named(name: usize, way: usize) -> usize {
     0
 }
 
-// The macro among the attributes, as a node of the list
+// Whether an attribute derives with a program of the same crate as the program d
+fn derives_with(a: usize, d: usize) -> bool {
+    if is_attribute(a, b"derive") {
+        for t in N_A.at(a) + 2..N_B.at(a) {
+            if K_KIND.at(t) as usize == NAME {
+                let other = program_named(K_VALUE.at(t), OF_DERIVE);
+                if other != 0 && D_PARENT.at(other) == D_PARENT.at(d) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+// The macro among the attributes, as a node of the list. Behind #[derive] of its crate the attribute is only a mark for that
 pub fn attribute_program(attributes: usize) -> usize {
     let mut a = attributes;
     while a != 0 {
@@ -60,7 +89,18 @@ pub fn attribute_program(attributes: usize) -> usize {
         while K_KIND.at(t + 1) as usize == COLONS {
             t += 2;
         }
-        if K_KIND.at(t) as usize == NAME && program_named(K_VALUE.at(t), OF_ATTRIBUTE) != 0 {
+        let mut d = 0;
+        if K_KIND.at(t) as usize == NAME {
+            d = program_named(K_VALUE.at(t), OF_ATTRIBUTE);
+        }
+        let mut other = attributes;
+        while d != 0 && other != a {
+            if derives_with(other, d) {
+                d = 0;
+            }
+            other = N_NEXT.at(other);
+        }
+        if d != 0 {
             return a;
         }
         a = N_NEXT.at(a);
@@ -329,7 +369,22 @@ fn read_answer(q: usize, call: usize, d: usize) -> usize {
             new_token(CLOSE_GROUP, 0, 0, K_PLACE.at(origin));
         } else {
             read_text(at, at + length, context, K_PLACE.at(origin));
+            join_crate(context);
         }
+    }
+}
+
+// $ crate from a program: the crate of the macro in which the program is used
+fn join_crate(from: usize) {
+    let t = TOKENS.get() - 2;
+    let mut context = from;
+    while context != 0 && is_program(macro_of_context(context)) {
+        context = parent_context(context);
+    }
+    if context != 0 && K_KIND.at(t) as usize == DOLLAR && K_KIND.at(t + 1) as usize == NAME && K_VALUE.at(t + 1) == W_CRATE {
+        K_KIND.put(t, DOLLAR_CRATE as u8);
+        K_VALUE.put(t, D_CRATE.at(macro_of_context(context)));
+        TOKENS.set(t + 1);
     }
 }
 
@@ -382,11 +437,25 @@ fn read_made(first: usize, owner: usize) {
     SPLIT.set(split);
 }
 
+// The same with a macro by example, whose rules begin with derive(). It gets the item in brackets
+fn derive_rules(first: usize, call: usize) {
+    let end = P.get();
+    let open = TOKENS.get();
+    new_token(OPEN, 0, 0, K_PLACE.at(first));
+    emit_copy(first, end);
+    new_token(CLOSE, 0, 0, K_PLACE.at(first));
+    finish_tokens(open);
+    P.set(call);
+    use_macro(read_path(true), open, 0);
+    P.set(end);
+}
+
 // #[derive(name)] at token call of the item d, which reaches from first to P
 pub fn derive_program(d: usize, first: usize, call: usize) {
     let of = program_named(K_VALUE.at(call), OF_DERIVE);
     if of == 0 {
-        fail_name(b"unknown trait to derive", K_VALUE.at(call));
+        derive_rules(first, call);
+        return;
     }
     let start = begin_request();
     let mut a = D_ATTRIBUTES.at(d);
