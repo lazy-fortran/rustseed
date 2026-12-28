@@ -49,6 +49,8 @@ Borrowing is not checked, since rustc checks the same sources later. A panic end
   packages and writes the results, and R3 starts again with them.
 - Four packages write a part of their source when they are built. R3 translates these programs too, and they run before.
 - The instructions of a processor for vectors are left out.
+- Of the 2,576 programs among the tests of rustc 1.54 that should run, 2,460 do. 100 are refused, mostly for features that are not stable or because they have no `main`. 16 run wrongly, for example those with
+  enums numbered by 16 bytes or with destructors in packed structs. The sources of rustc and `cargo` do not depend on these.
 
 [rustc/main.rs](rustc/main.rs) is the main program, with Cranelift built in. [rustc/crypto_hash.rs](rustc/crypto_hash.rs) and [network/none.rs](network/none.rs) stand for packages of `cargo` that need C. All other source of rustc and
 `cargo` is unchanged.
@@ -56,6 +58,9 @@ Borrowing is not checked, since rustc checks the same sources later. A panic end
 ## rustc 1.54
 
 `make rustc` translates rustc 1.54, `cargo` and the linker with R3. This rustc then translates its library and `system/`, and the linker makes programs from them.
+
+That rustc has also built rustc 1.54 again, and the result once more. The second and the third generation are the same bytes. For the package `rustc_typeck` this holds only without address randomization
+(`setarch -R`), because the order of a part of its metadata depends on addresses, also between two runs of one compiler.
 
 ## Network
 
