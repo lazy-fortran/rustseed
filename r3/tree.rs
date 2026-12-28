@@ -42,6 +42,7 @@ pub const E_BUILTIN: usize = 33; // name, arguments: made by macros of the compi
 pub const S_LET: usize = 40; // pattern, type, value
 pub const S_VALUE: usize = 41; // expression without semicolon
 pub const S_DONE: usize = 42; // expression with semicolon
+pub const S_MACRO: usize = 43; // definition of a macro
 
 pub const P_ANY: usize = 50;
 pub const P_BIND: usize = 51; // name token, 1 ref + 2 mut, pattern behind @

@@ -480,7 +480,7 @@ pub fn read_type_without_plus() -> usize {
     if take_word(W_UNDERSCORE) {
         return new_node(T_OPEN, 0, 0, 0, t);
     }
-    if is_word(W_DYN) && (EDITION.get() != 2015 || ahead(1) == NAME || ahead(1) == LIFETIME || ahead(1) == COLONS || ahead(1) == DOLLAR_CRATE) {
+    if is_word(W_DYN) && (EDITION.get() != 2015 || ahead(1) == NAME || ahead(1) == LIFETIME || ahead(1) == COLONS || ahead(1) == DOLLAR_CRATE || ahead(1) == OPEN) {
         next();
         let bounds = read_bounds();
         return new_node(T_OBJECT, bounds, 0, 0, t);
@@ -621,7 +621,7 @@ fn field_patterns() -> usize {
     list
 }
 
-fn read_pattern_part() -> usize {
+pub fn read_pattern_part() -> usize {
     let t = P.get();
     if take_word(W_UNDERSCORE) {
         return new_node(P_ANY, 0, 0, 0, t);
@@ -1073,7 +1073,7 @@ fn read_closure() -> usize {
     let mut list = 0;
     if !take(OR_OR) {
         expect(OR);
-        while !is(OR) {
+        while !starts(OR) {
             skip_attributes();
             let place = P.get();
             let pattern = read_pattern_part();
@@ -1082,11 +1082,11 @@ fn read_closure() -> usize {
                 of = read_type();
             }
             list = join(list, new_node(A_ARGUMENT, pattern, of, 0, place));
-            if !is(OR) {
+            if !starts(OR) {
                 expect(COMMA);
             }
         }
-        next();
+        take_start(OR);
     }
     let mut result = 0;
     let mut body = 0;
@@ -1194,8 +1194,9 @@ pub fn primary() -> usize {
             if attributes_allow(wanted) {
                 list = join(list, part);
             }
-            comma = take(COMMA);
-            if !comma && !is(CLOSE) {
+            if take(COMMA) {
+                comma = true;
+            } else if !is(CLOSE) {
                 wrong(b", or ) expected");
             }
         }
@@ -1211,6 +1212,7 @@ pub fn primary() -> usize {
             next();
             return new_node(E_ARRAY, 0, 0, 0, t);
         }
+        let wanted = read_attributes(0);
         let first = expression();
         if take(SEMICOLON) {
             let times = expression();
@@ -1218,6 +1220,9 @@ pub fn primary() -> usize {
             return new_node(E_REPEAT, first, times, 0, t);
         }
         let mut list = first;
+        if !attributes_allow(wanted) {
+            list = 0;
+        }
         if !is(CLOSE_SQUARE) {
             expect(COMMA);
         }
@@ -1225,7 +1230,7 @@ pub fn primary() -> usize {
             next();
         } else {
             let more = expression_list(CLOSE_SQUARE);
-            list = join(first, more);
+            list = join(list, more);
         }
         return new_node(E_ARRAY, list, 0, 0, t);
     }
@@ -1488,7 +1493,12 @@ pub fn read_statements(end: usize) -> usize {
                 block_module();
             }
             P.set(first);
+            let macros = MACROS.get();
             read_item(HERE.get(), 0);
+            if MACROS.get() != macros {
+                let of_macro = new_node(S_MACRO, last_macro(), 0, 0, t);
+                list = join(list, of_macro);
+            }
             continue;
         } else {
             if is_macro_statement() {

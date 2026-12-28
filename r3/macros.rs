@@ -28,6 +28,14 @@ pub fn add_macro(d: usize) {
     MACROS.set(r);
 }
 
+pub fn last_macro() -> usize {
+    R_MACRO.at(MACROS.get())
+}
+
+pub fn macro_of_context(context: usize) -> usize {
+    X_MACRO.at(context)
+}
+
 pub fn parent_context(context: usize) -> usize {
     X_PARENT.at(context)
 }
@@ -84,7 +92,10 @@ fn macro_of_used_crates(crate_: usize, name: usize) -> usize {
 
 pub fn find_macro(path: usize) -> usize {
     let first = N_A.at(path);
-    let name = K_VALUE.at(N_A.at(first));
+    let mut name = K_VALUE.at(N_A.at(first));
+    if name == W_TRY {
+        name = intern(b"r#try");
+    }
     if N_NEXT.at(first) == 0 && N_D.at(path) == 0 {
         let mut r = MACROS.get();
         while r != 0 {
@@ -258,7 +269,11 @@ fn skip_fragment(of: usize) -> usize {
         if closes(k) || k == COMMA || k == SEMICOLON || k == FAT_ARROW || k == ASSIGN {
             return NO;
         }
-        read_pattern();
+        if C_EDITION.at(D_CRATE.at(WRITER.get())) < 2021 {
+            read_pattern_part();
+        } else {
+            read_pattern();
+        }
     } else if of == F_PATH {
         if !is_path_start() {
             return NO;
@@ -301,6 +316,29 @@ fn same_token(a: usize, b: usize) -> bool {
 }
 
 static FOUND: Number = Number::new(); // list of the last match
+static BROKEN: Number = Number::new(); // a token like >> of which a fragment took only the first part
+
+// The same tokens with the broken one in two parts. Returns the opening bracket
+fn split_token(open: usize) -> usize {
+    let start = TOKENS.get();
+    for t in open..K_VALUE.at(open) + 1 {
+        let mut k = K_KIND.at(t) as usize;
+        if t == BROKEN.get() {
+            new_token(GREATER, 0, K_CONTEXT.at(t), K_PLACE.at(t));
+            if k == SHR {
+                k = GREATER;
+            } else if k == GREATER_EQUAL {
+                k = ASSIGN;
+            } else {
+                k = GREATER_EQUAL;
+            }
+        }
+        new_token(k, K_VALUE.at(t), K_CONTEXT.at(t), K_PLACE.at(t));
+    }
+    pair_brackets(start);
+    BROKEN.set(0);
+    start
+}
 
 // * + or ? at t
 fn is_times(t: usize) -> bool {
@@ -333,6 +371,10 @@ fn match_tokens(first: usize, m_end: usize, start: usize, t_end: usize) -> usize
                 after = NO;
             }
             NODES.set(nodes);
+            if after != NO && SPLIT.get() != 0 {
+                BROKEN.set(after);
+                return NO;
+            }
             if after == NO || after > t_end {
                 return NO;
             }
@@ -607,7 +649,8 @@ fn write_body(d: usize, list: usize, first: usize, end: usize, call: usize) -> u
 }
 
 // The tokens that a macro writes for the arguments in the bracket at open. END stands behind them
-pub fn expand(path: usize, open: usize) -> usize {
+pub fn expand(path: usize, first: usize) -> usize {
+    let mut open = first;
     let at = P.get();
     let split = SPLIT.get();
     let d = find_macro(path);
@@ -616,8 +659,10 @@ pub fn expand(path: usize, open: usize) -> usize {
         say_name(token_name(N_A.at(N_A.at(path))));
         fail_at(call, b" is an unknown macro");
     }
-    let close = K_VALUE.at(open);
+    let mut close = K_VALUE.at(open);
     let mut result = 0;
+    WRITER.set(d);
+    BROKEN.set(0);
     if D_BODY.at(d) == 0 {
         let context = new_context(0, place_of(call), d);
         let place = MESSAGE_PLACE.get();
@@ -638,6 +683,10 @@ pub fn expand(path: usize, open: usize) -> usize {
                 let arrow = K_VALUE.at(rule) + 1;
                 if match_tokens(rule + 1, K_VALUE.at(rule), open + 1, close) == close {
                     result = write_body(d, FOUND.get(), arrow + 2, K_VALUE.at(arrow + 1), call);
+                } else if BROKEN.get() != 0 {
+                    open = split_token(open);
+                    close = K_VALUE.at(open);
+                    continue;
                 }
                 rule = K_VALUE.at(arrow + 1) + 1;
                 if K_KIND.at(rule) as usize == SEMICOLON || K_KIND.at(rule) as usize == COMMA {

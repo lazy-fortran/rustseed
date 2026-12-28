@@ -106,6 +106,17 @@ fn find_impl_types(d: usize, list: usize) {
             let p = new_parameter(d, 0, 0);
             D_OTHER.put(p, N_A.at(n));
             N_B.put(n, p);
+            let mut b = N_A.at(n);
+            while b != 0 {
+                let mut s = N_A.at(N_A.at(b));
+                while s != 0 && N_B.at(b) == 0 {
+                    find_impl_types(d, N_B.at(s));
+                    s = N_NEXT.at(s);
+                }
+                b = N_NEXT.at(b);
+            }
+        } else if k == T_BINDING {
+            find_impl_types(d, N_B.at(n));
         } else if k == T_REFER || k == T_POINTER || k == T_SLICE || k == T_ARRAY {
             find_impl_types(d, N_A.at(n));
         } else if k == T_TUPLE {

@@ -26,8 +26,18 @@ fn append_literal() {
         return;
     }
     let k = kind();
-    if k == TEXT || k == REAL {
+    if k == TEXT {
         name_name(value());
+        next();
+    } else if k == REAL {
+        let v = value();
+        let mut length = NAME_LENGTH.at(v);
+        if ends_with(v, b"f32") || ends_with(v, b"f64") {
+            length -= 3;
+        }
+        for i in 0..length {
+            name_byte(NAME_BYTES.at(NAME_START.at(v) + i));
+        }
         next();
     } else if k == INTEGER {
         let l = value();
@@ -236,8 +246,9 @@ pub fn expand_builtin(d: usize, open: usize, context: usize, call: usize) -> usi
             n = COLUMN.get();
         }
         name_number(n);
+        let text = name_done();
         kind = INTEGER;
-        v = new_integer(n, 0, intern(b"u32"), name_done());
+        v = new_integer(n, 0, intern(b"u32"), text);
     } else if is_name(name, b"file") {
         v = F_NAME.at(file_at(place_of(call)));
     } else if is_name(name, b"module_path") {
@@ -920,19 +931,21 @@ fn derive_debug(d: usize) {
             if form == UNIT_FORM {
                 emit(b"=> _core::fmt::Formatter::write_str(f, ", 0);
             } else if form == TUPLE_FORM {
-                emit(b"=> _core::fmt::Formatter::debug_tuple(f, ", 0);
+                emit(b"=> { let mut b = _core::fmt::Formatter::debug_tuple(f, ", 0);
             } else {
-                emit(b"=> _core::fmt::Formatter::debug_struct(f, ", 0);
+                emit(b"=> { let mut b = _core::fmt::Formatter::debug_struct(f, ", 0);
             }
             give(TEXT, plain_name(D_NAME.at(c)));
             emit(b")", 0);
             let mut f = D_FIRST.at(c);
             let mut i = 0;
             while f != 0 {
-                emit(b".field(", 0);
                 if form == NAMED_FORM {
+                    emit(b"; _core::fmt::DebugStruct::field(&mut b, ", 0);
                     give(TEXT, plain_name(D_NAME.at(f)));
                     give(COMMA, 0);
+                } else {
+                    emit(b"; _core::fmt::DebugTuple::field(&mut b, ", 0);
                 }
                 emit(b"&", 0);
                 emit_variable(b"a", i);
@@ -940,8 +953,10 @@ fn derive_debug(d: usize) {
                 i += 1;
                 f = D_NEXT.at(f);
             }
-            if form != UNIT_FORM {
-                emit(b".finish()", 0);
+            if form == NAMED_FORM {
+                emit(b"; _core::fmt::DebugStruct::finish(&mut b) }", 0);
+            } else if form == TUPLE_FORM {
+                emit(b"; _core::fmt::DebugTuple::finish(&mut b) }", 0);
             }
             emit(b",", 0);
             c = next_case(c);
@@ -963,7 +978,8 @@ pub fn plain_name(name: usize) -> usize {
 
 // match (self, other) { (A { a0 }, A { b0 }) => ..., with the comparison of the fields. way: 0 ==, 1 partial_cmp, 2 cmp
 fn emit_pairs(d: usize, way: usize) {
-    if has_word(d, b"repr", b"packed") {
+    let packed = has_word(d, b"repr", b"packed"); // its fields come as values
+    if packed {
         emit(b"match (*self, *other) {", 0);
     } else {
         emit(b"match (self, other) {", 0);
@@ -986,7 +1002,12 @@ fn emit_pairs(d: usize, way: usize) {
                 emit(b"true ", 0);
             }
             while f != 0 {
-                if way == 0 {
+                if way == 0 && packed {
+                    emit(b"&& ", 0);
+                    emit_variable(b"a", i);
+                    emit(b" == ", 0);
+                    emit_variable(b"b", i);
+                } else if way == 0 {
                     emit(b"&& *", 0);
                     emit_variable(b"a", i);
                     emit(b" == *", 0);
@@ -997,8 +1018,14 @@ fn emit_pairs(d: usize, way: usize) {
                     } else {
                         emit(b"match _core::cmp::Ord::cmp(", 0);
                     }
+                    if packed {
+                        emit(b"&", 0);
+                    }
                     emit_variable(b"a", i);
                     emit(b",", 0);
+                    if packed {
+                        emit(b"&", 0);
+                    }
                     emit_variable(b"b", i);
                     if way == 1 {
                         emit(b") { _core::option::Option::Some(_core::cmp::Ordering::Equal) => {} result => return result, }", 0);
@@ -1066,7 +1093,7 @@ fn derive_hash(d: usize) {
     if first_case(d) == 0 {
         emit(b"match *self {}", 0);
     } else {
-        if definition(d) == ENUM {
+        if definition(d) == ENUM && next_case(first_case(d)) != 0 {
             emit(b"_core::hash::Hash::hash(&_core::intrinsics::discriminant_value(self), state);", 0);
         }
         if has_word(d, b"repr", b"packed") {

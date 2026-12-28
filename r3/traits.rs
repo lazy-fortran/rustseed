@@ -295,7 +295,7 @@ fn copy_by_language(of: usize, of_trait: usize) -> usize {
         return all_have(second_of(of), of_trait);
     }
     if k == Y_ARRAY {
-        return holds_for(first_of(of), of_trait);
+        return all_have(list_of(first_of(of)), of_trait);
     }
     if k == Y_ITEM || k == Y_FUNCTION {
         return BY_LANGUAGE;
@@ -376,6 +376,9 @@ fn choose_by_language(of_trait: usize, of: usize, arguments: usize) -> usize {
         return BY_LANGUAGE;
     }
     if of_trait == T_UNSIZE.get() {
+        if kind_of(shallow(list_at(arguments, 1))) == Y_OPEN {
+            return UNCLEAR;
+        }
         if can_unsize(of, list_at(arguments, 1)) {
             return BY_LANGUAGE;
         }
@@ -400,7 +403,7 @@ pub fn can_unsize(from: usize, to: usize) -> bool {
             }
             return unify_lists(second_of(a), second_of(b));
         }
-        if k == Y_OPEN || !has_size(a) {
+        if k == Y_OPEN && open_kind(a) == ANY || !has_size(a) {
             return false;
         }
         if first_of(b) == 0 {
@@ -427,6 +430,12 @@ pub fn can_unsize(from: usize, to: usize) -> bool {
             }
         }
         return true;
+    }
+    let x = second_of(a);
+    let y = second_of(b);
+    let last = list_count(x);
+    if k == Y_TUPLE && l == Y_TUPLE && last > 0 && list_count(y) == last {
+        return can_unsize(list_at(x, last - 1), list_at(y, last - 1)) && unify_lists(list_before(x, last - 1), list_before(y, last - 1));
     }
     false
 }
@@ -462,6 +471,49 @@ fn item_arguments(object: usize, i: usize, of: usize) -> usize {
         return arguments;
     }
     l
+}
+
+fn push_above(of_trait: usize, arguments: usize, wanted: usize) {
+    if of_trait == wanted {
+        push(arguments);
+        return;
+    }
+    let mut q = traits_above(of_trait);
+    while q > 1 {
+        if Q_ITEM.at(q) == 0 {
+            push_above(Q_TRAIT.at(q), put_in_list(Q_LIST.at(q), arguments), wanted);
+        }
+        q = Q_NEXT.at(q);
+    }
+}
+
+// A dyn type may have a trait several times with different arguments
+fn choose_in_object(of: usize, of_trait: usize, arguments: usize) -> usize {
+    let m = mark_list();
+    push_above(first_of(of), object_arguments(of, of), of_trait);
+    let end = mark_list();
+    let mut found = 0;
+    let mut clear = true;
+    for i in m..end {
+        let l = normal_list(stack_at(i));
+        let mark = mark_trail();
+        if l != found && unify_lists(l, arguments) {
+            clear = found == 0;
+            found = l;
+        }
+        forget(mark);
+    }
+    while mark_list() > m {
+        drop_last();
+    }
+    if found == 0 {
+        return NOTHING;
+    }
+    if !clear {
+        return UNCLEAR;
+    }
+    unify_lists(found, arguments);
+    BY_OBJECT
 }
 
 // Arguments of a trait above, 0 if it is none
@@ -680,17 +732,21 @@ pub fn choose(of_trait: usize, given: usize) -> usize {
             return r;
         }
     }
-    if k == Y_OBJECT && first_of(of) != 0 {
-        let l = arguments_above(first_of(of), object_arguments(of, of), of_trait);
-        if l != 0 {
-            let mark = mark_trail();
-            if unify_lists(normal_list(l), arguments) {
-                return BY_OBJECT;
-            }
-            forget(mark);
+    if k == Y_ASSOCIATED && kind_of(shallow(first_part(second_of(of)))) == Y_OPAQUE {
+        // impl Trait<Item: Copy>
+        let above = shallow(first_part(second_of(of)));
+        let r = choose_bound(bounds_above(first_of(above)), second_of(above), of_trait, arguments);
+        if r != NOTHING {
+            return r;
         }
     }
-    if k != Y_OPEN {
+    if k == Y_OBJECT && first_of(of) != 0 {
+        let r = choose_in_object(of, of_trait, arguments);
+        if r != NOTHING {
+            return r;
+        }
+    }
+    if k != Y_OPEN || of_trait == T_UNSIZE.get() || of_trait == T_DISCRIMINANT.get() || of_trait == T_POINTEE.get() {
         let mark = mark_trail();
         let r = choose_by_language(of_trait, of, arguments);
         if r != NOTHING {
@@ -714,12 +770,72 @@ pub fn take_impl(arguments: usize) {
     CHOSEN_IMPL.set(d);
 }
 
+// ------ What was found out for arguments without open types stays known
+
+const MAX_KNOWN: usize = 20000000;
+const KNOWN_HASHES: usize = 1048576;
+static KNOWN_HASH: Table<KNOWN_HASHES> = Table::new();
+static KN_NEXT: Table<MAX_KNOWN> = Table::new();
+static KN_OF: Table<MAX_KNOWN> = Table::new(); // trait, or associated type
+static KN_LIST: Table<MAX_KNOWN> = Table::new();
+static KN_ENVIRONMENT: Table<MAX_KNOWN> = Table::new();
+static KN_EXACT: Bytes<MAX_KNOWN> = Bytes::new();
+static KN_RESULT: Table<MAX_KNOWN> = Table::new();
+static KNOWN: Number = Number::new();
+const AT_WORK: usize = 1 << 31;
+
+fn known_hash(of: usize, list: usize) -> usize {
+    (list * 1000003 + of * 31 + ENVIRONMENT.get()) % KNOWN_HASHES
+}
+
+// 0 if nothing is known, else its entry
+fn find_known(of: usize, list: usize) -> usize {
+    let mut n = KNOWN_HASH.at(known_hash(of, list));
+    while n != 0 {
+        if KN_OF.at(n) == of && KN_LIST.at(n) == list && KN_ENVIRONMENT.at(n) == ENVIRONMENT.get() && KN_EXACT.at(n) as usize == EXACT.get() {
+            return n;
+        }
+        n = KN_NEXT.at(n);
+    }
+    0
+}
+
+fn keep_known(of: usize, list: usize, result: usize) -> usize {
+    let n = KNOWN.next() + 1;
+    limit(n, MAX_KNOWN);
+    let h = known_hash(of, list);
+    KN_OF.put(n, of);
+    KN_LIST.put(n, list);
+    KN_ENVIRONMENT.put(n, ENVIRONMENT.get());
+    KN_EXACT.put(n, EXACT.get() as u8);
+    KN_RESULT.put(n, result);
+    KN_NEXT.put(n, KNOWN_HASH.at(h));
+    KNOWN_HASH.put(h, n);
+    n
+}
+
 // Whether the trait holds. Nothing that was found out is kept
 pub fn evaluate(of_trait: usize, arguments: usize) -> usize {
+    let asked = resolved_list(arguments);
+    let closed = !list_has(asked, HAS_OPEN);
+    if closed {
+        let n = find_known(of_trait, asked);
+        if n != 0 {
+            return KN_RESULT.at(n);
+        }
+    }
+    let r = evaluate_new(of_trait, asked);
+    // no inside of another question can be due to a circle
+    if closed && (r > UNCLEAR || r == NOTHING && DEPTH.get() == 0) {
+        keep_known(of_trait, asked, r);
+    }
+    r
+}
+
+fn evaluate_new(of_trait: usize, asked: usize) -> usize {
     if DEPTH.get() >= DEEPEST {
         return UNCLEAR;
     }
-    let asked = resolved_list(arguments);
     for i in 0..DEPTH.get() {
         if ASKED.at(i) == asked && ASKED_TRAIT.at(i) == of_trait {
             if is_auto(of_trait) {
@@ -758,6 +874,7 @@ pub static O_LIST: Table<MAX_WAITING> = Table::new();
 pub static O_ITEM: Table<MAX_WAITING> = Table::new();
 pub static O_VALUE: Table<MAX_WAITING> = Table::new();
 static O_PLACE: Table<MAX_WAITING> = Table::new();
+static O_ENVIRONMENT: Table<MAX_WAITING> = Table::new();
 static O_DONE: Bytes<MAX_WAITING> = Bytes::new();
 
 fn wait_for(of_trait: usize, arguments: usize, item: usize, value: usize) {
@@ -771,6 +888,7 @@ fn wait_for(of_trait: usize, arguments: usize, item: usize, value: usize) {
     O_ITEM.put(o, item);
     O_VALUE.put(o, value);
     O_PLACE.put(o, MESSAGE_PLACE.get());
+    O_ENVIRONMENT.put(o, ENVIRONMENT.get() * 2 + EXACT.get());
     O_DONE.put(o, 0);
 }
 
@@ -800,7 +918,36 @@ pub fn require_conditions(d: usize, own: usize) {
     }
 }
 
-fn settle_one(o: usize) -> usize {
+// The last condition with these contents
+const MAX_DECIDED: usize = 65536;
+static DECIDED: Table<MAX_DECIDED> = Table::new();
+const AS_ANOTHER: u8 = 2; // done, since another one says the same
+const FOUND: u8 = 3; // done, the type of an item
+
+fn decided_hash(of: usize, l: usize) -> usize {
+    (l * 31 + of * 7) % MAX_DECIDED
+}
+
+// The last condition with these contents that is still there, or 0
+fn same_condition(of_trait: usize, l: usize, item: usize) -> usize {
+    let o = DECIDED.at(decided_hash(of_trait + item, l));
+    if o != 0 && o < WAITING.get() && O_DONE.at(o) != AS_ANOTHER && O_LIST.at(o) == l && O_TRAIT.at(o) == of_trait && O_ITEM.at(o) == item && O_ENVIRONMENT.at(o) == ENVIRONMENT.get() * 2 + EXACT.get() {
+        return o;
+    }
+    0
+}
+
+// The same condition as o since first, or 0
+fn same_before(o: usize, first: usize) -> usize {
+    let other = same_condition(O_TRAIT.at(o), O_LIST.at(o), O_ITEM.at(o));
+    if other >= first && other != o {
+        return other;
+    }
+    DECIDED.put(decided_hash(O_TRAIT.at(o) + O_ITEM.at(o), O_LIST.at(o)), o);
+    0
+}
+
+fn settle_one(o: usize, from: usize) -> usize {
     let first = first_part(O_LIST.at(o));
     let of = shallow(first);
     if kind_of(of) == Y_OPEN && open_kind(of) == ANY {
@@ -809,6 +956,14 @@ fn settle_one(o: usize) -> usize {
     // what stands for an associated type is kept, since more conditions tell what it is
     let arguments = normal_list(resolved_list(O_LIST.at(o)));
     O_LIST.put(o, arguments);
+    let before = same_before(o, from);
+    if before != 0 {
+        O_DONE.put(o, AS_ANOTHER);
+        if O_ITEM.at(o) == 0 || unify(normal(resolved(O_VALUE.at(before))), normal(resolved(O_VALUE.at(o)))) {
+            return BY_IMPL;
+        }
+        return NOTHING;
+    }
     if O_ITEM.at(o) != 0 {
         let t = project(O_ITEM.at(o), arguments);
         if t == 0 {
@@ -825,6 +980,12 @@ fn settle_one(o: usize) -> usize {
     for i in 0..DEPTH.get() {
         if ASKED.at(i) == arguments && ASKED_TRAIT.at(i) == O_TRAIT.at(o) {
             return NOTHING;
+        }
+    }
+    if !list_has(arguments, HAS_OPEN) {
+        let n = find_known(O_TRAIT.at(o), arguments);
+        if n != 0 {
+            return KN_RESULT.at(n);
         }
     }
     let r = choose(O_TRAIT.at(o), arguments);
@@ -846,7 +1007,7 @@ pub fn settle_waiting(first: usize, complain: bool) -> usize {
         while o < WAITING.get() {
             if O_DONE.at(o) == 0 {
                 let mark = mark_trail();
-                let r = settle_one(o);
+                let r = settle_one(o, first);
                 if r == NOTHING {
                     if complain {
                         MESSAGE_PLACE.set(O_PLACE.at(o));
@@ -861,12 +1022,14 @@ pub fn settle_waiting(first: usize, complain: bool) -> usize {
                         goes_on = true;
                     }
                 } else {
-                    O_DONE.put(o, 1);
+                    if O_DONE.at(o) == 0 {
+                        O_DONE.put(o, 1);
+                    }
                     goes_on = true;
                 }
             }
             o += 1;
-            if o - first > 20000 {
+            if o - first > 200000 {
                 return UNCLEAR; // endless
             }
         }
@@ -994,11 +1157,55 @@ fn metadata_type(of: usize, item: usize) -> usize {
     if k == Y_DEFINED && !has_size(of) && D_LAST.at(first_of(of)) != 0 {
         return metadata_type(normalize(put_in(type_of(D_LAST.at(first_of(of))), second_of(of))), item);
     }
+    if k == Y_TUPLE && second_of(of) != 0 {
+        return metadata_type(shallow(list_at(second_of(of), list_count(second_of(of)) - 1)), item);
+    }
     unit()
 }
 
 // The associated type item with these arguments. 0: not yet known
-pub fn project(item: usize, arguments: usize) -> usize {
+pub fn project(item: usize, given: usize) -> usize {
+    let arguments = resolved_list(given);
+    if list_has(arguments, HAS_OPEN) {
+        // what was found is kept as a condition that is done, for as long as the conditions from it
+        let before = same_condition(D_PARENT.at(item), arguments, item);
+        if before != 0 && O_DONE.at(before) == FOUND {
+            return resolved(O_VALUE.at(before));
+        }
+        let t = project_new(item, arguments);
+        if t != 0 {
+            let o = WAITING.get();
+            require_item(item, arguments, t);
+            O_DONE.put(o, FOUND);
+            DECIDED.put(decided_hash(D_PARENT.at(item) + item, arguments), o);
+        }
+        return t;
+    }
+    let mut n = find_known(item, arguments);
+    if n != 0 && KN_RESULT.at(n) != AT_WORK {
+        return KN_RESULT.at(n);
+    }
+    if n != 0 {
+        return project_new(item, arguments);
+    }
+    n = keep_known(item, arguments, AT_WORK);
+    let waits = WAITING.get();
+    let t = project_new(item, arguments);
+    let mut settled = WAITING.get() == waits;
+    if !settled && t != 0 {
+        settled = settle_waiting(waits, false) > UNCLEAR;
+    }
+    let of = resolved(t);
+    if t == 0 || has_open(of) || !settled {
+        KN_OF.put(n, 0);
+        return t;
+    }
+    WAITING.set(waits);
+    KN_RESULT.put(n, of);
+    of
+}
+
+fn project_new(item: usize, arguments: usize) -> usize {
     let of_trait = D_PARENT.at(item);
     let count = parameter_count(of_trait);
     let of = shallow(first_part(arguments));

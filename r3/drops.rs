@@ -335,6 +335,12 @@ fn drop_piece(v: usize, above: usize, place: usize, t: usize, x: usize) {
             d = D_NEXT.at(d);
         }
         drop_at(x, t);
+    } else if kind_of(t) == Y_ARRAY {
+        let of = first_of(t);
+        for i in 0..array_count(t) {
+            let at = i * size_of(of);
+            drop_piece(v, above, place + at, of, behind_by(x, at));
+        }
     } else {
         drop_fields(v, above, place, t, x, 0);
     }
@@ -565,7 +571,7 @@ pub fn is_variant(x: usize, t: usize, v: usize) -> usize {
     lay_out(t);
     let way = Z_WAY.at(t) as usize;
     if way == ONE_CASE {
-        return number(1);
+        return number((D_INDEX.at(v) == Z_MAIN.at(t)) as usize);
     }
     let of = tag_type(t);
     let tag = kept(behind_by(x, Z_TAG_AT.at(t)), of);
@@ -575,22 +581,18 @@ pub fn is_variant(x: usize, t: usize, v: usize) -> usize {
     }
     let i = D_INDEX.at(v);
     let first = Z_TAG_FIRST.at(t);
+    let others = Z_OTHERS.at(t);
     if i != Z_MAIN.at(t) {
-        return compute_step(R_EQUAL, of, tag, number(free_value(first, i, Z_MAIN.at(t)) & greatest(width)));
+        if i < Z_LOW.at(t) || i >= Z_LOW.at(t) + others {
+            return number(0);
+        }
+        return compute_step(R_EQUAL, of, tag, number(first.wrapping_add(i - Z_LOW.at(t)) & greatest(width)));
     }
-    let others = variant_count(first_of(t)) - 1;
     if others == 1 {
         return compute_step(R_DIFFERENT, of, tag, number(first));
     }
     let distance = compute_step(R_SUB, of, tag, number(first));
     compute_step(R_LESS_EQUAL, of, number(others), distance)
-}
-
-fn free_value(first: usize, i: usize, main: usize) -> usize {
-    if i > main {
-        return first.wrapping_add(i - 1);
-    }
-    first.wrapping_add(i)
 }
 
 pub fn variant_count(d: usize) -> usize {
@@ -627,7 +629,7 @@ pub fn set_variant(x: usize, t: usize, v: usize) {
     if way == BY_TAG {
         move_value(place, number(variant_number(v) & most), tag_type(t));
     } else if way == BY_FREE && i != Z_MAIN.at(t) {
-        move_value(place, number(free_value(Z_TAG_FIRST.at(t), i, Z_MAIN.at(t)) & most), tag_type(t));
+        move_value(place, number(Z_TAG_FIRST.at(t).wrapping_add(i.wrapping_sub(Z_LOW.at(t))) & most), tag_type(t));
     }
 }
 
@@ -643,30 +645,29 @@ pub fn discriminant(x: usize, t: usize) -> usize {
         if variant_count(first_of(t)) == 0 {
             return number(0);
         }
-        return number(variant_number(D_FIRST.at(first_of(t))));
+        let mut v = D_FIRST.at(first_of(t));
+        while D_INDEX.at(v) != Z_MAIN.at(t) {
+            v = D_NEXT.at(v);
+        }
+        return number(variant_number(v));
     }
     let own = tag_type(t);
     let tag = kept(behind_by(x, Z_TAG_AT.at(t)), own);
     let result = variable(new_variable(of));
     if way == BY_TAG {
         let mut from = own;
-        if is_signed(of) {
+        if Z_SIGNED.at(t) != 0 {
             from = own + Y_I8 - Y_U8;
         }
         step(R_CONVERT, form_of(of), result, tag, from, of);
         return result;
     }
-    let others = variant_count(first_of(t)) - 1;
-    let main = Z_MAIN.at(t);
     let distance = compute_step(R_SUB, own, tag, number(Z_TAG_FIRST.at(t)));
     let done = new_label();
-    move_value(result, number(main), of);
-    jump_unless(compute_step(R_LESS, own, distance, number(others)), done);
+    move_value(result, number(Z_MAIN.at(t)), of);
+    jump_unless(compute_step(R_LESS, own, distance, number(Z_OTHERS.at(t))), done);
     step(R_CONVERT, form_of(of), result, distance, own, of);
-    if main < others {
-        jump_if(compute_step(R_LESS, of, result, number(main)), done);
-        step(R_ADD, form_of(of), result, result, number(1), 0);
-    }
+    step(R_ADD, form_of(of), result, result, number(Z_LOW.at(t)), 0);
     put_label(done);
     result
 }

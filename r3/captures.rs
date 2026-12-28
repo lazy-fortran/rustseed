@@ -278,7 +278,7 @@ fn visit_value(e: usize, k: usize) {
         while s != 0 {
             if node(s) == S_LET {
                 visit_match(N_C.at(s), pattern_use(N_A.at(s)));
-            } else {
+            } else if node(s) != S_MACRO {
                 visit(N_A.at(s), MOVE);
             }
             s = N_NEXT.at(s);

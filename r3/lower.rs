@@ -246,6 +246,8 @@ fn into_after(e: usize, n: usize, to: usize) {
     }
 }
 
+pub static PANIC_PLACE: Number = Number::new(); // outside of all macros
+
 // A panic names the place where its expression begins, for a method that of its name
 fn place_message(e: usize) {
     let mut one = e;
@@ -256,6 +258,7 @@ fn place_message(e: usize) {
     }
     if N_TOKEN.at(one) != 0 {
         MESSAGE_PLACE.set(K_PLACE.at(N_TOKEN.at(one)));
+        PANIC_PLACE.set(place_of(N_TOKEN.at(one)));
     }
 }
 
@@ -663,7 +666,8 @@ fn is_fixed(e: usize) -> bool {
         return is_simple(type_at(N_A.at(e))) && is_simple(type_at(N_B.at(e))) && is_fixed(N_A.at(e)) && is_fixed(N_B.at(e));
     }
     if k == E_CAST {
-        return is_fixed(N_A.at(e)) && kind_of(type_behind(N_A.at(e))) != Y_POINTER;
+        let from = kind_of(type_behind(N_A.at(e)));
+        return is_fixed(N_A.at(e)) && from != Y_POINTER && !((from == Y_ITEM || from == Y_FUNCTION) && is_integer(type_at(e)));
     }
     if k == E_REFER {
         if N_B.at(e) == 1 {
@@ -748,6 +752,9 @@ fn into_raw(e: usize, to: usize) {
         let list = N_C.at(e);
         let self_type = type_behind(a);
         let own = value(a, list);
+        if never_called(list) {
+            return;
+        }
         let more = arguments_of(list);
         used(own, self_type);
         place_message(e);
@@ -1137,8 +1144,15 @@ fn assign(e: usize) {
         return;
     }
     if is_simple(t) && is_simple(right) {
+        // the right side first, but not for a type that only this use of the function makes a number
+        let mut x = 0;
+        if N_INFO.at(e) == 0 {
+            x = value_place(a, true);
+        }
         let y = value(b, a);
-        let x = value_place(a, true);
+        if x == 0 {
+            x = value_place(a, true);
+        }
         if form_of(right) != EMPTY {
             compute_numbers(operator, x, t, x, y, right);
         }
@@ -1165,6 +1179,11 @@ fn into_cast(e: usize, to: usize, t: usize) {
         return;
     }
     if k == Y_DEFINED && definition(first_of(from)) == ENUM {
+        if node(a) == E_PATH && N_C.at(N_INFO.at(a)) == A_DEFINITION && definition(N_A.at(N_INFO.at(a))) == VARIANT {
+            // the numbers of the same enum may need this one, before its size is known
+            step(R_CONVERT, form_of(t), to, number(variant_number(N_A.at(N_INFO.at(a)))), discriminant_type(from), t);
+            return;
+        }
         let x = value_place(a, false);
         let n = discriminant(x, from);
         step(R_CONVERT, form_of(t), to, n, discriminant_type(from), t);
@@ -1217,8 +1236,28 @@ fn arguments_of(list: usize) -> usize {
 static OPERAND_STACK: Table<1000000> = Table::new();
 static OPERAND_TOP: Number = Number::new();
 
+// Whether one of the arguments never ends. Then they are worked out here and the call is left out
+fn never_called(list: usize) -> bool {
+    let mut last = list;
+    while last != 0 && type_behind(last) != Y_NEVER {
+        last = N_NEXT.at(last);
+    }
+    if last == 0 {
+        return false;
+    }
+    let mut e = list;
+    while e != N_NEXT.at(last) {
+        value(e, N_NEXT.at(e));
+        e = N_NEXT.at(e);
+    }
+    true
+}
+
 fn into_call(e: usize, to: usize, t: usize) {
     let f = N_A.at(e);
+    if never_called(N_B.at(e)) {
+        return;
+    }
     let ft = type_behind(f);
     let k = kind_of(ft);
     if N_D.at(e) != 0 {
@@ -1405,7 +1444,9 @@ fn into_repeated(e: usize, to: usize, t: usize) {
     let of = first_of(t);
     let n = array_count(t);
     if n == 0 {
-        new_place(a, change_count(a));
+        if node(a) != E_PATH || N_C.at(N_INFO.at(a)) != A_DEFINITION {
+            new_place(a, change_count(a));
+        }
         return;
     }
     if n == 1 || form_of(of) == EMPTY {
@@ -1585,7 +1626,9 @@ fn into_block(e: usize, to: usize) {
     let mut has_value = false;
     while s != 0 {
         let k = node(s);
-        if k == S_LET {
+        if k == S_MACRO {
+            // nothing happens
+        } else if k == S_LET {
             lower_let(s);
         } else if k == S_VALUE && N_NEXT.at(s) == 0 {
             rest = HOLDS.get();
@@ -1633,19 +1676,35 @@ fn into_output(e: usize, v: usize, of: usize, to: usize) {
     call_definition(to, method, list_of(t), new_argument(v, of, 0), t);
 }
 
+// let without a value: only the variables
+fn declare(p: usize) {
+    let k = node(p);
+    if k == P_BIND {
+        let v = new_variable(of_type(LO_TYPE.at(N_INFO.at(p))));
+        put_local(N_INFO.at(p), variable(v));
+        hold_empty(v);
+    }
+    let mut one = 0;
+    if k == P_TUPLE || k == P_SLICE {
+        one = N_A.at(p);
+    } else if k == P_CALL || k == P_STRUCT {
+        one = N_B.at(p);
+    } else if k == P_FIELD {
+        one = N_B.at(p);
+    }
+    while one != 0 {
+        declare(one);
+        one = N_NEXT.at(one);
+    }
+}
+
 fn lower_let(s: usize) {
     let p = N_A.at(s);
     let e = N_C.at(s);
     let t = type_at(s);
     let mark = BOUND.get();
     if e == 0 {
-        if node(p) == P_BIND {
-            let v = new_variable(t);
-            put_local(N_INFO.at(p), variable(v));
-            hold_empty(v);
-        } else if node(p) != P_ANY {
-            fail(b"let without value");
-        }
+        declare(p);
         return;
     }
     let before = LONG_NEXT.get();
@@ -1778,6 +1837,11 @@ fn into_match(e: usize, to: usize) {
     while arm != 0 {
         let other = new_label();
         let p = N_A.at(arm);
+        if N_B.at(arm) != 0 && has_choice(p) {
+            into_cases(arm, x, t, to, end);
+            arm = N_NEXT.at(arm);
+            continue;
+        }
         test(p, x, t, other);
         let mark = HOLDS.get();
         let bound = BOUND.get();
@@ -1799,6 +1863,40 @@ fn into_match(e: usize, to: usize) {
     }
     step(R_NEVER, 0, 0, 0, 0, 0);
     put_label(end);
+}
+
+// a | b if c: when c is false for a, b is still to be tried, also inside of a pattern
+fn into_cases(arm: usize, x: usize, t: usize, to: usize, end: usize) {
+    let bound = BOUND.get();
+    let mark = HOLDS.get();
+    let fits = new_label();
+    let other = new_label();
+    let p = N_A.at(arm);
+    let mut goes_on = first_choice(p);
+    while goes_on {
+        let next = new_label();
+        test(p, x, t, next);
+        WITHOUT_MOVES.set(1);
+        bind(p, x, t);
+        WITHOUT_MOVES.set(0);
+        BOUND.set(bound);
+        condition(N_B.at(arm), next);
+        end_scope(CONDITION_HOLDS.get());
+        bind(p, x, t);
+        goes_on = next_choice(p);
+        if goes_on {
+            BOUND.set(bound);
+        }
+        jump(fits);
+        put_label(next);
+    }
+    jump(other);
+    put_label(fits);
+    hold_bound(bound);
+    into_part(N_C.at(arm), to);
+    end_scope(mark);
+    jump(end);
+    put_label(other);
 }
 
 pub static WITHOUT_MOVES: Number = Number::new();
@@ -1936,6 +2034,7 @@ pub fn lower_function(f: usize) {
     keep(TRY_BLOCK.get());
     keep(LONG_NEXT.get());
     keep(MESSAGE_PLACE.get());
+    keep(PANIC_PLACE.get());
     keep(WITHOUT_MOVES.get());
     keep(CONDITION_HOLDS.get());
     WITHOUT_MOVES.set(0);
@@ -2010,6 +2109,7 @@ pub fn lower_function(f: usize) {
     }
     CONDITION_HOLDS.set(take_kept());
     WITHOUT_MOVES.set(take_kept());
+    PANIC_PLACE.set(take_kept());
     MESSAGE_PLACE.set(take_kept());
     LONG_NEXT.set(take_kept());
     TRY_BLOCK.set(take_kept());

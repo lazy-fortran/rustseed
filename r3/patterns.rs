@@ -40,6 +40,101 @@ fn has_variables(p: usize) -> bool {
     find_binding(p, 0)
 }
 
+// ------ The choice of one alternative in every a | b of a pattern: its number is in N_B, 0 if none is chosen
+
+// The first part of a pattern, the others follow in the list
+fn first_part_of(p: usize) -> usize {
+    let k = node(p);
+    if k == P_REFER || k == P_BOX || k == P_TUPLE || k == P_SLICE {
+        return N_A.at(p);
+    }
+    if k == P_CALL || k == P_STRUCT {
+        return N_B.at(p);
+    }
+    if k == P_BIND {
+        return N_C.at(p);
+    }
+    0
+}
+
+fn part_in_list(p: usize, one: usize) -> usize {
+    if node(p) == P_STRUCT {
+        return N_B.at(one);
+    }
+    one
+}
+
+pub fn has_choice(p: usize) -> bool {
+    if node(p) == P_OR {
+        return true;
+    }
+    let mut one = first_part_of(p);
+    while one != 0 {
+        if has_choice(part_in_list(p, one)) {
+            return true;
+        }
+        one = N_NEXT.at(one);
+    }
+    false
+}
+
+fn chosen(p: usize) -> usize {
+    let mut one = N_A.at(p);
+    for _i in 1..N_B.at(p) {
+        one = N_NEXT.at(one);
+    }
+    one
+}
+
+pub fn first_choice(p: usize) -> bool {
+    if node(p) == P_OR {
+        N_B.put(p, 1);
+        return first_choice(N_A.at(p));
+    }
+    let mut one = first_part_of(p);
+    while one != 0 {
+        first_choice(part_in_list(p, one));
+        one = N_NEXT.at(one);
+    }
+    true
+}
+
+// The last a | b changes first. Without a next one all are without choice again
+pub fn next_choice(p: usize) -> bool {
+    if node(p) == P_OR {
+        let one = chosen(p);
+        if next_choice(one) {
+            return true;
+        }
+        if N_NEXT.at(one) != 0 {
+            N_B.put(p, N_B.at(p) + 1);
+            return first_choice(N_NEXT.at(one));
+        }
+        N_B.put(p, 0);
+        return false;
+    }
+    next_among(p, first_part_of(p))
+}
+
+fn next_among(p: usize, one: usize) -> bool {
+    if one == 0 {
+        return false;
+    }
+    if next_among(p, N_NEXT.at(one)) {
+        return true;
+    }
+    let part = part_in_list(p, one);
+    if next_choice(part) {
+        let mut later = N_NEXT.at(one);
+        while later != 0 {
+            first_choice(part_in_list(p, later));
+            later = N_NEXT.at(later);
+        }
+        return true;
+    }
+    false
+}
+
 static LOOKED: Number = Number::new(); // type behind the references that a pattern looks through
 
 fn look_through(p: usize, x: usize, t: usize) -> usize {
@@ -117,6 +212,8 @@ pub fn test(p: usize, first: usize, first_type: usize, other: usize) {
         }
     } else if k == P_SLICE {
         test_slice(p, x, t, other);
+    } else if k == P_OR && N_B.at(p) != 0 {
+        test(chosen(p), x, t, other);
     } else if k == P_OR {
         let fine = new_label();
         let mut one = N_A.at(p);
@@ -153,6 +250,8 @@ fn test_variant(x: usize, t: usize, d: usize, other: usize) {
     let is = is_variant(x, t, d);
     if operand(is) != X_NUMBER {
         jump_unless(is, other);
+    } else if X_LOW.at(is) == 0 {
+        jump(other);
     }
 }
 
@@ -294,6 +393,8 @@ pub fn bind(p: usize, first: usize, first_type: usize) {
         }
     } else if k == P_SLICE {
         bind_slice(p, x, t);
+    } else if k == P_OR && N_B.at(p) != 0 {
+        bind(chosen(p), x, t);
     } else if k == P_OR {
         // which case it was is found out again
         let bound = bound_count();

@@ -297,6 +297,7 @@ pub const F_CONSTANT: usize = 10; // the value of a constant or static
 pub const F_EXPRESSION: usize = 11; // the value of an expression inside a function
 pub const F_NAMED: usize = 13; // a function of the C library: name, types of inputs and result
 pub const F_PLACED: usize = 14; // a function that wants the place of its call, without that input
+pub const F_THROUGH: usize = 15; // a call through a table of methods, or of a function that only the compiler knows
 pub const F_NOTHING: usize = 12; // does nothing: drop of a value without need
 
 pub fn function(kind: usize, of: usize, list: usize) -> usize {

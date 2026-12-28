@@ -323,6 +323,58 @@ fn skip_comment() {
     }
 }
 
+static BRACKETS: Number = Number::new(); // how many are open
+static MACRO_BRACKET: Number = Number::new(); // the one that holds the arguments of a macro, 0 outside
+
+fn follow_bracket(k: usize) {
+    if closes(k) {
+        if BRACKETS.get() == MACRO_BRACKET.get() {
+            MACRO_BRACKET.set(0);
+        }
+        BRACKETS.set(BRACKETS.get() - 1);
+        return;
+    }
+    BRACKETS.next();
+    let t = TOKENS.get();
+    if MACRO_BRACKET.get() == 0 && (K_KIND.at(t - 1) as usize == NOT || K_KIND.at(t - 1) as usize == NAME && K_KIND.at(t - 2) as usize == NOT) {
+        MACRO_BRACKET.set(BRACKETS.get());
+    }
+}
+
+// Macros see the text for the documentation as an attribute
+fn comment() {
+    let from = AT.get();
+    let c = byte(1);
+    let inner = byte(2) == b'!';
+    let documents = inner || byte(2) == c && byte(3) != c && byte(3) != b'/';
+    if c == b'/' {
+        skip_line();
+    } else {
+        skip_comment();
+    }
+    if !documents || MACRO_BRACKET.get() == 0 {
+        return;
+    }
+    let mut end = AT.get();
+    if c == b'*' {
+        end -= 2;
+    } else if SOURCE.at(end - 1) == 13 {
+        end -= 1;
+    }
+    put(HASH, 0);
+    if inner {
+        put(NOT, 0);
+    }
+    put(OPEN_SQUARE, 0);
+    put(NAME, intern(b"doc"));
+    put(ASSIGN, 0);
+    for i in from + 3..end {
+        name_byte(SOURCE.at(i));
+    }
+    put(TEXT, name_done());
+    put(CLOSE_SQUARE, 0);
+}
+
 pub fn name_character(c: usize) {
     if c < 128 {
         name_byte(c as u8);
@@ -665,6 +717,8 @@ pub fn pair_brackets(first: usize) {
 // Tokens of a part of SOURCE. Returns the first one, END is behind the last one
 pub fn read_tokens(start: usize, end: usize) -> usize {
     let first = TOKENS.get();
+    BRACKETS.set(0);
+    MACRO_BRACKET.set(0);
     AT.set(start);
     STOP.set(end);
     if byte(0) == 239 && byte(1) == 187 {
@@ -679,10 +733,12 @@ pub fn read_tokens(start: usize, end: usize) -> usize {
         MESSAGE_PLACE.set(AT.get());
         if c == 32 || c >= 9 && c <= 13 {
             skip(1);
-        } else if c == b'/' && byte(1) == b'/' {
-            skip_line();
-        } else if c == b'/' && byte(1) == b'*' {
-            skip_comment();
+        } else if c == 226 && byte(1) == 128 && (byte(2) == 142 || byte(2) == 143 || byte(2) == 168 || byte(2) == 169) {
+            skip(3); // marks of direction, separators of lines and paragraphs
+        } else if c == 194 && byte(1) == 133 {
+            skip(2);
+        } else if c == b'/' && (byte(1) == b'/' || byte(1) == b'*') {
+            comment();
         } else if c == b'"' {
             text(TEXT);
         } else if c == b'\'' {
@@ -692,6 +748,7 @@ pub fn read_tokens(start: usize, end: usize) -> usize {
         } else if is_letter(c) {
             name_or_text();
         } else if bracket(c) != 0 {
+            follow_bracket(bracket(c));
             put(bracket(c), 0);
             skip(1);
         } else {

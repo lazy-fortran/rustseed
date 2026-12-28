@@ -22,6 +22,9 @@ pub fn symbol_name(d: usize) -> usize {
     if attribute(d, b"panic_handler") != 0 || is_name(attribute_text(d, b"lang"), b"panic_impl") {
         name = intern(b"rust_begin_unwind");
     }
+    if attribute(d, b"alloc_error_handler") != 0 || is_name(attribute_text(d, b"lang"), b"oom") {
+        name = intern(b"rust_oom");
+    }
     if name != 0 && starts_with(name, b"r#") {
         return plain_name(name);
     }
@@ -74,6 +77,9 @@ fn foreign_target(d: usize) -> usize {
     let mut own = find_symbol(name);
     if is_name(name, b"__rust_alloc_error_handler") {
         own = find_symbol(intern(b"__rdl_oom"));
+        if find_symbol(intern(b"rust_oom")) != 0 {
+            own = find_symbol(intern(b"__rg_oom"));
+        }
     }
     if own == 0 && starts_with(name, b"__rust_") {
         // the memory functions of std, unless the program brings its own
@@ -175,7 +181,7 @@ fn find_target(d: usize, list: usize) -> usize {
             return function(F_BODY, d, list);
         }
         WAY.set(BY_TABLE);
-        return table_place(list_at(list, 0), d);
+        return table_place(list_at(list, 0), d, list);
     }
     if r == BY_LANGUAGE {
         if owner == language(b"fn") {
@@ -241,15 +247,16 @@ fn is_dispatched(d: usize) -> bool {
     true
 }
 
-fn table_place(object: usize, d: usize) -> usize {
+fn table_place(object: usize, d: usize, list: usize) -> usize {
     let owner = D_PARENT.at(d);
+    let arguments = list_before(list, parameter_count(owner));
     IN_TABLE.set(0);
     add_table_trait(first_of(object), exact_list(object_arguments(object, object)));
     let mut place = 3;
     for i in 0..IN_TABLE.get() {
         let mut one = D_FIRST.at(IT_TRAIT.at(i));
         while one != 0 {
-            if one == d && IT_TRAIT.at(i) == owner {
+            if one == d && IT_TRAIT.at(i) == owner && IT_LIST.at(i) == arguments {
                 return place;
             }
             if is_dispatched(one) {
@@ -326,7 +333,9 @@ pub fn method_table(t: usize, object: usize) -> usize {
         let mut d = D_FIRST.at(stack_at(i));
         while d != 0 {
             if is_dispatched(d) {
-                put_function(at, table_function(d, stack_at(i + 1)));
+                if can_be_called(d, stack_at(i + 1)) {
+                    put_function(at, table_function(d, stack_at(i + 1)));
+                }
                 at += 8;
             }
             d = D_NEXT.at(d);
@@ -337,6 +346,22 @@ pub fn method_table(t: usize, object: usize) -> usize {
         drop_last();
     }
     place
+}
+
+// Whether the conditions of a method hold for these arguments. If not, its place in the table stays empty
+fn can_be_called(d: usize, list: usize) -> bool {
+    let environment = ENVIRONMENT.get();
+    let waits = WAITING.get();
+    ENVIRONMENT.set(1);
+    let mut q = bounds_of(d);
+    let mut holds = true;
+    while q > 1 && holds {
+        holds = evaluate(Q_TRAIT.at(q), exact_list(put_in_list(Q_LIST.at(q), list))) != NOTHING;
+        q = Q_NEXT.at(q);
+    }
+    ENVIRONMENT.set(environment);
+    WAITING.set(waits);
+    holds
 }
 
 fn table_function(d: usize, list: usize) -> usize {
@@ -362,7 +387,7 @@ pub fn signature_types(f: usize) -> usize {
     let k = FUN_KIND.at(f) as usize;
     let of = FUN_OF.at(f);
     let list = FUN_LIST.at(f);
-    if k == F_BODY || k == F_EXTERN || k == F_BUILD {
+    if k == F_BODY || k == F_EXTERN || k == F_BUILD || k == F_THROUGH {
         return exact_list(put_in_list(signature_of(of), list));
     }
     if k == F_NAMED {
@@ -499,13 +524,13 @@ pub fn call_place() -> usize {
     if own != 0 {
         return variable(own);
     }
-    location_data(MESSAGE_PLACE.get())
+    location_data(PANIC_PLACE.get())
 }
 
 fn build_placed(f: usize) {
     let l = signature_types(FUN.get());
     new_inputs(l);
-    MESSAGE_PLACE.set(K_PLACE.at(D_TOKEN.at(FUN_OF.at(f))));
+    PANIC_PLACE.set(place_of(D_TOKEN.at(FUN_OF.at(f))));
     call_function(result_place(), f, FUN_INPUTS.at(FUN.get()), list_at(l, list_count(l) - 1));
     finish_function();
 }
@@ -545,8 +570,7 @@ pub fn function_pointer_of(t: usize) -> usize {
     }
     let f = target_of(first_of(t), second_of(t));
     if WAY.get() != DIRECT {
-        say_type(t);
-        fail(b" as function pointer is not supported");
+        return function(F_THROUGH, first_of(t), second_of(t));
     }
     without_place(f)
 }
@@ -696,6 +720,11 @@ pub fn build(f: usize) {
         build_clone(of);
     } else if k == F_BY_POINTER {
         build_by_pointer(of);
+    } else if k == F_THROUGH {
+        let l = signature_types(f);
+        new_inputs(l);
+        call_definition(result_place(), of, FUN_LIST.at(f), FUN_INPUTS.at(f), list_at(l, list_count(l) - 1));
+        finish_function();
     } else if k == F_PLACED {
         build_placed(of);
     } else if k == F_POINTER {

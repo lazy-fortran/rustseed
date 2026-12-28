@@ -31,19 +31,50 @@ fn new_local(name: usize, context: usize, t: usize) -> usize {
     l
 }
 
+// How many variables there were + 1 where a macro was defined or a block with items of its own begins
+static D_SCOPES: Table<MAX_DEFINITIONS> = Table::new();
+static FOUND_AT: Number = Number::new();
+
+// Whether a block inside of the scope of the last variable found has an item of this name
+fn item_hides(name: usize) -> bool {
+    let mut m = HERE.get();
+    while has(m, ANONYMOUS) && D_SCOPES.at(m) > FOUND_AT.get() + 1 {
+        let mut d = first_named(m, name);
+        while d != 0 {
+            let k = definition(d);
+            if k == FUNCTION || k == CONSTANT || k == STATIC || k == STRUCT && D_OTHER.at(d) != NAMED_FORM {
+                return true;
+            }
+            d = next_named(d);
+        }
+        m = D_PARENT.at(m);
+    }
+    false
+}
+
+// A name that a macro wrote means what was known where the macro was defined
 fn find_local(name: usize, context: usize) -> usize {
     let mut c = context;
+    let mut end = SCOPES.get();
     loop {
-        let mut i = SCOPES.get();
+        let mut i = end;
         while i > SCOPE_START.get() {
             i -= 1;
             let l = SCOPE.at(i);
             if LO_NAME.at(l) == name && LO_CONTEXT.at(l) == c {
+                FOUND_AT.set(i);
                 return l;
             }
         }
         if c == 0 {
             return 0;
+        }
+        let before = D_SCOPES.at(macro_of_context(c));
+        if before == 0 {
+            return 0;
+        }
+        if before <= end {
+            end = before - 1;
         }
         c = parent_context(c);
     }
@@ -162,7 +193,7 @@ fn pointee(t: usize) -> usize {
 
 fn is_unsized_target(t: usize) -> bool {
     let k = kind_of(t);
-    k == Y_SLICE || k == Y_OBJECT || k == Y_DEFINED && !has_size(t)
+    k == Y_SLICE || k == Y_OBJECT || (k == Y_DEFINED || k == Y_TUPLE) && !has_size(t)
 }
 
 // What from points to where to points to something without a size, as in Pin<Box<T>> and Pin<Box<dyn Trait>>
@@ -191,7 +222,7 @@ fn convert_unsized(from: usize, to: usize) -> bool {
         return false;
     }
     let source = source_of(from, to);
-    if source == 0 || kind_of(source) == Y_OPEN || source == target {
+    if source == 0 || kind_of(source) == Y_OPEN && (open_kind(source) == ANY || kind_of(target) != Y_OBJECT) || source == target {
         return false;
     }
     let k = kind_of(from);
@@ -335,7 +366,8 @@ fn with_result(l: usize, result: usize) -> usize {
     new_list(m)
 }
 
-fn try_convert(e: usize, from: usize, to: usize) -> bool {
+fn try_convert(e: usize, given: usize, to: usize) -> bool {
+    let from = known(given); // before the mark, since conditions that were decided stay decided
     let mark = mark_trail();
     if convert(from, to) {
         add_changes(e, CHANGED.get());
@@ -500,7 +532,7 @@ fn check_path(e: usize) -> usize {
     if N_D.at(path) == 0 && K_KIND.at(N_A.at(first)) as usize == NAME {
         if more == 0 {
             let l = find_local(name, K_CONTEXT.at(N_A.at(first)));
-            if l != 0 {
+            if l != 0 && !item_hides(name) {
                 N_INFO.put(e, new_use(A_LOCAL, l, 0));
                 return LO_TYPE.at(l);
             }
@@ -622,8 +654,10 @@ fn case_of(path: usize) -> usize {
             let n = new_node(T_PATH, path, 0, 0, N_TOKEN.at(path));
             of = lower_type(n);
             rest = 0;
-        } else {
+        } else if name == W_SELF_TYPE {
             of = normalize(self_type(OWNER.get()));
+        } else {
+            of = parameter_type(find_parameter(OWNER.get(), name));
         }
         while rest != 0 {
             let t = known(of);
@@ -633,7 +667,7 @@ fn case_of(path: usize) -> usize {
                     return new_use(A_DEFINITION, v, second_of(t));
                 }
             }
-            of = associated_of(t, segment_name(rest), rest);
+            of = normalize(associated_of(t, segment_name(rest), rest));
             rest = N_NEXT.at(rest);
         }
         let t = known(of);
@@ -691,6 +725,8 @@ fn bind_name(p: usize, t: usize, mode: usize) {
     let mut of_mode = mode;
     if written & 1 != 0 {
         of_mode = 1 + written / 2;
+    } else if written == 2 {
+        of_mode = 0; // mut x
     }
     let mut of = t;
     if of_mode != 0 {
@@ -1048,6 +1084,7 @@ fn check_block(e: usize, hint: usize, mode: usize) -> usize {
     let here = HERE.get();
     if N_D.at(e) != 0 {
         HERE.set(N_D.at(e));
+        D_SCOPES.put(HERE.get(), SCOPES.get() + 1);
     }
     let scope = SCOPES.get();
     let label = N_B.at(e);
@@ -1073,6 +1110,8 @@ fn check_block(e: usize, hint: usize, mode: usize) -> usize {
         let last = N_NEXT.at(s) == 0;
         if k == S_LET {
             check_let(s);
+        } else if k == S_MACRO {
+            D_SCOPES.put(N_A.at(s), SCOPES.get() + 1);
         } else if k == S_VALUE && last && !is_try {
             if mode == TARGET && label == 0 {
                 check_to(N_A.at(s), hint);
@@ -1248,9 +1287,12 @@ fn check_if(e: usize, hint: usize, mode: usize) -> usize {
 }
 
 fn check_match(e: usize, hint: usize, mode: usize) -> usize {
-    let of = check(N_A.at(e), 0, FREE);
+    let mut of = check(N_A.at(e), 0, FREE);
     if kind_of(shallow(of)) == Y_NEVER {
         DIVERGES.set(1);
+        if N_B.at(e) != 0 {
+            of = diverging_type();
+        }
     }
     let start = DIVERGES.get();
     let target = branch_target(hint, mode);
@@ -1369,8 +1411,9 @@ fn check_break(e: usize) -> usize {
             check_to(N_B.at(e), before);
         } else {
             let t = check(N_B.at(e), before, FREE);
-            if before != 0 {
-                convert_value(N_B.at(e), t, before);
+            // the value may hold a break itself
+            if LOOP_TYPE.at(l) != 0 {
+                convert_value(N_B.at(e), t, LOOP_TYPE.at(l));
             } else {
                 LOOP_TYPE.put(l, t);
             }
@@ -1412,7 +1455,7 @@ fn check_arguments(arguments: usize, inputs: usize, hints: usize, skip: usize, m
                         hint = list_at(hints, i + skip);
                     }
                     let known_hint = shallow(hint);
-                    if kind_of(known_hint) == Y_STR || kind_of(known_hint) == Y_SLICE || kind_of(known_hint) == Y_OBJECT {
+                    if kind_of(known_hint) == Y_STR || kind_of(known_hint) == Y_SLICE || kind_of(known_hint) == Y_OBJECT && !is_closure {
                         hint = formal;
                     }
                     let t = check(a, hint, TARGET);
@@ -1731,6 +1774,7 @@ fn check_assign(e: usize) -> usize {
             if !shift && !unify(of, other) {
                 mismatch(b, other, of);
             }
+            N_INFO.put(e, 1);
             return unit();
         }
         require(of_trait, list_of_two(of, other));
@@ -1792,10 +1836,11 @@ fn check_index(e: usize) -> usize {
     let a = N_A.at(e);
     let t = check(a, 0, FREE);
     let index = check(N_B.at(e), 0, FREE);
-    let i = known(index);
+    let mut i = known(index);
     let mut of = known(t);
     let mut derefs = 0;
     let of_trait = language(b"index");
+    let mut exact = true;
     loop {
         let k = kind_of(of);
         if (k == Y_ARRAY || k == Y_SLICE) && (i == Y_USIZE || is_whole(i) && kind_of(i) == Y_OPEN) {
@@ -1809,17 +1854,28 @@ fn check_index(e: usize) -> usize {
         if evaluate(of_trait, list_of_two(of, i)) != NOTHING {
             add_changes(a, deref_changes(t, derefs));
             require(of_trait, list_of_two(of, i));
+            if !exact {
+                settle();
+                convert_value(N_B.at(e), index, i);
+            }
             N_INFO.put(e, 2);
             let output = new_type(Y_ASSOCIATED, member_of(of_trait, intern(b"Output"), TYPES), list_of_two(of, i), 0);
             return normalize(output);
         }
         forget(mark);
         let to = dereferred(of);
-        if to == 0 {
+        if to != 0 {
+            of = known(to);
+            derefs += 1;
+        } else if exact {
+            // once more for an index that is converted
+            exact = false;
+            i = open_type(ANY);
+            of = known(t);
+            derefs = 0;
+        } else {
             break;
         }
-        of = known(to);
-        derefs += 1;
     }
     say_type(resolved(t));
     say(b" with ");
@@ -1973,7 +2029,11 @@ fn check_array(e: usize, hint: usize, mode: usize) -> usize {
     let mut one = N_A.at(e);
     let mut earlier = 0;
     while one != 0 {
-        of = check_part(one, target, of, FREE, of, earlier);
+        let mut one_mode = FREE;
+        if of != 0 {
+            one_mode = TARGET;
+        }
+        of = check_part(one, target, of, one_mode, of, earlier);
         earlier = one;
         one = N_NEXT.at(one);
     }
@@ -2038,9 +2098,9 @@ fn check_refer(e: usize, hint: usize, mode: usize) -> usize {
             let of = shallow(first_of(h));
             // an unsized type is only a hint, as [T] for an array
             inner = of;
-            if mode != FREE && kind_of(of) != Y_SLICE && kind_of(of) != Y_STR && kind_of(of) != Y_OBJECT && is_value_expression(N_A.at(e)) {
+            if mode != FREE && !ends_unsized(of) && is_value_expression(N_A.at(e)) {
                 inner_mode = TARGET;
-            } else if kind_of(of) != Y_SLICE {
+            } else if kind_of(of) != Y_SLICE && !(kind_of(of) == Y_OBJECT && node(N_A.at(e)) == E_CLOSURE) {
                 inner = 0;
             }
         }
@@ -2050,6 +2110,20 @@ fn check_refer(e: usize, hint: usize, mode: usize) -> usize {
         return pointer(t, mutable);
     }
     refer(t, mutable)
+}
+
+// [T], str, a dyn type, or something with one of them at its end
+fn ends_unsized(t: usize) -> bool {
+    let of = shallow(t);
+    let k = kind_of(of);
+    if k == Y_TUPLE && second_of(of) != 0 {
+        return ends_unsized(list_at(second_of(of), list_count(second_of(of)) - 1));
+    }
+    if k == Y_DEFINED && definition(first_of(of)) == STRUCT && D_LAST.at(first_of(of)) != 0 {
+        let last = type_of(D_LAST.at(first_of(of)));
+        return kind_of(last) != Y_REFER && ends_unsized(put_in(last, second_of(of)));
+    }
+    k == Y_SLICE || k == Y_STR || k == Y_OBJECT
 }
 
 fn is_value_expression(e: usize) -> bool {
@@ -2470,6 +2544,16 @@ fn use_defaults(first_open: usize) {
     }
 }
 
+// What is still open now belongs to values that never come to be
+fn use_unit(first_open: usize) {
+    for v in first_open..OPENS.get() {
+        let t = new_type(Y_OPEN, v, 0, 0);
+        if shallow(t) == t {
+            unify(t, unit());
+        }
+    }
+}
+
 // Reads and checks the body of a function, constant or static. Its tree with types is D_TREE
 pub fn check_body(d: usize) {
     if B_STATE.at(d) == 2 {
@@ -2543,6 +2627,7 @@ pub fn check_body(d: usize) {
         find_captures(CLOSURE_AT.at(i));
     }
     settle();
+    use_unit(opens);
     let waits = settle_waiting(FIRST_WAIT.get(), true);
     if waits == UNCLEAR {
         for o in FIRST_WAIT.get()..WAITING.get() {
@@ -2590,12 +2675,20 @@ static HIDDEN_OPEN: Table<MAX_HIDDEN> = Table::new();
 static HIDDEN_OF: Table<MAX_HIDDEN> = Table::new();
 static D_HIDDEN: Table<MAX_DEFINITIONS> = Table::new();
 
+fn opaque_owner(d: usize) -> usize {
+    let mut owner = D_PARENT.at(d);
+    while definition(owner) == OPAQUE {
+        owner = D_PARENT.at(owner);
+    }
+    owner
+}
+
 fn open_result(d: usize, t: usize) -> usize {
     if !has_associated(t) {
         return t;
     }
     let k = kind_of(t);
-    if k == Y_OPAQUE && D_PARENT.at(first_of(t)) == d {
+    if k == Y_OPAQUE && opaque_owner(first_of(t)) == d {
         for i in 0..HIDDEN.get() {
             if HIDDEN_AT.at(i) == first_of(t) && HIDDEN_OF.at(i) == d {
                 return HIDDEN_OPEN.at(i);
@@ -2610,8 +2703,7 @@ fn open_result(d: usize, t: usize) -> usize {
         while q > 1 {
             // Self is the open type
             let m = mark_list();
-            push(open);
-            for i in 1..list_count(Q_LIST.at(q)) {
+            for i in 0..list_count(Q_LIST.at(q)) {
                 push(open_result(d, list_at(Q_LIST.at(q), i)));
             }
             let l = new_list(m);
@@ -2623,6 +2715,14 @@ fn open_result(d: usize, t: usize) -> usize {
             q = Q_NEXT.at(q);
         }
         return open;
+    }
+    if k == Y_ASSOCIATED {
+        let m = mark_list();
+        for i in 0..list_count(second_of(t)) {
+            let part = open_result(d, list_at(second_of(t), i));
+            push(part);
+        }
+        return normalize(new_type(k, first_of(t), new_list(m), 0));
     }
     if k == Y_REFER || k == Y_POINTER || k == Y_SLICE || k == Y_ARRAY {
         return new_type(k, open_result(d, first_of(t)), second_of(t), 0);
@@ -2649,7 +2749,7 @@ fn keep_hidden_types(d: usize, _result: usize) {
 // The type behind impl Trait
 pub fn hidden_type(d: usize, arguments: usize) -> usize {
     if D_HIDDEN.at(d) == 0 {
-        check_body(D_PARENT.at(d));
+        check_body(opaque_owner(d));
     }
     if D_HIDDEN.at(d) == 0 {
         say_definition(d);

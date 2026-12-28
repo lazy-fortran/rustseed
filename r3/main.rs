@@ -131,14 +131,12 @@ fn read_plan() {
 
 // The function main of the last crate
 fn main_function() -> usize {
-    let mut d = D_FIRST.at(C_ROOT.at(CRATES.get()));
-    while d != 0 {
-        if definition(d) == FUNCTION && D_NAME.at(d) == intern(b"main") {
-            return d;
-        }
-        d = D_NEXT.at(d);
+    let root = C_ROOT.at(CRATES.get());
+    let d = lookup(root, intern(b"main"), VALUES, root);
+    if d == 0 {
+        fail(b"no function main");
     }
-    fail(b"no function main")
+    d
 }
 
 fn main() {
