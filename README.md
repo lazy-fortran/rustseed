@@ -59,8 +59,8 @@ Borrowing is not checked, since rustc checks the same sources later. A panic end
 
 `make rustc` translates rustc 1.54, `cargo` and the linker with R3. This rustc then translates its library and `system/`, and the linker makes programs from them.
 
-That rustc has also built rustc 1.54 again, and the result once more. The second and the third generation are the same bytes. For the package `rustc_typeck` this holds only without address randomization
-(`setarch -R`), because the order of a part of its metadata depends on addresses, also between two runs of one compiler.
+That rustc has also built rustc 1.54 again, and the result once more. The programs of the second and the third generation are the same bytes, and so are 180 of their 181 packages. In the first of
+these builds a part of the metadata of `rustc_typeck` had another order. Nine more runs of these compilers on that package agreed with each other, so the cause is open.
 
 ## Network
 
