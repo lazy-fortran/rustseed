@@ -9,7 +9,7 @@ JOBS ?= 16
 # Programs of R3 start without the starter
 QEMU := $(if $(filter $(ARCH),$(HOST)),,qemu-$(ARCH))
 
-.PHONY: r3 rustc cargo same
+.PHONY: r3 rustc cargo same hashes
 r3: $(B)/same-r3 $O/r3/same
 
 $(B)/r3-by-r2: $(R3) $(B)/r2
@@ -168,9 +168,19 @@ $O/2/tests/macro.passed: $(wildcard tests/macro/*) $O/2/made
 	@touch $@
 rustc: $(RUSTC_TESTS) $O/2/tests/macro.passed $O/2/tests/as.passed
 	@echo "rustc $(VERSION) translates itself, its library and $(words $(RUSTC_TESTS)) test programs correctly"
-cargo: $O/2/bin/cargo
+# A package with a program, a library, a feature and a program of its own for the build
+$O/2/tests/cargo.passed: $O/2/bin/cargo $(shell find tests/cargo -type f)
+	@mkdir -p $(@D)/home
+	env CARGO_HOME=$A/2/tests/home RUSTC=$A/2/bin/rustc $< run -q --release --offline --manifest-path tests/cargo/Cargo.toml \
+		--target-dir $(@D)/cargo | cmp - tests/cargo/expected
+	@touch $@
+cargo: $O/2/tests/cargo.passed
 
 # The proof: the second and the third rustc have the same bytes, although R3 made the code of the first and Cranelift that of the second
-same: $O/rustc3/program
+same: $O/rustc3/program $O/2/bin/cargo
 	cmp $O/rustc2/program $O/rustc3/program
-	@echo "rustc $(VERSION) translates itself to the same bytes"
+	cd $O && sha256sum -c $(CURDIR)/rustc/hashes
+	@echo "rustc $(VERSION) translates itself to the same bytes, and everything has the published hashes"
+RESULTS = $(patsubst %,%/program,r3 linker assembler builder rustc rustc2) 2/bin/cargo $(patsubst $O/%,%,$(sort $(wildcard $O/2/lib/rustlib/*/lib/*)))
+hashes: $O/rustc3/program $O/2/bin/cargo
+	cd $O && sha256sum $(RESULTS) > $(CURDIR)/rustc/hashes

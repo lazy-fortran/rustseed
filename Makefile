@@ -1,6 +1,6 @@
 # Fetches fortseed at a fixed commit and uses its rules. rustc checks both R1 and R2.
 #   make -j4 test                 ARCH=riscv64 or ARCH=aarch64 for another processor, with qemu-user
-FORTSEED_COMMIT := 3d5a9a88d93b912ea0b531412bbdd92d9b98ab84
+FORTSEED_COMMIT := 87eb15e18eb1d1776961c16da395f44a25553b8d
 # The archive of a release contains it already
 FORTSEED ?= $(if $(wildcard fortseed/stage.mk),fortseed,build/fortseed-$(FORTSEED_COMMIT))
 FIRST := r1

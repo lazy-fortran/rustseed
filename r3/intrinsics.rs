@@ -493,7 +493,7 @@ pub fn lower_intrinsic(to: usize, d: usize, list: usize, arguments: usize, resul
             x = kept(x, t);
         }
         move_value(to, x, result);
-    } else if is_name(name, b"forget") || is_name(name, b"assume") || starts_with(name, b"prefetch_") || starts_with(name, b"assert_") || is_name(name, b"pause") || starts_with(name, b"__rust_no_alloc_shim") {
+    } else if is_name(name, b"forget") || is_name(name, b"assume") || starts_with(name, b"prefetch_") || starts_with(name, b"assert_") || is_name(name, b"pause") || is_name(name, b"isb") || starts_with(name, b"__rust_no_alloc_shim") {
         // nothing happens
     } else if is_name(name, b"likely") || is_name(name, b"unlikely") {
         move_value(to, arg(0), Y_BOOL);

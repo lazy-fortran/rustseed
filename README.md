@@ -41,7 +41,7 @@ R3 also uses global tables, `static NAME: Table<LENGTH>`, with `NAME.at(i)` and 
 ## R3
 
 It translates a whole program at once: all crates from `core` on, with type inference, traits, generics, closures, patterns, `macro_rules`, constant functions, `gen` blocks and layouts by the rules of rustc.
-Borrowing is not checked, since rustc checks the same sources later. A panic ends the program without unwinding. The 14 million tokens of rustc take NN seconds.
+Borrowing is not checked, since rustc checks the same sources later. A panic ends the program without unwinding. The 29 million tokens of rustc and its packages take 5 minutes and 7.3 GB of memory.
 
 - Input is a `tar` archive. Its first file, the plan, lists the crates with their settings, as in [rustc/](rustc). Output is assembly for A2 of [fortseed](https://github.com/lazy-fortran/fortseed).
 - Functions are put into each other, constants and values are passed on, and variables that are used often are in registers. `extern "C"` has the convention of C.
@@ -87,10 +87,16 @@ the cipher ChaCha20-Poly1305, the key exchange X25519, and signatures by RSA and
 make -j4 test                 # for this computer: x86-64, ARM64 (aarch64) or RISC-V (riscv64)
 make -j4 test ARCH=riscv64    # for another processor, with qemu-user
 make -j8 r3                   # R3 and its tests, on x86-64 or with ARCH=aarch64
-make rustc                    # rustc 1.100 with its library and the test programs, in build/made/2
-make cargo                    # cargo in build/made/2/bin
-make same                     # rustc once more: are they the same bytes?
+make rustc                    # rustc 1.100 with its library and the test programs, in build/made/2: 25 minutes with 16 threads
+make cargo                    # cargo in build/made/2/bin: 6 minutes
+make same                     # rustc once more, and everything compared with rustc/hashes: 10 minutes
 make -j8 network              # the library for cargo's network and its test, by an existing cargo
+```
+
+Linux, `make`, a shell with its usual tools, `curl`, `xz` and `git` are needed, 8 GB of memory and 20 GB on the disk. `make JOBS=4 rustc` starts fewer translations at the same time. Then
+
+```sh
+PATH=$PWD/build/made/2/bin:$PATH cargo run --manifest-path my-program/Cargo.toml
 ```
 
 The Makefile downloads [fortseed](https://github.com/lazy-fortran/fortseed) at a fixed commit. It builds R1, R2 and R2 with itself. The test also builds R2 with rustc. That one has to write the same
