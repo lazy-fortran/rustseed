@@ -7,6 +7,7 @@ pub static HERE: Number = Number::new(); // module
 pub static EDITION: Number = Number::new();
 pub static SKIM: Number = Number::new(); // 1: only find the end, for the arguments of macros
 pub static OWN_MODULE: Number = Number::new(); // of the present block, 0 before its first item
+pub static BLOCK_START: Number = Number::new(); // definitions before the present block
 static NO_STRUCT: Number = Number::new(); // 1: { begins a block, as behind if
 
 // What an invisible bracket holds
@@ -1224,8 +1225,13 @@ pub fn expanded_expression() -> usize {
     let t = P.get();
     let module = HERE.get();
     let before = NO_STRUCT.get();
+    let start = BLOCK_START.get();
     NO_STRUCT.set(0);
+    if OWN_MODULE.get() == 0 {
+        BLOCK_START.set(DEFINITIONS.get());
+    }
     let list = read_statements(END);
+    BLOCK_START.set(start);
     NO_STRUCT.set(before);
     if HERE.get() == module && list != 0 && N_NEXT.at(list) == 0 && node(list) != S_LET {
         return N_A.at(list);
@@ -1439,8 +1445,10 @@ pub fn read_block() -> usize {
     let macros = MACROS.get();
     let no_struct = NO_STRUCT.get();
     let own = OWN_MODULE.get();
+    let start = BLOCK_START.get();
     NO_STRUCT.set(0);
     OWN_MODULE.set(0);
+    BLOCK_START.set(DEFINITIONS.get());
     skip_inner_attributes();
     let list = read_statements(CLOSE_BRACE);
     NO_STRUCT.set(no_struct);
@@ -1450,16 +1458,24 @@ pub fn read_block() -> usize {
         HERE.set(module);
     }
     OWN_MODULE.set(own);
+    BLOCK_START.set(start);
     MACROS.set(macros);
     block
 }
 
-// The module of the items in this block
+// The module of the items in this block. The modules of blocks inside of it that came before its first item belong to it
 fn block_module() {
+    let outside = HERE.get();
     let d = new_definition(MODULE, 0, 0);
-    D_PARENT.put(d, HERE.get());
-    D_CRATE.put(d, D_CRATE.at(HERE.get()));
-    D_MODULE.put(d, HERE.get());
+    for inside in BLOCK_START.get()..d {
+        if has(inside, ANONYMOUS) && D_PARENT.at(inside) == outside {
+            D_PARENT.put(inside, d);
+            D_MODULE.put(inside, d);
+        }
+    }
+    D_PARENT.put(d, outside);
+    D_CRATE.put(d, D_CRATE.at(outside));
+    D_MODULE.put(d, outside);
     D_MACROS.put(d, MACROS.get());
     set_flag(d, ANONYMOUS);
     HERE.set(d);

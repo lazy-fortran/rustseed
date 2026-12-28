@@ -978,8 +978,10 @@ fn settle_one(o: usize, from: usize) -> usize {
             return NOTHING;
         }
     }
-    if !list_has(arguments, HAS_OPEN) {
-        let n = find_known(O_TRAIT.at(o), arguments);
+    // a closure that becomes an object learns its result from it, so that is done although the answer is known
+    let of_trait = O_TRAIT.at(o);
+    if !list_has(arguments, HAS_OPEN) && of_trait != T_UNSIZE.get() && of_trait != T_COERCE.get() {
+        let n = find_known(of_trait, arguments);
         if n != 0 {
             return KN_RESULT.at(n);
         }

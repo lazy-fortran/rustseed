@@ -33,10 +33,11 @@ fn new_local(name: usize, context: usize, t: usize) -> usize {
 static D_SCOPES: Table<MAX_DEFINITIONS> = Table::new();
 static FOUND_AT: Number = Number::new();
 
-// Whether a block inside of the scope of the last variable found has an item of this name
+// Whether a block of this body, inside of the scope of the last variable found, has an item of this name
 fn item_hides(name: usize) -> bool {
+    let outside = D_MODULE.at(OWNER.get());
     let mut m = HERE.get();
-    while has(m, ANONYMOUS) && D_SCOPES.at(m) > FOUND_AT.get() + 1 {
+    while m != outside && has(m, ANONYMOUS) && D_SCOPES.at(m) > FOUND_AT.get() + 1 {
         let mut d = first_named(m, name);
         while d != 0 {
             let k = definition(d);
