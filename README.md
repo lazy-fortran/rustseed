@@ -86,6 +86,8 @@ bytes, so a hidden error in one of the two ways would show. `tests/` holds progr
 
 Open: R3 on RISC-V, rustc on ARM64 and RISC-V, and the comparison with [mrustc](https://github.com/thepowersgang/mrustc), a Rust compiler in C++ that builds rustc 1.90.
 
-Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them). MIT licence.
+Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them). Plan for the first release: [docs/plan.md](docs/plan.md).
+
+Licensed under [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), as you like, as is usual for Rust.
 
 Rust is a trademark of the Rust Foundation. This project is independent of the owner and not endorsed by it.
