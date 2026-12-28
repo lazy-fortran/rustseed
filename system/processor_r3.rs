@@ -1,4 +1,5 @@
 // What stands in assembly in the file of R3 for the processor, or is written by R3
+use crate::names::Name;
 use crate::threads::Thread;
 use core::sync::atomic::AtomicU32;
 
@@ -36,3 +37,17 @@ pub unsafe fn copy(to: *mut u8, from: *const u8, count: usize) {
 pub unsafe fn fill(to: *mut u8, byte: u8, count: usize) {
     core::ptr::write_bytes(to, byte, count)
 }
+
+extern "C" {
+    fn rust_psm_on_stack();
+    fn rust_psm_replace_stack();
+    fn rust_psm_stack_direction();
+    fn rust_psm_stack_pointer();
+}
+// Of the package psm
+pub static PSM: [Name; 4] = [
+    Name("rust_psm_on_stack", rust_psm_on_stack as *const ()),
+    Name("rust_psm_replace_stack", rust_psm_replace_stack as *const ()),
+    Name("rust_psm_stack_direction", rust_psm_stack_direction as *const ()),
+    Name("rust_psm_stack_pointer", rust_psm_stack_pointer as *const ()),
+];

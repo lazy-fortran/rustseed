@@ -150,6 +150,19 @@ pub unsafe extern "C" fn _Unwind_GetIP(_context: usize) -> usize {
 pub unsafe extern "C" fn _Unwind_GetCFA(_context: usize) -> usize {
     0
 }
+macro_rules! on_the_way {
+    ($($name:ident)*) => {$(
+        #[no_mangle]
+        pub unsafe extern "C" fn $name() -> ! {
+            abort()
+        }
+    )*};
+}
+// Nothing goes this way, so nobody asks where it is
+on_the_way! {
+    _Unwind_GetDataRelBase _Unwind_GetGR _Unwind_GetIPInfo _Unwind_GetLanguageSpecificData _Unwind_GetRegionStart _Unwind_GetTextRelBase
+    _Unwind_SetGR _Unwind_SetIP
+}
 #[no_mangle]
 pub unsafe extern "C" fn _Unwind_FindEnclosingFunction(address: usize) -> usize {
     address

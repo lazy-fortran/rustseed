@@ -5,7 +5,8 @@ use crate::processor;
 
 const MANY: usize = 1024; // bytes from which on the instruction of the processor for this is faster
 
-// A loop of single words: the functions of core for the same would call these here
+// Loops of single words: the functions of core for the same would call these here. The addresses are numbers, since rustc without LLVM may
+// make a call from every function for pointers
 #[no_mangle]
 pub unsafe extern "C" fn memcpy(to: Address, from: *const u8, count: usize) -> Address {
     if count >= MANY || cfg!(r3) {
@@ -14,11 +15,11 @@ pub unsafe extern "C" fn memcpy(to: Address, from: *const u8, count: usize) -> A
     }
     let mut i = 0;
     while i + 8 <= count {
-        *(to.wrapping_add(i) as *mut u64) = *(from.wrapping_add(i) as *const u64);
+        *((to as usize + i) as *mut u64) = *((from as usize + i) as *const u64);
         i += 8;
     }
     while i < count {
-        *to.wrapping_add(i) = *from.wrapping_add(i);
+        *((to as usize + i) as *mut u8) = *((from as usize + i) as *const u8);
         i += 1;
     }
     to
@@ -33,11 +34,11 @@ pub unsafe extern "C" fn memmove(to: Address, from: *const u8, count: usize) -> 
     let mut i = count;
     while i >= 8 {
         i -= 8;
-        *(to.wrapping_add(i) as *mut u64) = *(from.wrapping_add(i) as *const u64);
+        *((to as usize + i) as *mut u64) = *((from as usize + i) as *const u64);
     }
     while i > 0 {
         i -= 1;
-        *to.wrapping_add(i) = *from.wrapping_add(i);
+        *((to as usize + i) as *mut u8) = *((from as usize + i) as *const u8);
     }
     to
 }
@@ -52,11 +53,11 @@ pub unsafe extern "C" fn memset(to: Address, byte: i32, count: usize) -> Address
     let word = byte as u64 * (u64::MAX / 255);
     let mut i = 0;
     while i + 8 <= count {
-        *(to.wrapping_add(i) as *mut u64) = word;
+        *((to as usize + i) as *mut u64) = word;
         i += 8;
     }
     while i < count {
-        *to.wrapping_add(i) = byte;
+        *((to as usize + i) as *mut u8) = byte;
         i += 1;
     }
     to

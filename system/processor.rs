@@ -1,5 +1,6 @@
 // The few functions that no language but that of the processor can express, for compilers without assembly: bytes for x86-64 with the
 // arguments in rdi, rsi, rdx, rcx, r8, r9 and the result in rax. For R3 they are in its file for the processor
+use crate::names::Name;
 use crate::threads::Thread;
 use core::mem::transmute;
 use core::sync::atomic::AtomicU32;
@@ -100,3 +101,10 @@ named! {
     rust_psm_on_stack 14 [0x55 0x48 0x89 0xe5 0x48 0x89 0xcc 0xff 0xd2 0x48 0x89 0xec 0x5d 0xc3]
     rust_psm_replace_stack 6 [0x48 0x8d 0x62 0xf8 0xff 0xe6]
 }
+// Of the package psm
+pub static PSM: [Name; 4] = [
+    Name("rust_psm_on_stack", rust_psm_on_stack.as_ptr() as *const ()),
+    Name("rust_psm_replace_stack", rust_psm_replace_stack.as_ptr() as *const ()),
+    Name("rust_psm_stack_direction", rust_psm_stack_direction.as_ptr() as *const ()),
+    Name("rust_psm_stack_pointer", rust_psm_stack_pointer.as_ptr() as *const ()),
+];

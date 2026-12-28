@@ -1,7 +1,7 @@
 // The functions that a loaded library finds here by their names
 use crate::*;
 
-struct Name(&'static str, *const ());
+pub struct Name(pub &'static str, pub *const ());
 unsafe impl Sync for Name {}
 
 macro_rules! names {
@@ -48,8 +48,9 @@ names! {
         sqrt sqrtf
     }
     signals {
-        _Unwind_Backtrace _Unwind_DeleteException _Unwind_FindEnclosingFunction _Unwind_GetCFA _Unwind_GetIP _Unwind_RaiseException
-        _Unwind_Resume abort kill pthread_kill pthread_sigmask raise sigaction sigaddset sigaltstack sigemptyset sigfillset signal
+        _Unwind_Backtrace _Unwind_DeleteException _Unwind_FindEnclosingFunction _Unwind_GetCFA _Unwind_GetDataRelBase _Unwind_GetGR
+        _Unwind_GetIP _Unwind_GetIPInfo _Unwind_GetLanguageSpecificData _Unwind_GetRegionStart _Unwind_GetTextRelBase
+        _Unwind_RaiseException _Unwind_Resume _Unwind_SetGR _Unwind_SetIP abort kill pthread_kill pthread_sigmask raise sigaction sigaddset sigaltstack sigemptyset sigfillset signal
         sigprocmask backtrace backtrace_symbols_fd __deregister_frame __register_frame
     }
     texts {
@@ -71,26 +72,12 @@ names! {
     }
 }
 
-// Of the package psm, in the language of the processor
-extern "C" {
-    fn rust_psm_on_stack();
-    fn rust_psm_replace_stack();
-    fn rust_psm_stack_direction();
-    fn rust_psm_stack_pointer();
-}
-static OTHERS: [Name; 4] = [
-    Name("rust_psm_on_stack", rust_psm_on_stack as *const ()),
-    Name("rust_psm_replace_stack", rust_psm_replace_stack as *const ()),
-    Name("rust_psm_stack_direction", rust_psm_stack_direction as *const ()),
-    Name("rust_psm_stack_pointer", rust_psm_stack_pointer as *const ()),
-];
-
 pub unsafe fn find(name: *const u8) -> usize {
     let name = text(name);
     if name == b"environ" {
         return core::ptr::addr_of!(process::environ) as usize;
     }
-    match NAMES.iter().chain(OTHERS.iter()).find(|own| own.0.as_bytes() == name) {
+    match NAMES.iter().chain(processor::PSM.iter()).find(|own| own.0.as_bytes() == name) {
         Some(own) => own.1 as usize,
         None => 0,
     }
