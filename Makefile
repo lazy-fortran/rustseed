@@ -21,9 +21,9 @@ build/host: r2.rs host.rs
 include r3.mk
 include network/network.mk
 
-# One file with all sources of this repository and of fortseed, texts only, and the crate that contains it. Nothing is published by this
-RELEASE := 1.0.0
-.PHONY: archive crate
+# One file with all sources of this repository and of fortseed, texts only
+RELEASE := 1.0.1
+.PHONY: archive
 archive: build/rustseed-$(RELEASE).tar
 	gzip -n9 < $< > $<.gz
 	cd build && sha256sum rustseed-$(RELEASE).tar.gz | tee rustseed-$(RELEASE).tar.gz.sha256
@@ -31,8 +31,3 @@ build/rustseed-$(RELEASE).tar: $(FORTSEED)/stage.mk $(shell git ls-files 2> /dev
 	tar --format=ustar --mode='u=rwX,go=rX' --exclude=.git --exclude=.github --exclude=.gitignore --exclude=$(FORTSEED)/build --sort=name \
 		--owner=0 --group=0 --numeric-owner --mtime='2026-12-28 00:00Z' --transform='s,^$(FORTSEED),fortseed,;s,^,rustseed-$(RELEASE)/,' \
 		-cf $@ $$(git ls-files) $(FORTSEED)
-crate: build/rustseed-$(RELEASE).tar $(wildcard crate/*)
-	@mkdir -p build/crate
-	cp crate/* LICENSE-MIT LICENSE-APACHE build/crate
-	cp $< build/crate/rustseed.tar
-	cd build/crate && cargo package --allow-dirty
