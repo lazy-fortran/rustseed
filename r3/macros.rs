@@ -59,7 +59,7 @@ pub fn place_of(t: usize) -> usize {
     K_PLACE.at(t)
 }
 
-fn new_context(parent: usize, place: usize, of: usize) -> usize {
+pub fn new_context(parent: usize, place: usize, of: usize) -> usize {
     let context = CONTEXTS.next() + 1;
     limit(context, MAX_CONTEXTS);
     X_PARENT.put(context, parent);
@@ -663,7 +663,9 @@ pub fn expand(path: usize, first: usize) -> usize {
     let mut result = 0;
     WRITER.set(d);
     BROKEN.set(0);
-    if D_BODY.at(d) == 0 {
+    if is_program(d) {
+        result = expand_program(d, open, call);
+    } else if D_BODY.at(d) == 0 {
         let context = new_context(0, place_of(call), d);
         let place = MESSAGE_PLACE.get();
         MESSAGE_PLACE.set(K_PLACE.at(call));

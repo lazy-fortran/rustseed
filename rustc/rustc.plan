@@ -1,0 +1,2079 @@
+env CFG_VERSION 1.54.0 (a178d0322 2021-07-26)
+env CFG_RELEASE 1.54.0
+env CFG_RELEASE_CHANNEL stable
+env CFG_VER_HASH a178d0322ce20e33eac124758e837cbd80a6f633
+env CFG_VER_DATE 2021-07-26
+env CFG_COMPILER_HOST_TRIPLE x86_64-unknown-linux-gnu
+env CFG_LIBDIR_RELATIVE lib
+env RUSTC_INSTALL_BINDIR bin
+cfg unix
+cfg target_os=linux
+cfg target_family=unix
+cfg target_arch=x86_64
+cfg target_endian=little
+cfg target_pointer_width=64
+cfg target_env=gnu
+cfg target_vendor=unknown
+cfg target_has_atomic
+cfg target_has_atomic=8
+cfg target_has_atomic=16
+cfg target_has_atomic=32
+cfg target_has_atomic=64
+cfg target_has_atomic=ptr
+cfg target_has_atomic_load_store=8
+cfg target_has_atomic_load_store=16
+cfg target_has_atomic_load_store=32
+cfg target_has_atomic_load_store=64
+cfg target_has_atomic_load_store=ptr
+cfg target_has_atomic_equal_alignment=8
+cfg target_has_atomic_equal_alignment=16
+cfg target_has_atomic_equal_alignment=32
+cfg target_has_atomic_equal_alignment=64
+cfg target_has_atomic_equal_alignment=ptr
+cfg panic=abort
+crate core core 2018 library/core/src/lib.rs
+crate compiler_builtins compiler_builtins 2015 vendor/compiler_builtins/src/lib.rs
+cfg feature=compiler-builtins
+cfg feature=rustc-dep-of-std
+cfg feature=unstable
+extern core core
+cfg feature=no-asm
+crate libc libc 2015 vendor/libc/src/lib.rs
+cfg feature=rustc-dep-of-std
+cfg feature=align
+cfg feature=rustc-std-workspace-core
+cfg libc_priv_mod_use
+cfg libc_union
+cfg libc_const_size_of
+cfg libc_align
+cfg libc_core_cvoid
+cfg libc_packedN
+cfg libc_cfg_target_vendor
+extern rustc_std_workspace_core core
+extern core core
+crate cfg_if1 cfg_if 2018 vendor/cfg-if-0.1.10/src/lib.rs
+cfg feature=rustc-dep-of-std
+cfg feature=core
+cfg feature=compiler_builtins
+extern core core
+extern compiler_builtins compiler_builtins
+crate alloc alloc 2018 library/alloc/src/lib.rs
+extern core core
+extern compiler_builtins compiler_builtins
+crate unwind unwind 2018 library/unwind/src/lib.rs
+extern core core
+extern compiler_builtins compiler_builtins
+extern libc libc
+extern cfg_if cfg_if1
+crate hashbrown11 hashbrown 2018 vendor/hashbrown/src/lib.rs
+cfg feature=rustc-dep-of-std
+cfg feature=nightly
+cfg feature=core
+cfg feature=compiler_builtins
+cfg feature=alloc
+cfg feature=rustc-internal-api
+extern core core
+extern compiler_builtins compiler_builtins
+extern alloc alloc
+crate std_detect std_detect 2018 library/stdarch/crates/std_detect/src/lib.rs
+cfg feature=rustc-dep-of-std
+cfg feature=core
+cfg feature=compiler_builtins
+cfg feature=alloc
+extern core core
+extern compiler_builtins compiler_builtins
+extern alloc alloc
+extern cfg_if cfg_if1
+extern libc libc
+crate rustc_demangle rustc_demangle 2015 vendor/rustc-demangle/src/lib.rs
+cfg feature=rustc-dep-of-std
+cfg feature=core
+cfg feature=compiler_builtins
+extern core core
+extern compiler_builtins compiler_builtins
+crate panic_abort panic_abort 2018 library/panic_abort/src/lib.rs
+extern core core
+extern compiler_builtins compiler_builtins
+extern alloc alloc
+extern cfg_if cfg_if1
+extern libc libc
+crate std std 2018 library/std/src/lib.rs
+env STD_ENV_ARCH x86_64
+cfg backtrace_in_libstd
+extern core core
+extern compiler_builtins compiler_builtins
+extern alloc alloc
+extern cfg_if cfg_if1
+extern libc libc
+extern unwind unwind
+extern hashbrown hashbrown11
+extern std_detect std_detect
+extern rustc_demangle rustc_demangle
+extern panic_abort panic_abort
+crate proc_macro proc_macro 2018 library/proc_macro/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate bitflags bitflags 2015 vendor/bitflags/src/lib.rs
+cfg feature=default
+cfg bitflags_const_fn
+extern core core
+extern alloc alloc
+extern std std
+crate cc cc 2018 vendor/cc/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate either either 2015 vendor/either-1.6.0/src/lib.rs
+cfg feature=default
+cfg feature=use_std
+extern core core
+extern alloc alloc
+extern std std
+crate itertools itertools 2018 vendor/itertools-0.9.0/src/lib.rs
+cfg feature=default
+cfg feature=use_std
+extern core core
+extern alloc alloc
+extern std std
+extern either either
+crate libc_0_2_93 libc 2015 vendor/libc-0.2.93/src/lib.rs
+cfg feature=default
+cfg feature=std
+cfg freebsd11
+cfg libc_priv_mod_use
+cfg libc_union
+cfg libc_const_size_of
+cfg libc_align
+cfg libc_core_cvoid
+cfg libc_packedN
+cfg libc_cfg_target_vendor
+extern core core
+extern alloc alloc
+extern std std
+crate jobserver jobserver 2018 vendor/jobserver/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+crate cfg_if cfg_if 2018 vendor/cfg-if-0.1.10/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate crc32fast crc32fast 2015 vendor/crc32fast-1.2.0/src/lib.rs
+cfg feature=default
+cfg feature=std
+cfg crc32fast_stdarchx86
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if
+crate hashbrown hashbrown 2018 vendor/hashbrown-0.9.1/src/lib.rs
+cfg feature=raw
+extern core core
+extern alloc alloc
+extern std std
+crate indexmap indexmap 2018 vendor/indexmap-1.6.0/src/lib.rs
+cfg has_std
+extern core core
+extern alloc alloc
+extern std std
+extern hashbrown hashbrown
+crate memchr memchr 2018 vendor/memchr/src/lib.rs
+cfg feature=default
+cfg feature=std
+cfg feature=use_std
+extern core core
+extern alloc alloc
+extern std std
+crate object object 2018 vendor/object/src/lib.rs
+cfg feature=archive
+cfg feature=coff
+cfg feature=crc32fast
+cfg feature=elf
+cfg feature=indexmap
+cfg feature=macho
+cfg feature=pe
+cfg feature=read_core
+cfg feature=std
+cfg feature=unaligned
+cfg feature=write
+cfg feature=write_core
+extern core core
+extern alloc alloc
+extern std std
+extern crc32fast crc32fast
+extern indexmap indexmap
+extern memchr memchr
+crate pathdiff pathdiff 2015 vendor/pathdiff/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate smallvec smallvec 2018 vendor/smallvec/src/lib.rs
+cfg feature=may_dangle
+cfg feature=union
+extern core core
+extern alloc alloc
+extern std std
+crate rustc_apfloat rustc_apfloat 2018 compiler/rustc_apfloat/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern bitflags bitflags
+extern smallvec smallvec
+extern proc_macro proc_macro
+crate arrayvec arrayvec 2018 vendor/arrayvec/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate cfg_if_1_0_0 cfg_if 2018 vendor/cfg-if/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate lazy_static lazy_static 2015 vendor/lazy_static/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate crossbeam_utils crossbeam_utils 2018 vendor/crossbeam-utils-0.8.3/src/lib.rs
+cfg feature=default
+cfg feature=lazy_static
+cfg feature=nightly
+cfg feature=std
+cfg has_min_const_fn
+cfg has_atomic_u8
+cfg has_atomic_u16
+cfg has_atomic_u32
+cfg has_atomic_u64
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if_1_0_0
+extern lazy_static lazy_static
+crate log log 2015 vendor/log/src/lib.rs
+cfg feature=std
+cfg atomic_cas
+cfg has_atomics
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if_1_0_0
+crate ena ena 2015 vendor/ena/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern log log
+crate memmap2 memmap2 2018 vendor/memmap2-0.2.1/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+crate instant instant 2018 vendor/instant-0.1.6/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate scopeguard scopeguard 2015 vendor/scopeguard/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate lock_api lock_api 2018 vendor/lock_api-0.4.1/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern scopeguard scopeguard
+crate parking_lot_core parking_lot_core 2018 vendor/parking_lot_core/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if_1_0_0
+extern instant instant
+extern libc libc_0_2_93
+extern smallvec smallvec
+crate parking_lot parking_lot 2018 vendor/parking_lot/src/lib.rs
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+extern instant instant
+extern lock_api lock_api
+extern parking_lot_core parking_lot_core
+crate perf_event_open_sys perf_event_open_sys 2018 vendor/perf-event-open-sys/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+crate rustc_hash rustc_hash 2015 vendor/rustc-hash/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern proc_macro proc_macro
+crate measureme measureme 2018 vendor/measureme/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern log log
+extern memmap2 memmap2
+extern parking_lot parking_lot
+extern perf_event_open_sys perf_event_open_sys
+extern rustc_hash rustc_hash
+extern smallvec smallvec
+crate crossbeam_utils_0_7_2 crossbeam_utils 2015 vendor/crossbeam-utils-0.7.2/src/lib.rs
+cfg feature=default
+cfg feature=lazy_static
+cfg feature=std
+cfg has_min_const_fn
+cfg has_atomic_u8
+cfg has_atomic_u16
+cfg has_atomic_u32
+cfg has_atomic_u64
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if
+extern lazy_static lazy_static
+crate maybe_uninit maybe_uninit 2015 vendor/maybe-uninit/src/lib.rs
+cfg derive_copy
+cfg repr_transparent
+cfg native_uninit
+extern core core
+extern alloc alloc
+extern std std
+crate memoffset memoffset 2015 vendor/memoffset-0.5.5/src/lib.rs
+cfg feature=default
+cfg allow_clippy
+cfg maybe_uninit
+extern core core
+extern alloc alloc
+extern std std
+crate crossbeam_epoch crossbeam_epoch 2015 vendor/crossbeam-epoch-0.8.2/src/lib.rs
+cfg feature=default
+cfg feature=lazy_static
+cfg feature=std
+cfg has_min_const_fn
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if
+extern crossbeam_utils crossbeam_utils_0_7_2
+extern lazy_static lazy_static
+extern maybe_uninit maybe_uninit
+extern memoffset memoffset
+extern scopeguard scopeguard
+crate crossbeam_deque crossbeam_deque 2015 vendor/crossbeam-deque-0.7.3/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern crossbeam_epoch crossbeam_epoch
+extern crossbeam_utils crossbeam_utils_0_7_2
+extern maybe_uninit maybe_uninit
+crate crossbeam_queue crossbeam_queue 2015 vendor/crossbeam-queue/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if
+extern crossbeam_utils crossbeam_utils_0_7_2
+extern maybe_uninit maybe_uninit
+crate num_cpus num_cpus 2015 vendor/num_cpus/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+crate rustc_rayon_core rustc_rayon_core 2018 vendor/rustc-rayon-core/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern crossbeam_deque crossbeam_deque
+extern crossbeam_queue crossbeam_queue
+extern crossbeam_utils crossbeam_utils_0_7_2
+extern lazy_static lazy_static
+extern num_cpus num_cpus
+extern proc_macro proc_macro
+crate rustc_rayon rustc_rayon 2018 vendor/rustc-rayon/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern crossbeam_deque crossbeam_deque
+extern either either
+extern rayon_core rustc_rayon_core
+extern proc_macro proc_macro
+crate rustc_graphviz rustc_graphviz 2018 compiler/rustc_graphviz/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern proc_macro proc_macro
+crate rustc_macros rustc_macros 2018
+macro call rustc_queries rustc_queries
+macro call symbols symbols
+macro derive HashStable HashStable
+macro derive HashStable_Generic HashStable_Generic
+macro derive Decodable Decodable
+macro derive Encodable Encodable
+macro derive TyDecodable TyDecodable
+macro derive TyEncodable TyEncodable
+macro derive MetadataDecodable MetadataDecodable
+macro derive MetadataEncodable MetadataEncodable
+macro derive TypeFoldable TypeFoldable
+macro derive Lift Lift
+macro derive SessionDiagnostic SessionDiagnostic
+crate rustc_serialize rustc_serialize 2018 compiler/rustc_serialize/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern indexmap indexmap
+extern smallvec smallvec
+extern proc_macro proc_macro
+crate rustc_index rustc_index 2018 compiler/rustc_index/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern arrayvec arrayvec
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern proc_macro proc_macro
+crate stable_deref_trait stable_deref_trait 2015 vendor/stable_deref_trait/src/lib.rs
+cfg feature=alloc
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+crate psm psm 2015 vendor/psm/src/lib.rs
+cfg asm
+cfg switchable_stack
+extern core core
+extern alloc alloc
+extern std std
+crate stacker stacker 2015 vendor/stacker/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if
+extern libc libc_0_2_93
+extern psm psm
+crate ppv_lite86 ppv_lite86 2018 vendor/ppv-lite86/src/lib.rs
+cfg feature=simd
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+crate getrandom getrandom 2018 vendor/getrandom/src/lib.rs
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if
+extern libc libc_0_2_93
+crate rand_core rand_core 2018 vendor/rand_core/src/lib.rs
+cfg feature=alloc
+cfg feature=getrandom
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern getrandom getrandom
+crate rand_chacha rand_chacha 2018 vendor/rand_chacha/src/lib.rs
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern ppv_lite86 ppv_lite86
+extern rand_core rand_core
+crate rand rand 2018 vendor/rand/src/lib.rs
+cfg feature=alloc
+cfg feature=default
+cfg feature=getrandom
+cfg feature=libc
+cfg feature=rand_chacha
+cfg feature=rand_hc
+cfg feature=std
+cfg feature=std_rng
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+extern rand_chacha rand_chacha
+extern rand_core rand_core
+crate remove_dir_all remove_dir_all 2015 vendor/remove_dir_all/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate tempfile tempfile 2018 vendor/tempfile/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if_1_0_0
+extern libc libc_0_2_93
+extern rand rand
+extern remove_dir_all remove_dir_all
+crate pin_project_lite pin_project_lite 2018 vendor/pin-project-lite-0.2.4/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate tracing_attributes tracing_attributes 2018
+macro attribute instrument instrument
+crate tracing_core tracing_core 2018 vendor/tracing-core-0.1.17/src/lib.rs
+cfg feature=default
+cfg feature=lazy_static
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern lazy_static lazy_static
+crate tracing tracing 2018 vendor/tracing-0.1.25/src/lib.rs
+cfg feature=attributes
+cfg feature=default
+cfg feature=std
+cfg feature=tracing-attributes
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if_1_0_0
+extern pin_project_lite pin_project_lite
+extern tracing_attributes tracing_attributes
+extern tracing_core tracing_core
+crate rustc_data_structures rustc_data_structures 2018 compiler/rustc_data_structures/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern arrayvec arrayvec
+extern bitflags bitflags
+extern cfg_if cfg_if
+extern crossbeam_utils crossbeam_utils
+extern ena ena
+extern indexmap indexmap
+extern jobserver_crate jobserver
+extern libc libc_0_2_93
+extern measureme measureme
+extern memmap2 memmap2
+extern parking_lot parking_lot
+extern rustc_hash rustc_hash
+extern rayon rustc_rayon
+extern rayon_core rustc_rayon_core
+extern rustc_graphviz rustc_graphviz
+extern rustc_index rustc_index
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern smallvec smallvec
+extern stable_deref_trait stable_deref_trait
+extern stacker stacker
+extern tempfile tempfile
+extern tracing tracing
+extern proc_macro proc_macro
+crate unicode_xid unicode_xid 2015 vendor/unicode-xid-0.2.1/src/lib.rs
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+crate rustc_lexer rustc_lexer 2018 compiler/rustc_lexer/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern unicode_xid unicode_xid
+extern proc_macro proc_macro
+crate typenum typenum 2015 vendor/typenum/src/lib.rs
+env OUT_DIR /out/typenum
+env TYPENUM_BUILD_OP /out/typenum/op.rs
+env TYPENUM_BUILD_CONSTS /out/typenum/consts.rs
+extern core core
+extern alloc alloc
+extern std std
+crate generic_array generic_array 2015 vendor/generic-array/src/lib.rs
+cfg relaxed_coherence
+extern core core
+extern alloc alloc
+extern std std
+extern typenum typenum
+crate block_buffer block_buffer 2018 vendor/block-buffer/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern generic_array generic_array
+crate digest digest 2018 vendor/digest/src/lib.rs
+cfg feature=alloc
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern generic_array generic_array
+crate opaque_debug opaque_debug 2018 vendor/opaque-debug/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate md5 md5 2018 vendor/md-5/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern block_buffer block_buffer
+extern digest digest
+extern opaque_debug opaque_debug
+crate rustc_arena rustc_arena 2018 compiler/rustc_arena/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_data_structures rustc_data_structures
+extern smallvec smallvec
+extern proc_macro proc_macro
+crate scoped_tls scoped_tls 2015 vendor/scoped-tls/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate cpuid_bool cpuid_bool 2018 vendor/cpuid-bool/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate sha1 sha1 2018 vendor/sha-1/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern block_buffer block_buffer
+extern cfg_if cfg_if
+extern cpuid_bool cpuid_bool
+extern digest digest
+extern opaque_debug opaque_debug
+crate sha2 sha2 2018 vendor/sha2/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern block_buffer block_buffer
+extern cfg_if cfg_if
+extern cpuid_bool cpuid_bool
+extern digest digest
+extern opaque_debug opaque_debug
+crate unicode_width unicode_width 2015 vendor/unicode-width/src/lib.rs
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+crate rustc_span rustc_span 2018 compiler/rustc_span/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if
+extern md5 md5
+extern rustc_arena rustc_arena
+extern rustc_data_structures rustc_data_structures
+extern rustc_index rustc_index
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern scoped_tls scoped_tls
+extern sha1 sha1
+extern sha2 sha2
+extern tracing tracing
+extern unicode_width unicode_width
+extern proc_macro proc_macro
+crate rustc_ast rustc_ast 2018 compiler/rustc_ast/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern bitflags bitflags
+extern rustc_data_structures rustc_data_structures
+extern rustc_index rustc_index
+extern rustc_lexer rustc_lexer
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern rustc_span rustc_span
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_ast_pretty rustc_ast_pretty 2018 compiler/rustc_ast_pretty/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_ast rustc_ast
+extern rustc_span rustc_span
+extern tracing tracing
+extern proc_macro proc_macro
+crate annotate_snippets annotate_snippets 2018 vendor/annotate-snippets/src/lib.rs
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+crate atty atty 2015 vendor/atty/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+crate rustc_target rustc_target 2018 compiler/rustc_target/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern bitflags bitflags
+extern rustc_data_structures rustc_data_structures
+extern rustc_index rustc_index
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern rustc_span rustc_span
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_lint_defs rustc_lint_defs 2018 compiler/rustc_lint_defs/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_ast rustc_ast
+extern rustc_data_structures rustc_data_structures
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern log tracing
+extern proc_macro proc_macro
+crate termcolor termcolor 2018 vendor/termcolor-1.1.0/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate termize termize 2018 vendor/termize/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+crate rustc_errors rustc_errors 2018 compiler/rustc_errors/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern annotate_snippets annotate_snippets
+extern atty atty
+extern rustc_data_structures rustc_data_structures
+extern rustc_lint_defs rustc_lint_defs
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern rustc_span rustc_span
+extern termcolor termcolor
+extern termize termize
+extern tracing tracing
+extern unicode_width unicode_width
+extern proc_macro proc_macro
+crate rustc_feature rustc_feature 2018 compiler/rustc_feature/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_data_structures rustc_data_structures
+extern rustc_span rustc_span
+extern proc_macro proc_macro
+crate getopts getopts 2015 vendor/getopts/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern unicode_width unicode_width
+crate rustc_fs_util rustc_fs_util 2018 compiler/rustc_fs_util/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern proc_macro proc_macro
+crate rustc_session rustc_session 2018 compiler/rustc_session/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern bitflags bitflags
+extern getopts getopts
+extern num_cpus num_cpus
+extern rustc_ast rustc_ast
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_feature rustc_feature
+extern rustc_fs_util rustc_fs_util
+extern rustc_lint_defs rustc_lint_defs
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_attr rustc_attr 2018 compiler/rustc_attr/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_ast rustc_ast
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_feature rustc_feature
+extern rustc_lexer rustc_lexer
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern proc_macro proc_macro
+crate rustc_hir rustc_hir 2018 compiler/rustc_hir/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_ast rustc_ast
+extern rustc_data_structures rustc_data_structures
+extern rustc_feature rustc_feature
+extern rustc_index rustc_index
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate getrandom_0_1_14 getrandom 2018 vendor/getrandom-0.1.14/src/lib.rs
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if
+extern libc libc_0_2_93
+crate rand_core_0_5_1 rand_core 2018 vendor/rand_core-0.5.1/src/lib.rs
+cfg feature=alloc
+cfg feature=getrandom
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern getrandom getrandom_0_1_14
+crate rand_chacha_0_2_2 rand_chacha 2018 vendor/rand_chacha-0.2.2/src/lib.rs
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern ppv_lite86 ppv_lite86
+extern rand_core rand_core_0_5_1
+crate rand_0_7_3 rand 2018 vendor/rand-0.7.3/src/lib.rs
+cfg feature=alloc
+cfg feature=default
+cfg feature=getrandom
+cfg feature=getrandom_package
+cfg feature=libc
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern getrandom_package getrandom_0_1_14
+extern libc libc_0_2_93
+extern rand_chacha rand_chacha_0_2_2
+extern rand_core rand_core_0_5_1
+crate chalk_derive chalk_derive 2018
+macro derive HasInterner HasInterner
+macro derive Visit Visit
+macro derive SuperVisit SuperVisit
+macro derive Fold Fold
+macro derive Zip Zip
+crate chalk_ir chalk_ir 2018 vendor/chalk-ir-0.55.0/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern bitflags bitflags
+extern chalk_derive chalk_derive
+extern lazy_static lazy_static
+crate datafrog datafrog 2018 vendor/datafrog/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate polonius_engine polonius_engine 2015 vendor/polonius-engine/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern datafrog datafrog
+extern log log
+extern rustc_hash rustc_hash
+crate rustc_query_system rustc_query_system 2018 compiler/rustc_query_system/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern parking_lot parking_lot
+extern rustc_rayon_core rustc_rayon_core
+extern rustc_arena rustc_arena
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_index rustc_index
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_type_ir rustc_type_ir 2018 compiler/rustc_type_ir/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern bitflags bitflags
+extern rustc_data_structures rustc_data_structures
+extern rustc_index rustc_index
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern proc_macro proc_macro
+crate rustc_middle rustc_middle 2018 compiler/rustc_middle/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern bitflags bitflags
+extern chalk_ir chalk_ir
+extern measureme measureme
+extern polonius_engine polonius_engine
+extern rustc_rayon_core rustc_rayon_core
+extern rustc_apfloat rustc_apfloat
+extern rustc_arena rustc_arena
+extern rustc_ast rustc_ast
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_feature rustc_feature
+extern rustc_hir rustc_hir
+extern rustc_index rustc_index
+extern rustc_macros rustc_macros
+extern rustc_query_system rustc_query_system
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern rustc_type_ir rustc_type_ir
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_incremental rustc_incremental 2018 compiler/rustc_incremental/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rand rand_0_7_3
+extern rustc_ast rustc_ast
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_fs_util rustc_fs_util
+extern rustc_graphviz rustc_graphviz
+extern rustc_hir rustc_hir
+extern rustc_macros rustc_macros
+extern rustc_middle rustc_middle
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern tracing tracing
+extern proc_macro proc_macro
+crate punycode punycode 2015 vendor/punycode/src/lib.rs
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+crate rustc_demangle_0_1_18 rustc_demangle 2015 vendor/rustc-demangle-0.1.18/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern proc_macro proc_macro
+crate rustc_symbol_mangling rustc_symbol_mangling 2018 compiler/rustc_symbol_mangling/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern punycode punycode
+extern rustc_demangle rustc_demangle_0_1_18
+extern rustc_ast rustc_ast
+extern rustc_data_structures rustc_data_structures
+extern rustc_hir rustc_hir
+extern rustc_middle rustc_middle
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_codegen_ssa rustc_codegen_ssa 2018 compiler/rustc_codegen_ssa/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern bitflags bitflags
+extern cc cc
+extern itertools itertools
+extern jobserver jobserver
+extern libc libc_0_2_93
+extern object object
+extern pathdiff pathdiff
+extern rustc_apfloat rustc_apfloat
+extern rustc_ast rustc_ast
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_fs_util rustc_fs_util
+extern rustc_hir rustc_hir
+extern rustc_incremental rustc_incremental
+extern rustc_index rustc_index
+extern rustc_macros rustc_macros
+extern rustc_middle rustc_middle
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_symbol_mangling rustc_symbol_mangling
+extern rustc_target rustc_target
+extern tempfile tempfile
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_error_codes rustc_error_codes 2018 compiler/rustc_error_codes/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern proc_macro proc_macro
+crate rustc_hir_pretty rustc_hir_pretty 2018 compiler/rustc_hir_pretty/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_ast rustc_ast
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_hir rustc_hir
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern proc_macro proc_macro
+crate rustc_ast_lowering rustc_ast_lowering 2018 compiler/rustc_ast_lowering/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_arena rustc_arena
+extern rustc_ast rustc_ast
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_hir rustc_hir
+extern rustc_index rustc_index
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate tinyvec tinyvec 2018 vendor/tinyvec-0.3.4/src/lib.rs
+cfg feature=alloc
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+crate unicode_normalization unicode_normalization 2018 vendor/unicode-normalization-0.1.13/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern tinyvec tinyvec
+crate rustc_parse rustc_parse 2018 compiler/rustc_parse/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern bitflags bitflags
+extern rustc_ast rustc_ast
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_feature rustc_feature
+extern rustc_lexer rustc_lexer
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern smallvec smallvec
+extern tracing tracing
+extern unicode_normalization unicode_normalization
+extern proc_macro proc_macro
+crate rustc_ast_passes rustc_ast_passes 2018 compiler/rustc_ast_passes/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern itertools itertools
+extern rustc_ast rustc_ast
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_feature rustc_feature
+extern rustc_parse rustc_parse
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_expand rustc_expand 2018 compiler/rustc_expand/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_ast rustc_ast
+extern rustc_ast_passes rustc_ast_passes
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_feature rustc_feature
+extern rustc_lexer rustc_lexer
+extern rustc_lint_defs rustc_lint_defs
+extern rustc_macros rustc_macros
+extern rustc_parse rustc_parse
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_parse_format rustc_parse_format 2018 compiler/rustc_parse_format/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_lexer rustc_lexer
+extern rustc_span rustc_span
+extern proc_macro proc_macro
+crate rustc_builtin_macros rustc_builtin_macros 2018 compiler/rustc_builtin_macros/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_ast rustc_ast
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_expand rustc_expand
+extern rustc_feature rustc_feature
+extern rustc_lexer rustc_lexer
+extern rustc_parse rustc_parse
+extern rustc_parse_format rustc_parse_format
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_infer rustc_infer 2018 compiler/rustc_infer/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_ast rustc_ast
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_graphviz rustc_graphviz
+extern rustc_hir rustc_hir
+extern rustc_index rustc_index
+extern rustc_macros rustc_macros
+extern rustc_middle rustc_middle
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_trait_selection rustc_trait_selection 2018 compiler/rustc_trait_selection/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_ast rustc_ast
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_hir rustc_hir
+extern rustc_index rustc_index
+extern rustc_infer rustc_infer
+extern rustc_macros rustc_macros
+extern rustc_middle rustc_middle
+extern rustc_parse_format rustc_parse_format
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate unicode_script unicode_script 2018 vendor/unicode-script/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate unicode_security unicode_security 2018 vendor/unicode-security/src/lib.rs
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+extern unicode_normalization unicode_normalization
+extern unicode_script unicode_script
+crate rustc_lint rustc_lint 2018 compiler/rustc_lint/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_ast rustc_ast
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_feature rustc_feature
+extern rustc_hir rustc_hir
+extern rustc_index rustc_index
+extern rustc_middle rustc_middle
+extern rustc_parse_format rustc_parse_format
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern rustc_trait_selection rustc_trait_selection
+extern tracing tracing
+extern unicode_security unicode_security
+extern proc_macro proc_macro
+crate snap snap 2018 vendor/snap-1.0.1/src/lib.rs
+env OUT_DIR /out/snap
+extern core core
+extern alloc alloc
+extern std std
+crate rustc_metadata rustc_metadata 2018 compiler/rustc_metadata/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+extern rustc_ast rustc_ast
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_expand rustc_expand
+extern rustc_feature rustc_feature
+extern rustc_hir rustc_hir
+extern rustc_hir_pretty rustc_hir_pretty
+extern rustc_index rustc_index
+extern rustc_macros rustc_macros
+extern rustc_middle rustc_middle
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern smallvec smallvec
+extern snap snap
+extern stable_deref_trait stable_deref_trait
+extern tracing tracing
+extern proc_macro proc_macro
+crate serde_derive serde_derive 2018
+macro derive Serialize derive_serialize
+macro derive Deserialize derive_deserialize
+crate serde serde 2015 vendor/serde-1.0.125/src/lib.rs
+cfg feature=default
+cfg feature=derive
+cfg feature=serde_derive
+cfg feature=std
+cfg ops_bound
+cfg core_reverse
+cfg de_boxed_c_str
+cfg de_boxed_path
+cfg de_rc_dst
+cfg core_duration
+cfg integer128
+cfg range_inclusive
+cfg num_nonzero
+cfg serde_derive
+cfg core_try_from
+cfg num_nonzero_signed
+cfg systemtime_checked_add
+cfg std_atomic64
+cfg std_atomic
+extern core core
+extern alloc alloc
+extern std std
+extern serde_derive serde_derive
+crate gsgdt gsgdt 2018 vendor/gsgdt/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern serde serde
+crate aho_corasick aho_corasick 2015 vendor/aho-corasick/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern memchr memchr
+crate regex_syntax regex_syntax 2015 vendor/regex-syntax-0.6.22/src/lib.rs
+cfg feature=default
+cfg feature=unicode
+cfg feature=unicode-age
+cfg feature=unicode-bool
+cfg feature=unicode-case
+cfg feature=unicode-gencat
+cfg feature=unicode-perl
+cfg feature=unicode-script
+cfg feature=unicode-segment
+extern core core
+extern alloc alloc
+extern std std
+crate thread_local thread_local 2015 vendor/thread_local-1.0.1/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern lazy_static lazy_static
+crate regex regex 2015 vendor/regex-1.4.3/src/lib.rs
+cfg feature=aho-corasick
+cfg feature=default
+cfg feature=memchr
+cfg feature=perf
+cfg feature=perf-cache
+cfg feature=perf-dfa
+cfg feature=perf-inline
+cfg feature=perf-literal
+cfg feature=std
+cfg feature=thread_local
+cfg feature=unicode
+cfg feature=unicode-age
+cfg feature=unicode-bool
+cfg feature=unicode-case
+cfg feature=unicode-gencat
+cfg feature=unicode-perl
+cfg feature=unicode-script
+cfg feature=unicode-segment
+extern core core
+extern alloc alloc
+extern std std
+extern aho_corasick aho_corasick
+extern memchr memchr
+extern regex_syntax regex_syntax
+extern thread_local thread_local
+crate rustc_mir rustc_mir 2018 compiler/rustc_mir/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern either either
+extern gsgdt gsgdt
+extern itertools itertools
+extern polonius_engine polonius_engine
+extern regex regex
+extern rustc_apfloat rustc_apfloat
+extern rustc_ast rustc_ast
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_graphviz rustc_graphviz
+extern rustc_hir rustc_hir
+extern rustc_index rustc_index
+extern rustc_infer rustc_infer
+extern rustc_lexer rustc_lexer
+extern rustc_macros rustc_macros
+extern rustc_middle rustc_middle
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern rustc_trait_selection rustc_trait_selection
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_mir_build rustc_mir_build 2018 compiler/rustc_mir_build/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_apfloat rustc_apfloat
+extern rustc_arena rustc_arena
+extern rustc_ast rustc_ast
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_hir rustc_hir
+extern rustc_index rustc_index
+extern rustc_infer rustc_infer
+extern rustc_middle rustc_middle
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern rustc_trait_selection rustc_trait_selection
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_passes rustc_passes 2018 compiler/rustc_passes/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_ast rustc_ast
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_hir rustc_hir
+extern rustc_index rustc_index
+extern rustc_lexer rustc_lexer
+extern rustc_middle rustc_middle
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern rustc_trait_selection rustc_trait_selection
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_plugin_impl rustc_plugin_impl 2018 compiler/rustc_plugin_impl/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_ast rustc_ast
+extern rustc_errors rustc_errors
+extern rustc_hir rustc_hir
+extern rustc_lint rustc_lint
+extern rustc_metadata rustc_metadata
+extern rustc_middle rustc_middle
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern proc_macro proc_macro
+crate rustc_ty_utils rustc_ty_utils 2018 compiler/rustc_ty_utils/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_hir rustc_hir
+extern rustc_infer rustc_infer
+extern rustc_middle rustc_middle
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern rustc_trait_selection rustc_trait_selection
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_typeck rustc_typeck 2018 compiler/rustc_typeck/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_arena rustc_arena
+extern rustc_ast rustc_ast
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_hir rustc_hir
+extern rustc_hir_pretty rustc_hir_pretty
+extern rustc_index rustc_index
+extern rustc_infer rustc_infer
+extern rustc_macros rustc_macros
+extern rustc_middle rustc_middle
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern rustc_trait_selection rustc_trait_selection
+extern rustc_ty_utils rustc_ty_utils
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_privacy rustc_privacy 2018 compiler/rustc_privacy/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_hir rustc_hir
+extern rustc_middle rustc_middle
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_trait_selection rustc_trait_selection
+extern rustc_typeck rustc_typeck
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_query_impl rustc_query_impl 2018 compiler/rustc_query_impl/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern measureme measureme
+extern rustc_rayon_core rustc_rayon_core
+extern rustc_ast rustc_ast
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_feature rustc_feature
+extern rustc_hir rustc_hir
+extern rustc_index rustc_index
+extern rustc_macros rustc_macros
+extern rustc_middle rustc_middle
+extern rustc_query_system rustc_query_system
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_resolve rustc_resolve 2018 compiler/rustc_resolve/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern bitflags bitflags
+extern rustc_arena rustc_arena
+extern rustc_ast rustc_ast
+extern rustc_ast_lowering rustc_ast_lowering
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_expand rustc_expand
+extern rustc_feature rustc_feature
+extern rustc_hir rustc_hir
+extern rustc_index rustc_index
+extern rustc_metadata rustc_metadata
+extern rustc_middle rustc_middle
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate fixedbitset fixedbitset 2015 vendor/fixedbitset/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate petgraph petgraph 2018 vendor/petgraph/src/lib.rs
+cfg feature=default
+cfg feature=graphmap
+cfg feature=matrix_graph
+cfg feature=stable_graph
+extern core core
+extern alloc alloc
+extern std std
+extern fixedbitset fixedbitset
+extern indexmap indexmap
+crate ansi_term ansi_term 2015 vendor/ansi_term/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate num_traits num_traits 2015 vendor/num-traits-0.2.12/src/lib.rs
+cfg has_i128
+cfg has_to_int_unchecked
+extern core core
+extern alloc alloc
+extern std std
+crate num_integer num_integer 2015 vendor/num-integer-0.1.43/src/lib.rs
+cfg has_i128
+extern core core
+extern alloc alloc
+extern std std
+extern num_traits num_traits
+crate chrono chrono 2015 vendor/chrono/src/lib.rs
+cfg feature=clock
+cfg feature=libc
+cfg feature=std
+cfg feature=winapi
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+extern num_integer num_integer
+extern num_traits num_traits
+crate byteorder byteorder 2015 vendor/byteorder-1.3.4/src/lib.rs
+cfg byteorder_i128
+extern core core
+extern alloc alloc
+extern std std
+crate regex_automata regex_automata 2015 vendor/regex-automata/src/lib.rs
+cfg feature=default
+cfg feature=regex-syntax
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern byteorder byteorder
+extern regex_syntax regex_syntax
+crate matchers matchers 2018 vendor/matchers/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern regex_automata regex_automata
+crate itoa itoa 2015 vendor/itoa-0.4.6/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate ryu ryu 2018 vendor/ryu/src/lib.rs
+cfg integer128
+cfg maybe_uninit
+extern core core
+extern alloc alloc
+extern std std
+crate serde_json serde_json 2018 vendor/serde_json-1.0.59/src/lib.rs
+cfg feature=default
+cfg feature=std
+cfg limb_width_64
+extern core core
+extern alloc alloc
+extern std std
+extern itoa itoa
+extern ryu ryu
+extern serde serde
+crate sharded_slab sharded_slab 2018 vendor/sharded-slab/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern lazy_static lazy_static
+crate tracing_log tracing_log 2018 vendor/tracing-log/src/lib.rs
+cfg feature=default
+cfg feature=log-tracer
+cfg feature=std
+cfg feature=trace-logger
+extern core core
+extern alloc alloc
+extern std std
+extern lazy_static lazy_static
+extern log log
+extern tracing_core tracing_core
+crate tracing_serde tracing_serde 2018 vendor/tracing-serde/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern serde serde
+extern tracing_core tracing_core
+crate tracing_subscriber tracing_subscriber 2018 vendor/tracing-subscriber-0.2.16/src/lib.rs
+cfg feature=ansi
+cfg feature=ansi_term
+cfg feature=chrono
+cfg feature=default
+cfg feature=env-filter
+cfg feature=fmt
+cfg feature=json
+cfg feature=lazy_static
+cfg feature=matchers
+cfg feature=parking_lot
+cfg feature=regex
+cfg feature=registry
+cfg feature=serde
+cfg feature=serde_json
+cfg feature=sharded-slab
+cfg feature=smallvec
+cfg feature=thread_local
+cfg feature=tracing
+cfg feature=tracing-log
+cfg feature=tracing-serde
+extern core core
+extern alloc alloc
+extern std std
+extern ansi_term ansi_term
+extern chrono chrono
+extern lazy_static lazy_static
+extern matchers matchers
+extern parking_lot parking_lot
+extern regex regex
+extern serde serde
+extern serde_json serde_json
+extern sharded_slab sharded_slab
+extern smallvec smallvec
+extern thread_local thread_local
+extern tracing tracing
+extern tracing_core tracing_core
+extern tracing_log tracing_log
+extern tracing_serde tracing_serde
+crate tracing_tree tracing_tree 2018 vendor/tracing-tree/src/lib.rs
+cfg feature=default
+cfg feature=tracing-log
+extern core core
+extern alloc alloc
+extern std std
+extern ansi_term ansi_term
+extern atty atty
+extern termcolor termcolor
+extern tracing tracing
+extern tracing_log tracing_log
+extern tracing_subscriber tracing_subscriber
+crate chalk_solve chalk_solve 2018 vendor/chalk-solve-0.55.0/src/lib.rs
+cfg feature=default
+cfg feature=tracing-full
+cfg feature=tracing-subscriber
+cfg feature=tracing-tree
+extern core core
+extern alloc alloc
+extern std std
+extern chalk_derive chalk_derive
+extern chalk_ir chalk_ir
+extern ena ena
+extern itertools itertools
+extern petgraph petgraph
+extern rustc_hash rustc_hash
+extern tracing tracing
+extern tracing_subscriber tracing_subscriber
+extern tracing_tree tracing_tree
+crate chalk_engine chalk_engine 2018 vendor/chalk-engine/src/lib.rs
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+extern chalk_derive chalk_derive
+extern chalk_ir chalk_ir
+extern chalk_solve chalk_solve
+extern rustc_hash rustc_hash
+extern tracing tracing
+crate rustc_traits rustc_traits 2018 compiler/rustc_traits/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern chalk_engine chalk_engine
+extern chalk_ir chalk_ir
+extern chalk_solve chalk_solve
+extern rustc_ast rustc_ast
+extern rustc_attr rustc_attr
+extern rustc_data_structures rustc_data_structures
+extern rustc_hir rustc_hir
+extern rustc_index rustc_index
+extern rustc_infer rustc_infer
+extern rustc_middle rustc_middle
+extern rustc_span rustc_span
+extern rustc_trait_selection rustc_trait_selection
+extern smallvec smallvec
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_interface rustc_interface 2018 compiler/rustc_interface/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern libc libc_0_2_93
+extern rayon rustc_rayon
+extern rustc_rayon_core rustc_rayon_core
+extern rustc_ast rustc_ast
+extern rustc_ast_lowering rustc_ast_lowering
+extern rustc_ast_passes rustc_ast_passes
+extern rustc_attr rustc_attr
+extern rustc_builtin_macros rustc_builtin_macros
+extern rustc_codegen_ssa rustc_codegen_ssa
+extern rustc_data_structures rustc_data_structures
+extern rustc_errors rustc_errors
+extern rustc_expand rustc_expand
+extern rustc_hir rustc_hir
+extern rustc_incremental rustc_incremental
+extern rustc_index rustc_index
+extern rustc_lint rustc_lint
+extern rustc_metadata rustc_metadata
+extern rustc_middle rustc_middle
+extern rustc_mir rustc_mir
+extern rustc_mir_build rustc_mir_build
+extern rustc_parse rustc_parse
+extern rustc_passes rustc_passes
+extern rustc_plugin_impl rustc_plugin_impl
+extern rustc_privacy rustc_privacy
+extern rustc_query_impl rustc_query_impl
+extern rustc_resolve rustc_resolve
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_symbol_mangling rustc_symbol_mangling
+extern rustc_trait_selection rustc_trait_selection
+extern rustc_traits rustc_traits
+extern rustc_ty_utils rustc_ty_utils
+extern rustc_typeck rustc_typeck
+extern smallvec smallvec
+extern tempfile tempfile
+extern tracing tracing
+extern proc_macro proc_macro
+crate rls_span rls_span 2018 vendor/rls-span/src/lib.rs
+cfg feature=default
+cfg feature=derive
+extern core core
+extern alloc alloc
+extern std std
+extern serde serde
+crate rls_data rls_data 2018 vendor/rls-data/src/lib.rs
+cfg feature=default
+cfg feature=derive
+extern core core
+extern alloc alloc
+extern std std
+extern rls_span rls_span
+extern serde serde
+crate rustc_save_analysis rustc_save_analysis 2018 compiler/rustc_save_analysis/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rls_data rls_data
+extern rls_span rls_span
+extern rustc_ast rustc_ast
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_data_structures rustc_data_structures
+extern rustc_hir rustc_hir
+extern rustc_hir_pretty rustc_hir_pretty
+extern rustc_lexer rustc_lexer
+extern rustc_middle rustc_middle
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern serde_json serde_json
+extern tracing tracing
+extern proc_macro proc_macro
+crate rustc_driver rustc_driver 2018 compiler/rustc_driver/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern atty atty
+extern libc libc_0_2_93
+extern rustc_ast rustc_ast
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_codegen_ssa rustc_codegen_ssa
+extern rustc_data_structures rustc_data_structures
+extern rustc_error_codes rustc_error_codes
+extern rustc_errors rustc_errors
+extern rustc_feature rustc_feature
+extern rustc_hir rustc_hir
+extern rustc_hir_pretty rustc_hir_pretty
+extern rustc_interface rustc_interface
+extern rustc_lint rustc_lint
+extern rustc_metadata rustc_metadata
+extern rustc_middle rustc_middle
+extern rustc_mir rustc_mir
+extern rustc_mir_build rustc_mir_build
+extern rustc_parse rustc_parse
+extern rustc_plugin_impl rustc_plugin_impl
+extern rustc_save_analysis rustc_save_analysis
+extern rustc_serialize rustc_serialize
+extern rustc_session rustc_session
+extern rustc_span rustc_span
+extern rustc_target rustc_target
+extern rustc_typeck rustc_typeck
+extern tracing tracing
+extern tracing_subscriber tracing_subscriber
+extern tracing_tree tracing_tree
+extern proc_macro proc_macro
+crate ar ar 2015 vendor/ar/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate cranelift_entity cranelift_entity 2018 vendor/cranelift-entity/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate cranelift_bforest cranelift_bforest 2018 vendor/cranelift-bforest/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern cranelift_entity cranelift_entity
+crate cranelift_codegen_shared cranelift_codegen_shared 2018 vendor/cranelift-codegen-shared/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate indexmap_1_6_1 indexmap 2018 vendor/indexmap-1.6.1/src/lib.rs
+cfg has_std
+extern core core
+extern alloc alloc
+extern std std
+extern hashbrown hashbrown
+crate gimli gimli 2018 vendor/gimli/src/lib.rs
+cfg feature=indexmap
+cfg feature=write
+extern core core
+extern alloc alloc
+extern std std
+extern indexmap indexmap_1_6_1
+crate log_0_4_14 log 2015 vendor/log/src/lib.rs
+cfg atomic_cas
+cfg has_atomics
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if_1_0_0
+crate smallvec_1_6_1 smallvec 2018 vendor/smallvec/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+crate regalloc regalloc 2018 vendor/regalloc/src/lib.rs
+cfg feature=default
+extern core core
+extern alloc alloc
+extern std std
+extern log log_0_4_14
+extern rustc_hash rustc_hash
+extern smallvec smallvec_1_6_1
+crate target_lexicon target_lexicon 2018 vendor/target-lexicon/src/lib.rs
+cfg feature=default
+cfg feature=rust_1_40
+env OUT_DIR /out/target_lexicon
+extern core core
+extern alloc alloc
+extern std std
+crate cranelift_codegen cranelift_codegen 2018 vendor/cranelift-codegen/src/lib.rs
+cfg feature=default
+cfg feature=gimli
+cfg feature=std
+cfg feature=unwind
+env OUT_DIR /out/cranelift_codegen
+extern core core
+extern alloc alloc
+extern std std
+extern cranelift_bforest cranelift_bforest
+extern cranelift_codegen_shared cranelift_codegen_shared
+extern cranelift_entity cranelift_entity
+extern gimli gimli
+extern log log_0_4_14
+extern regalloc regalloc
+extern smallvec smallvec_1_6_1
+extern target_lexicon target_lexicon
+crate cranelift_frontend cranelift_frontend 2018 vendor/cranelift-frontend/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern cranelift_codegen cranelift_codegen
+extern log log_0_4_14
+extern smallvec smallvec_1_6_1
+extern target_lexicon target_lexicon
+crate anyhow anyhow 2018 vendor/anyhow-1.0.38/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+crate cranelift_module cranelift_module 2018 vendor/cranelift-module/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern anyhow anyhow
+extern cranelift_codegen cranelift_codegen
+extern cranelift_entity cranelift_entity
+extern log log_0_4_14
+crate cranelift_native cranelift_native 2018 vendor/cranelift-native/src/lib.rs
+cfg feature=default
+cfg feature=std
+extern core core
+extern alloc alloc
+extern std std
+extern cranelift_codegen cranelift_codegen
+extern target_lexicon target_lexicon
+crate crc32fast_1_2_1 crc32fast 2015 vendor/crc32fast/src/lib.rs
+cfg feature=default
+cfg feature=std
+cfg crc32fast_stdarchx86
+extern core core
+extern alloc alloc
+extern std std
+extern cfg_if cfg_if_1_0_0
+crate object_0_24_0 object 2018 vendor/object-0.24.0/src/lib.rs
+cfg feature=archive
+cfg feature=coff
+cfg feature=crc32fast
+cfg feature=elf
+cfg feature=indexmap
+cfg feature=macho
+cfg feature=pe
+cfg feature=read_core
+cfg feature=std
+cfg feature=write
+cfg feature=write_core
+extern core core
+extern alloc alloc
+extern std std
+extern crc32fast crc32fast_1_2_1
+extern indexmap indexmap_1_6_1
+crate cranelift_object cranelift_object 2018 vendor/cranelift-object/src/lib.rs
+extern core core
+extern alloc alloc
+extern std std
+extern anyhow anyhow
+extern cranelift_codegen cranelift_codegen
+extern cranelift_module cranelift_module
+extern log log_0_4_14
+extern object object_0_24_0
+extern target_lexicon target_lexicon
+crate rustc_codegen_cranelift rustc_codegen_cranelift 2018 compiler/rustc_codegen_cranelift/src/lib.rs
+cfg feature=inline_asm
+extern core core
+extern alloc alloc
+extern std std
+extern ar ar
+extern cranelift_codegen cranelift_codegen
+extern cranelift_frontend cranelift_frontend
+extern cranelift_module cranelift_module
+extern cranelift_native cranelift_native
+extern cranelift_object cranelift_object
+extern gimli gimli
+extern indexmap indexmap_1_6_1
+extern object object_0_24_0
+extern smallvec smallvec_1_6_1
+extern target_lexicon target_lexicon
+extern proc_macro proc_macro
+extern rustc_apfloat rustc_apfloat
+extern rustc_hash rustc_hash
+extern rustc_rayon_core rustc_rayon_core
+extern rustc_rayon rustc_rayon
+extern rustc_graphviz rustc_graphviz
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern rustc_index rustc_index
+extern rustc_data_structures rustc_data_structures
+extern rustc_lexer rustc_lexer
+extern rustc_arena rustc_arena
+extern rustc_span rustc_span
+extern rustc_ast rustc_ast
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_target rustc_target
+extern rustc_lint_defs rustc_lint_defs
+extern rustc_errors rustc_errors
+extern rustc_feature rustc_feature
+extern rustc_fs_util rustc_fs_util
+extern rustc_session rustc_session
+extern rustc_attr rustc_attr
+extern rustc_hir rustc_hir
+extern rustc_query_system rustc_query_system
+extern rustc_type_ir rustc_type_ir
+extern rustc_middle rustc_middle
+extern rustc_incremental rustc_incremental
+extern rustc_symbol_mangling rustc_symbol_mangling
+extern rustc_codegen_ssa rustc_codegen_ssa
+extern rustc_error_codes rustc_error_codes
+extern rustc_hir_pretty rustc_hir_pretty
+extern rustc_ast_lowering rustc_ast_lowering
+extern rustc_parse rustc_parse
+extern rustc_ast_passes rustc_ast_passes
+extern rustc_expand rustc_expand
+extern rustc_parse_format rustc_parse_format
+extern rustc_builtin_macros rustc_builtin_macros
+extern rustc_infer rustc_infer
+extern rustc_trait_selection rustc_trait_selection
+extern rustc_lint rustc_lint
+extern rustc_metadata rustc_metadata
+extern rustc_mir rustc_mir
+extern rustc_mir_build rustc_mir_build
+extern rustc_passes rustc_passes
+extern rustc_plugin_impl rustc_plugin_impl
+extern rustc_ty_utils rustc_ty_utils
+extern rustc_typeck rustc_typeck
+extern rustc_privacy rustc_privacy
+extern rustc_query_impl rustc_query_impl
+extern rustc_resolve rustc_resolve
+extern rustc_traits rustc_traits
+extern rustc_interface rustc_interface
+extern rustc_save_analysis rustc_save_analysis
+extern rustc_driver rustc_driver
+extern snap snap
+crate main cg_clif 2018 compiler/rustc_codegen_cranelift/src/bin/cg_clif.rs
+extern core core
+extern alloc alloc
+extern std std
+extern rustc_codegen_cranelift rustc_codegen_cranelift
+extern rustc_apfloat rustc_apfloat
+extern rustc_hash rustc_hash
+extern rustc_rayon_core rustc_rayon_core
+extern rustc_rayon rustc_rayon
+extern rustc_graphviz rustc_graphviz
+extern rustc_macros rustc_macros
+extern rustc_serialize rustc_serialize
+extern rustc_index rustc_index
+extern rustc_data_structures rustc_data_structures
+extern rustc_lexer rustc_lexer
+extern rustc_arena rustc_arena
+extern rustc_span rustc_span
+extern rustc_ast rustc_ast
+extern rustc_ast_pretty rustc_ast_pretty
+extern rustc_target rustc_target
+extern rustc_lint_defs rustc_lint_defs
+extern rustc_errors rustc_errors
+extern rustc_feature rustc_feature
+extern rustc_fs_util rustc_fs_util
+extern rustc_session rustc_session
+extern rustc_attr rustc_attr
+extern rustc_hir rustc_hir
+extern rustc_query_system rustc_query_system
+extern rustc_type_ir rustc_type_ir
+extern rustc_middle rustc_middle
+extern rustc_incremental rustc_incremental
+extern rustc_symbol_mangling rustc_symbol_mangling
+extern rustc_codegen_ssa rustc_codegen_ssa
+extern rustc_error_codes rustc_error_codes
+extern rustc_hir_pretty rustc_hir_pretty
+extern rustc_ast_lowering rustc_ast_lowering
+extern rustc_parse rustc_parse
+extern rustc_ast_passes rustc_ast_passes
+extern rustc_expand rustc_expand
+extern rustc_parse_format rustc_parse_format
+extern rustc_builtin_macros rustc_builtin_macros
+extern rustc_infer rustc_infer
+extern rustc_trait_selection rustc_trait_selection
+extern rustc_lint rustc_lint
+extern rustc_metadata rustc_metadata
+extern rustc_mir rustc_mir
+extern rustc_mir_build rustc_mir_build
+extern rustc_passes rustc_passes
+extern rustc_plugin_impl rustc_plugin_impl
+extern rustc_ty_utils rustc_ty_utils
+extern rustc_typeck rustc_typeck
+extern rustc_privacy rustc_privacy
+extern rustc_query_impl rustc_query_impl
+extern rustc_resolve rustc_resolve
+extern rustc_traits rustc_traits
+extern rustc_interface rustc_interface
+extern rustc_save_analysis rustc_save_analysis
+extern rustc_driver rustc_driver
+extern snap snap

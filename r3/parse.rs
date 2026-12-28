@@ -175,7 +175,7 @@ fn path_of_word(w: usize) -> usize {
 pub fn is_path_start() -> bool {
     if kind() == NAME {
         let v = value();
-        return !is_reserved(v) || v == W_SELF || v == W_SELF_TYPE || v == W_SUPER || v == W_CRATE;
+        return !is_reserved(v) || v == W_SELF || v == W_SELF_TYPE || v == W_SUPER || v == W_CRATE || v == W_TRY && ahead(1) == NOT;
     }
     kind() == COLONS || kind() == DOLLAR_CRATE || starts(LESS) || is_type_group()
 }
@@ -1427,7 +1427,7 @@ fn statement_macro() -> usize {
     let behind = K_VALUE.at(open) + 1;
     let braces = kind() == OPEN_BRACE;
     P.set(behind);
-    let ends = is(SEMICOLON) || is(END) && braces;
+    let ends = is(SEMICOLON) || is(END);
     if ends || braces && !is(DOT) && !is(QUESTION) {
         if SKIM.get() != 0 {
             take(SEMICOLON);
@@ -1482,9 +1482,15 @@ pub fn read_statements(end: usize) -> usize {
         let wanted = attributes_allow(attributes);
         let t = P.get();
         let mut one = 0;
+        // nothing is written for a macro that is not wanted
+        let skim = SKIM.get();
+        if !wanted {
+            SKIM.set(1);
+        }
         if is_word(W_LET) {
             one = read_let(t);
         } else if is_item_start() {
+            SKIM.set(skim);
             if !wanted {
                 skip_item();
                 continue;
@@ -1494,22 +1500,24 @@ pub fn read_statements(end: usize) -> usize {
             }
             P.set(first);
             let macros = MACROS.get();
+            let definitions = DEFINITIONS.get();
             read_item(HERE.get(), 0);
+            let mut of_macro = 0;
             if MACROS.get() != macros {
-                let of_macro = new_node(S_MACRO, last_macro(), 0, 0, t);
-                list = join(list, of_macro);
+                of_macro = last_macro();
+            } else if definitions < DEFINITIONS.get() && definition(definitions) == MACRO {
+                of_macro = definitions;
+            }
+            if of_macro != 0 {
+                let place = new_node(S_MACRO, of_macro, 0, 0, t);
+                list = join(list, place);
             }
             continue;
         } else {
             if is_macro_statement() {
-                // nothing is written for a macro that is not wanted
-                let skim = SKIM.get();
-                if !wanted {
-                    SKIM.set(1);
-                }
                 let more = statement_macro();
-                SKIM.set(skim);
                 if GOES_ON.get() == 0 {
+                    SKIM.set(skim);
                     if wanted {
                         list = join(list, more);
                     }
@@ -1528,6 +1536,7 @@ pub fn read_statements(end: usize) -> usize {
                 one = new_node(S_VALUE, one, 0, 0, t);
             }
         }
+        SKIM.set(skim);
         if wanted {
             list = join(list, one);
         }

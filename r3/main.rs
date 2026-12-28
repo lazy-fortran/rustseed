@@ -21,6 +21,7 @@ mod parse;
 mod patterns;
 mod prelude;
 mod probe;
+mod programs;
 mod reals;
 mod resolve;
 mod text;
@@ -49,6 +50,7 @@ use parse::*;
 use patterns::*;
 use prelude::*;
 use probe::*;
+use programs::*;
 use reals::*;
 use resolve::*;
 use text::*;
@@ -96,6 +98,9 @@ fn number_in(name: usize) -> usize {
 // The first file names the crates in their order, each one behind those that it uses:
 //   crate ID NAME EDITION FILE      followed by its settings, those before the first crate hold for all
 //   cfg NAME[=VALUE]                extern NAME ID                env NAME VALUE
+// A crate of procedural macros has no file, but these settings, WAY is call, derive or attribute:
+//   macro WAY NAME FUNCTION
+// answers FILE says what these macros made, see programs.rs
 fn read_plan() {
     AT_LINE.set(F_START.at(1));
     while AT_LINE.get() < F_END.at(1) {
@@ -122,6 +127,18 @@ fn read_plan() {
         } else if is_name(word, b"env") {
             let name = read_word();
             new_setting(CRATES.get(), b'v' as usize, name, read_rest());
+        } else if is_name(word, b"macro") {
+            let way = read_word();
+            let mut kind = OF_CALL;
+            if is_name(way, b"derive") {
+                kind = OF_DERIVE;
+            } else if is_name(way, b"attribute") {
+                kind = OF_ATTRIBUTE;
+            }
+            let name = read_word();
+            new_setting(CRATES.get(), kind, name, read_rest());
+        } else if is_name(word, b"answers") {
+            read_answers(find_file(read_rest()));
         } else if word != W_NOTHING {
             fail_name(b"unknown word in the plan", word);
         }
@@ -164,6 +181,10 @@ fn main() {
     start_traits();
     enter_impls();
     enter_symbols();
+    read_early_bodies();
+    if WANTED.get() > 0 {
+        write_wanted();
+    }
     emit_program(main_function());
     stop(0);
 }

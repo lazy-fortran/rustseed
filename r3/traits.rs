@@ -73,7 +73,7 @@ fn with_above(list: usize, of_trait: usize, arguments: usize, item: usize, value
         // conditions of the trait itself, as where Self::Item: B
         q = bounds_of(of_trait);
         while q > 1 {
-            if first_part(Q_LIST.at(q)) != parameter_type(own_parameters(of_trait)) {
+            if kind_of(first_part(Q_LIST.at(q))) != Y_PARAMETER {
                 result = with_above(result, Q_TRAIT.at(q), put_in_list(Q_LIST.at(q), arguments), Q_ITEM.at(q), put_in(Q_VALUE.at(q), arguments));
             }
             q = Q_NEXT.at(q);
@@ -564,7 +564,10 @@ fn impl_fits(d: usize, arguments: usize) -> bool {
 fn try_impls(of_trait: usize, head: usize, arguments: usize) {
     let mut v = first_impl(of_trait, head);
     while v != 0 {
-        try_impl(v, arguments);
+        // a crate knows only the impls of the crates that it uses
+        if EXACT.get() != 0 || uses_crate(CRATE.get(), D_CRATE.at(entered_impl(v))) {
+            try_impl(v, arguments);
+        }
         v = next_impl(v);
     }
 }

@@ -110,20 +110,23 @@ static CIRCLE: Number = Number::new(); // 1: a glob was left out, since it is at
 // The name in a module or enum, seen from another module
 pub fn lookup(owner: usize, name: usize, space: usize, from: usize) -> usize {
     let mut d = first_named(owner, name);
+    let mut hidden = false; // a private name stands before the globs too
     while d != 0 {
-        if is_visible(d, from) || definition(d) == MACRO {
-            if definition(d) == IMPORT {
-                let target = import_target(d, space);
-                if target != 0 {
-                    return target;
-                }
-            } else if is_in(d, space) {
-                return d;
+        let mut target = 0;
+        if definition(d) == IMPORT {
+            target = import_target(d, space);
+        } else if is_in(d, space) {
+            target = d;
+        }
+        if target != 0 {
+            if is_visible(d, from) || definition(d) == MACRO {
+                return target;
             }
+            hidden = true;
         }
         d = next_named(d);
     }
-    if definition(owner) != MODULE {
+    if hidden || definition(owner) != MODULE {
         return 0;
     }
     lookup_globs(owner, name, space, from)
@@ -245,6 +248,22 @@ pub fn primitive_number(d: usize) -> usize {
     d - FIRST_PRIMITIVE.get()
 }
 
+// The root of the crate known by this name, by the plan or by extern crate
+fn outer_crate(name: usize) -> usize {
+    let other = extern_crate(CRATE.get(), name);
+    if other != 0 {
+        return C_ROOT.at(other);
+    }
+    let mut d = first_named(crate_module(), name);
+    while d != 0 {
+        if definition(d) == IMPORT && has(d, OUTER_CRATE) {
+            return D_OTHER.at(d);
+        }
+        d = next_named(d);
+    }
+    0
+}
+
 // A name at the start of a path: in the blocks and the module around, then crates, prelude, primitive types
 pub fn resolve_name(name: usize, module: usize, space: usize) -> usize {
     let mut m = module;
@@ -259,16 +278,9 @@ pub fn resolve_name(name: usize, module: usize, space: usize) -> usize {
         m = D_PARENT.at(m);
     }
     if space == TYPES {
-        let other = extern_crate(CRATE.get(), name);
+        let other = outer_crate(name);
         if other != 0 {
-            return C_ROOT.at(other);
-        }
-        let mut d = first_named(crate_module(), name);
-        while d != 0 {
-            if definition(d) == IMPORT && has(d, OUTER_CRATE) {
-                return D_OTHER.at(d);
-            }
-            d = next_named(d);
+            return other;
         }
     }
     let prelude = prelude_of(CRATE.get());
@@ -308,10 +320,7 @@ fn resolve_from(path: usize, module: usize, space: usize, is_import: bool) -> us
     } else if name == W_SUPER {
         d = real_module(D_PARENT.at(real_module(module)));
     } else if N_D.at(path) != 0 && EDITION.get() != 2015 {
-        let other = extern_crate(CRATE.get(), name);
-        if other != 0 {
-            d = C_ROOT.at(other);
-        }
+        d = outer_crate(name);
     } else if EDITION.get() == 2015 && (is_import || N_D.at(path) != 0) {
         d = lookup(crate_module(), name, own, module);
         if d == 0 && own == TYPES {
@@ -356,11 +365,37 @@ fn resolve_from(path: usize, module: usize, space: usize, is_import: bool) -> us
     d
 }
 
+// The module where a path is looked up: for one that a macro wrote, defined by the word macro, the module of this macro
+fn module_for(path: usize, module: usize) -> usize {
+    let context = K_CONTEXT.at(N_A.at(N_A.at(path)));
+    if context != 0 {
+        let d = macro_of_context(context);
+        if D_BODY.at(d) != 0 && !has(d, RULES) {
+            return D_MODULE.at(d);
+        }
+    }
+    module
+}
+
 pub fn resolve(path: usize, module: usize, space: usize) -> usize {
+    let own = module_for(path, module);
+    if own != module {
+        let crate_ = CRATE.get();
+        let edition = EDITION.get();
+        CRATE.set(D_CRATE.at(own));
+        EDITION.set(C_EDITION.at(CRATE.get()));
+        let d = resolve_from(path, own, space, false);
+        CRATE.set(crate_);
+        EDITION.set(edition);
+        if d != 0 {
+            return d;
+        }
+    }
     resolve_from(path, module, space, false)
 }
 
-pub fn resolve_macro(path: usize, module: usize) -> usize {
+pub fn resolve_macro(path: usize, here: usize) -> usize {
+    let module = module_for(path, here);
     let mut s = N_A.at(path);
     if N_NEXT.at(s) == 0 && N_D.at(path) == 0 {
         // the prelude comes after the crates with macro_use

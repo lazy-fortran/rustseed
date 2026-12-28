@@ -276,6 +276,17 @@ fn is_letter(c: u8) -> bool {
     c >= b'a' && c <= b'z' || c >= b'A' && c <= b'Z' || c == b'_' || c >= 128
 }
 
+// Length of a white space outside of ASCII: end of line, marks of direction, separators of lines and paragraphs. 0 for all else
+fn other_space() -> usize {
+    if byte(0) == 226 && byte(1) == 128 && (byte(2) == 142 || byte(2) == 143 || byte(2) == 168 || byte(2) == 169) {
+        return 3;
+    }
+    if byte(0) == 194 && byte(1) == 133 {
+        return 2;
+    }
+    0
+}
+
 fn digit(c: u8) -> usize {
     if is_digit(c) {
         return (c - b'0') as usize;
@@ -510,7 +521,7 @@ fn raw_text(kind: usize) {
 }
 
 fn word() -> usize {
-    while is_letter(byte(0)) || is_digit(byte(0)) {
+    while (is_letter(byte(0)) || is_digit(byte(0))) && other_space() == 0 {
         name_byte(byte(0));
         skip(1);
     }
@@ -733,10 +744,8 @@ pub fn read_tokens(start: usize, end: usize) -> usize {
         MESSAGE_PLACE.set(AT.get());
         if c == 32 || c >= 9 && c <= 13 {
             skip(1);
-        } else if c == 226 && byte(1) == 128 && (byte(2) == 142 || byte(2) == 143 || byte(2) == 168 || byte(2) == 169) {
-            skip(3); // marks of direction, separators of lines and paragraphs
-        } else if c == 194 && byte(1) == 133 {
-            skip(2);
+        } else if other_space() != 0 {
+            skip(other_space());
         } else if c == b'/' && (byte(1) == b'/' || byte(1) == b'*') {
             comment();
         } else if c == b'"' {
@@ -763,16 +772,21 @@ pub fn read_tokens(start: usize, end: usize) -> usize {
 // Tokens of a text made by the compiler. No END. _core is the crate core
 pub fn emit(s: &[u8], context: usize) {
     let start = SOURCE_END.get();
-    let at = AT.get();
-    let stop = STOP.get();
     for i in 0..s.len() {
         SOURCE.put(start + i, s[i]);
     }
-    FIXED.set(MESSAGE_PLACE.get());
-    let place = MESSAGE_PLACE.get();
+    read_text(start, start + s.len(), context, MESSAGE_PLACE.get());
+}
+
+// Tokens of a part of SOURCE as if they stood at place. No END
+pub fn read_text(start: usize, end: usize, context: usize, place: usize) {
+    let at = AT.get();
+    let stop = STOP.get();
+    let message = MESSAGE_PLACE.get();
+    FIXED.set(place);
     WORD_CONTEXT.set(context);
     AT.set(start);
-    STOP.set(start + s.len());
+    STOP.set(end);
     while AT.get() < STOP.get() {
         let c = byte(0);
         if c == 32 || c == 10 {
@@ -799,7 +813,7 @@ pub fn emit(s: &[u8], context: usize) {
     }
     FIXED.set(0);
     WORD_CONTEXT.set(0);
-    MESSAGE_PLACE.set(place);
+    MESSAGE_PLACE.set(message);
     AT.set(at);
     STOP.set(stop);
 }

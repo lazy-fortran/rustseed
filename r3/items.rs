@@ -510,10 +510,27 @@ fn read_function(d: usize, abi: usize) {
     read_conditions(generics);
     if is(OPEN_BRACE) {
         D_BODY.put(d, P.get());
+        let first = P.get();
         P.set(value() + 1);
+        find_impl(d, first, P.get());
+        if attribute(d, b"target_feature") != 0 {
+            D_BODY.put(d, stopping_body());
+        }
     } else {
         expect(SEMICOLON);
     }
+}
+
+// Programs run functions for extensions of the processor only if there are some, and R3 always says that there are none
+static STOPPING_BODY: Number = Number::new();
+
+fn stopping_body() -> usize {
+    if STOPPING_BODY.get() == 0 {
+        STOPPING_BODY.set(TOKENS.get());
+        emit(b"{ _core::intrinsics::abort() }", 0);
+        finish_tokens(STOPPING_BODY.get());
+    }
+    STOPPING_BODY.get()
 }
 
 fn read_tuple_fields(d: usize) {
@@ -868,8 +885,14 @@ fn read_items(module: usize) {
     HERE.set(module);
     let attributes = read_inner_attributes(D_ATTRIBUTES.at(module));
     D_ATTRIBUTES.put(module, attributes);
+    let wanted = attributes_allow(attributes);
     while !is(END) && !is(CLOSE_BRACE) {
-        read_item(module, 0);
+        if wanted {
+            read_item(module, 0);
+        } else {
+            let after = behind(P.get());
+            P.set(after);
+        }
     }
 }
 
@@ -921,6 +944,7 @@ fn read_module(d: usize) {
         } else {
             MODULE_FOLDER.set(file_with(name, b""));
         }
+        FILE_FOLDER.set(MODULE_FOLDER.get());
         read_items(d);
         expect(CLOSE_BRACE);
     } else {
@@ -1093,9 +1117,20 @@ fn skip_to_semicolon() {
     next();
 }
 
-// The definitions of _ hold impl blocks, so they are read at once
-pub static UNNAMED: Number = Number::new();
-pub static UNNAMED_AT: Table<100000> = Table::new();
+// Bodies with impl blocks, which count everywhere, or with procedural macros
+const MAX_EARLY: usize = 1000000;
+pub static EARLY: Number = Number::new();
+pub static EARLY_AT: Table<MAX_EARLY> = Table::new();
+
+fn find_impl(d: usize, first: usize, end: usize) {
+    for t in first..end {
+        if K_KIND.at(t) as usize == NAME && (K_VALUE.at(t) == W_IMPL || is_program_name(K_VALUE.at(t))) {
+            limit(EARLY.get(), MAX_EARLY);
+            EARLY_AT.put(EARLY.next(), d);
+            return;
+        }
+    }
+}
 
 pub fn read_item(module: usize, owner: usize) {
     let mut parent = owner;
@@ -1122,6 +1157,12 @@ pub fn read_item(module: usize, owner: usize) {
     if is(CLOSE_BRACE) || is(END) {
         return;
     }
+    let program = attribute_program(attributes);
+    if program != 0 {
+        apply_attribute(program, attributes, owner);
+        return;
+    }
+    let begin = P.get();
     let mut visible = read_visibility();
     if owner != 0 && (definition(owner) == TRAIT || D_NODE.at(owner) != 0) {
         visible = 0;
@@ -1162,7 +1203,6 @@ pub fn read_item(module: usize, owner: usize) {
             return;
         }
     }
-    let first = P.get();
     if take_word(W_FN) {
         let t = P.get();
         next();
@@ -1172,16 +1212,16 @@ pub fn read_item(module: usize, owner: usize) {
     } else if take_word(W_STRUCT) {
         let d = item(STRUCT, take_name(), parent, attributes, visible);
         read_struct(d);
-        derive(d, first);
+        derive(d, begin);
     } else if is_word(W_UNION) && ahead(1) == NAME {
         next();
         let d = item(UNION, take_name(), parent, attributes, visible);
         read_struct(d);
-        derive(d, first);
+        derive(d, begin);
     } else if take_word(W_ENUM) {
         let d = item(ENUM, take_name(), parent, attributes, visible);
         read_enum(d);
-        derive(d, first);
+        derive(d, begin);
     } else if take_word(W_TRAIT) {
         let d = item(TRAIT, take_name(), parent, attributes, visible);
         set_flag(d, flags);
@@ -1225,11 +1265,10 @@ pub fn read_item(module: usize, owner: usize) {
         D_NODE.put(d, of);
         if take(ASSIGN) {
             D_BODY.put(d, P.get());
-            if D_NAME.at(d) == 0 {
-                UNNAMED_AT.put(UNNAMED.next(), d);
-            }
         }
+        let first = P.get();
         skip_to_semicolon();
+        find_impl(d, first, P.get());
     } else if take_word(W_USE) {
         read_import(0, 0, visible);
         expect(SEMICOLON);
@@ -1307,6 +1346,30 @@ pub fn extern_crate(crate_: usize, name: usize) -> usize {
     0
 }
 
+static USES_CRATE: Bytes<1000000> = Bytes::new(); // 1: yes, 2: no
+
+// Whether a crate uses another one, itself or through others
+pub fn uses_crate(crate_: usize, other: usize) -> bool {
+    if crate_ == other {
+        return true;
+    }
+    let place = crate_ * MAX_CRATES + other;
+    if USES_CRATE.at(place) == 0 {
+        USES_CRATE.put(place, 2);
+        let mut x = C_SETTINGS.at(crate_);
+        while x != 0 {
+            if X_KIND.at(x) == b'e' as usize {
+                let used = extern_crate(crate_, X_NAME.at(x));
+                if used != 0 && uses_crate(used, other) {
+                    USES_CRATE.put(place, 1);
+                }
+            }
+            x = X_NEXT.at(x);
+        }
+    }
+    USES_CRATE.at(place) == 1
+}
+
 // name! { ... } among the items
 fn read_macro_items(owner: usize) {
     let path = read_path(true);
@@ -1316,10 +1379,7 @@ fn read_macro_items(owner: usize) {
     let braces = is(OPEN_BRACE);
     let d = find_macro(path);
     if d == 0 {
-        if owner != 0 {
-            fail_at(N_TOKEN.at(path), b"unknown macro");
-        }
-        wait_for_macro(path, open);
+        wait_for_macro(path, open, owner);
     } else {
         P.set(expand(path, open));
         while !is(END) {
@@ -1337,13 +1397,15 @@ const MAX_LATE: usize = 100000;
 static LATE: Number = Number::new();
 static LATE_PATH: Table<MAX_LATE> = Table::new();
 static LATE_OPEN: Table<MAX_LATE> = Table::new();
+static LATE_OWNER: Table<MAX_LATE> = Table::new(); // impl or trait, or 0
 static LATE_MODULE: Table<MAX_LATE> = Table::new();
 static LATE_MACROS: Table<MAX_LATE> = Table::new();
 
-fn wait_for_macro(path: usize, open: usize) {
+fn wait_for_macro(path: usize, open: usize, owner: usize) {
     let i = LATE.next();
     LATE_PATH.put(i, path);
     LATE_OPEN.put(i, open);
+    LATE_OWNER.put(i, owner);
     LATE_MODULE.put(i, HERE.get());
     LATE_MACROS.put(i, MACROS.get());
 }
@@ -1361,16 +1423,19 @@ fn read_late_macros() {
                 known += 1;
                 P.set(expand(path, LATE_OPEN.at(i)));
                 while !is(END) {
-                    read_item(HERE.get(), 0);
+                    read_item(HERE.get(), LATE_OWNER.at(i));
                 }
             } else {
-                wait_for_macro(path, LATE_OPEN.at(i));
+                wait_for_macro(path, LATE_OPEN.at(i), LATE_OWNER.at(i));
             }
         }
-        if known == 0 {
+        if known == 0 && WANTED.get() == 0 {
             fail_at(N_TOKEN.at(LATE_PATH.at(first)), b"unknown macro");
         }
         first = last;
+        if known == 0 {
+            break; // one of the macros still to run makes it
+        }
     }
     LATE.set(0);
 }
@@ -1387,6 +1452,17 @@ pub fn enter_crate(crate_: usize) {
     OWN_MODULE.set(0);
 }
 
+// A crate of macros without a file: its settings name them
+fn enter_programs(crate_: usize) {
+    let mut x = C_SETTINGS.at(crate_);
+    while x != 0 {
+        if X_KIND.at(x) <= OF_ATTRIBUTE {
+            enter_program(X_NAME.at(x), X_KIND.at(x), X_VALUE.at(x));
+        }
+        x = X_NEXT.at(x);
+    }
+}
+
 pub fn read_crate(crate_: usize) {
     CRATE.set(crate_);
     let root = new_definition(MODULE, C_NAME.at(crate_), 0);
@@ -1394,6 +1470,10 @@ pub fn read_crate(crate_: usize) {
     C_ROOT.put(crate_, root);
     enter_crate(crate_);
     let file = C_FILE.at(crate_);
+    if file == W_NOTHING {
+        enter_programs(crate_);
+        return;
+    }
     FILE_FOLDER.set(folder_of(file));
     MODULE_FOLDER.set(FILE_FOLDER.get());
     // no_std has to be known before the first item

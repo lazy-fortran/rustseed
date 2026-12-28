@@ -164,7 +164,12 @@ fn find_target(d: usize, list: usize) -> usize {
         if member == 0 {
             let before = EXACT.get();
             EXACT.set(1);
+            let waits = WAITING.get();
             member = general_member(CHOSEN_IMPL.get(), d);
+            let general = CHOSEN_LIST.get();
+            settle_waiting(waits, true);
+            CHOSEN_LIST.set(general);
+            WAITING.set(waits);
             EXACT.set(before);
             if member == 0 {
                 return function(F_BODY, d, list);

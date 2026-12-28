@@ -466,7 +466,7 @@ fn new_use(argument: usize, how: usize) -> usize {
 
 fn argument_named(name: usize, context: usize) -> usize {
     for i in 0..GIVEN.get() {
-        if G_NAME.at(i) == name {
+        if plain_name(G_NAME.at(i)) == name {
             return i;
         }
     }
@@ -1291,7 +1291,7 @@ fn derive_one(d: usize, name: usize) -> bool {
     true
 }
 
-// The traits in #[derive(...)] of a struct, enum or union, whose item begins at the token first
+// The traits in #[derive(...)] of a struct, enum or union, whose item begins at the token first and ends at P
 pub fn derive(d: usize, first: usize) {
     let at = P.get();
     let mut a = D_ATTRIBUTES.at(d);
@@ -1300,12 +1300,12 @@ pub fn derive(d: usize, first: usize) {
         if K_KIND.at(t) as usize == NAME && is_name(K_VALUE.at(t), b"derive") {
             let mut i = t + 2;
             while i < K_VALUE.at(t + 1) {
-                let start = i;
                 while K_KIND.at(i) as usize == NAME && K_KIND.at(i + 1) as usize == COLONS || K_KIND.at(i) as usize == COLONS {
                     i += 1;
                 }
                 if !derive_one(d, K_VALUE.at(i)) {
-                    derive_later(d, first, start);
+                    P.set(at);
+                    derive_program(d, first, i);
                 }
                 i += 1;
                 if K_KIND.at(i) as usize == COMMA {
@@ -1317,6 +1317,3 @@ pub fn derive(d: usize, first: usize) {
     }
     P.set(at);
 }
-
-// Traits derived by programs: not yet
-fn derive_later(_d: usize, _first: usize, _start: usize) {}

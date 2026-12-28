@@ -166,6 +166,9 @@ fn compute_real(kind: usize, a: usize, b: usize, t: usize) -> usize {
     if kind == R_DIV {
         return divide_real(a, b, t);
     }
+    if kind == R_REM {
+        return rest_real(a, b, t);
+    }
     let c = compare_real(a, b, t);
     if kind == R_EQUAL {
         return (c == 1) as usize;

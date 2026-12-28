@@ -500,7 +500,9 @@ fn lower_path(path: usize) -> usize {
     let name = segment_name(first);
     if N_D.at(path) == 0 && K_KIND.at(N_A.at(first)) as usize == NAME {
         if name == W_SELF_TYPE {
-            return lower_rest(settle(self_type(OWNER.get())), N_NEXT.at(first));
+            let t = settle(self_type(OWNER.get()));
+            BY_SELF.set((N_NEXT.at(first) != 0) as usize);
+            return lower_rest(t, N_NEXT.at(first));
         }
         let p = find_parameter(OWNER.get(), name);
         if p != 0 {
@@ -805,9 +807,12 @@ pub fn lower_bounds(t: usize, bounds: usize, after: usize) -> usize {
             let d = trait_of_bound(path);
             let s = last_segment(path);
             if definition(d) == TRAIT_ALIAS {
-                go_to(d);
-                list = lower_bounds(t, D_OTHER.at(d), list);
-                go_back();
+                let given = lower_arguments(d, s, list_of(t));
+                let mut q = traits_above(d);
+                while q > 1 {
+                    list = new_bound(Q_TRAIT.at(q), put_in_list(Q_LIST.at(q), given), Q_ITEM.at(q), put_in(Q_VALUE.at(q), given), list);
+                    q = Q_NEXT.at(q);
+                }
                 b = N_NEXT.at(b);
                 continue;
             }
@@ -1044,20 +1049,35 @@ fn item_of_parameter(p: usize, t: usize, name: usize) -> usize {
     0
 }
 
-pub fn associated_of(t: usize, name: usize, segment: usize) -> usize {
-    let mut item = 0;
-    let k = kind_of(t);
-    if k == Y_PARAMETER {
-        item = item_of_parameter(second_of(t), t, name);
-    }
+static BY_SELF: Number = Number::new(); // 1 if the type was written as Self
+
+// Self::Item in an impl of a trait
+fn item_of_impl(t: usize, name: usize) -> usize {
     let owner = self_owner(OWNER.get());
-    if item == 0 && owner != 0 && definition(owner) == IMPL && D_NODE.at(owner) != 0 {
-        // Self::Item in an impl of a trait
+    let mut item = 0;
+    if owner != 0 && definition(owner) == IMPL && D_NODE.at(owner) != 0 {
         let q = impl_bound(owner);
         if first_part(Q_LIST.at(q)) == t || IN_BODY.get() != 0 {
             item = trait_with(Q_TRAIT.at(q), Q_LIST.at(q), name);
             ITEM_LIST.set(FOUND_LIST.get());
         }
+    }
+    item
+}
+
+pub fn associated_of(t: usize, name: usize, segment: usize) -> usize {
+    let mut item = 0;
+    let k = kind_of(t);
+    let by_self = BY_SELF.get();
+    BY_SELF.set(0);
+    if by_self != 0 {
+        item = item_of_impl(t, name);
+    }
+    if item == 0 && k == Y_PARAMETER {
+        item = item_of_parameter(second_of(t), t, name);
+    }
+    if item == 0 && by_self == 0 {
+        item = item_of_impl(t, name);
     }
     if item == 0 && (k == Y_ASSOCIATED || k == Y_OPAQUE) {
         let mut q = traits_above(first_of(t));
@@ -1339,7 +1359,7 @@ fn enter_impl(d: usize, of_trait: usize, head: usize) {
 pub fn enter_impls() {
     while IMPLS_DONE.get() < IMPLS.get() {
         let d = IMPL_AT.at(IMPLS_DONE.next());
-        if has(d, NEGATIVE) {
+        if has(d, NEGATIVE) || attribute(d, b"rustc_reservation_impl") != 0 {
             continue;
         }
         if D_NODE.at(d) == 0 {

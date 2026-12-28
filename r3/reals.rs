@@ -331,6 +331,35 @@ pub fn divide_real(a: usize, b: usize, t: usize) -> usize {
     pack(sign, q, e + BIAS - R_EXPONENT.get() - 63, more, t)
 }
 
+// The remainder is exact: that of m * 2^i is found by doubling i times
+pub fn rest_real(a: usize, b: usize, t: usize) -> usize {
+    let sign = sign_of(a, t);
+    let k = unpack(a, t);
+    normal_fraction();
+    let mut m = R_FRACTION.get();
+    let e = R_EXPONENT.get();
+    let l = unpack(b, t);
+    normal_fraction();
+    let n = R_FRACTION.get();
+    if k != IS_FINITE || l == IS_NO_NUMBER || l == IS_FINITE && n == 0 {
+        return no_number(t);
+    }
+    if l == IS_INFINITE || m == 0 || e < R_EXPONENT.get() {
+        return a;
+    }
+    if m >= n {
+        m = m - n;
+    }
+    for i in R_EXPONENT.get()..e {
+        if m >= n - m {
+            m = m - (n - m);
+        } else {
+            m = m + m;
+        }
+    }
+    pack(sign, m, R_EXPONENT.get(), false, t)
+}
+
 // 0 less, 1 equal, 2 greater, 3 neither
 pub fn compare_real(a: usize, b: usize, t: usize) -> usize {
     if unpack(a, t) == IS_NO_NUMBER || unpack(b, t) == IS_NO_NUMBER {

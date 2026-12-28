@@ -465,6 +465,7 @@ fn use_type(d: usize, arguments: usize) -> usize {
     }
     // a struct or variant with fields in brackets is a function
     if D_OTHER.at(d) == TUPLE_FORM {
+        require_conditions(d, arguments);
         return new_type(Y_ITEM, d, arguments, 0);
     }
     defined(type_definition(d), arguments)
@@ -563,12 +564,16 @@ fn check_path(e: usize) -> usize {
     }
     let rest = REST.get();
     if rest != 0 {
-        if definition(d) == TRAIT {
+        // without such an item it is the type dyn Trait
+        if definition(d) == TRAIT && has_item(d, segment_name(rest)) {
             let s = segment_before(path, rest);
             let arguments = lower_arguments(d, s, list_of(open_type(ANY)));
             return check_trait_item(e, d, arguments, rest);
         }
-        let of = type_with_arguments(d, segment_before(path, rest), path);
+        let before = segment_before(path, rest);
+        N_NEXT.put(before, 0);
+        let of = type_with_arguments(d, before, path);
+        N_NEXT.put(before, rest);
         return item_of_rest(e, of, rest);
     }
     let last = last_segment(path);
@@ -595,6 +600,21 @@ fn item_of_rest(e: usize, first: usize, rest: usize) -> usize {
         s = N_NEXT.at(s);
     }
     item_of_type(e, t, s)
+}
+
+// Whether a trait or one above it has a function or constant of this name
+fn has_item(of_trait: usize, name: usize) -> bool {
+    if member_of(of_trait, name, VALUES) != 0 {
+        return true;
+    }
+    let mut q = traits_above(of_trait);
+    while q > 1 {
+        if Q_ITEM.at(q) == 0 && member_of(Q_TRAIT.at(q), name, VALUES) != 0 {
+            return true;
+        }
+        q = Q_NEXT.at(q);
+    }
+    false
 }
 
 fn check_trait_item(e: usize, of_trait: usize, arguments: usize, s: usize) -> usize {
@@ -644,7 +664,7 @@ fn check_qualified(e: usize, path: usize, of: usize) -> usize {
 }
 
 // The struct, union or variant that a path names, as a USE node
-fn case_of(path: usize) -> usize {
+fn case_of(path: usize, space: usize) -> usize {
     let first = N_A.at(path);
     let name = segment_name(first);
     if N_B.at(path) != 0 || N_D.at(path) == 0 && (name == W_SELF_TYPE || find_parameter(OWNER.get(), name) != 0) {
@@ -673,7 +693,10 @@ fn case_of(path: usize) -> usize {
         let t = known(of);
         return new_use(A_DEFINITION, first_of(t), second_of(t));
     }
-    let d = resolve(path, HERE.get(), TYPES);
+    let mut d = resolve(path, HERE.get(), space);
+    if d == 0 {
+        d = resolve(path, HERE.get(), TYPES);
+    }
     if d == 0 {
         unknown_name(path);
     }
@@ -957,7 +980,11 @@ fn check_pattern(p: usize, first: usize, first_mode: usize) {
         }
         check_pattern_list(N_A.at(p), second_of(expected), mode);
     } else if k == P_CALL || k == P_STRUCT {
-        u = case_of(N_A.at(p));
+        let mut space = TYPES;
+        if k == P_CALL {
+            space = VALUES;
+        }
+        u = case_of(N_A.at(p), space);
         check_case(p, u, expected, mode);
     } else if k == P_SLICE {
         if kind_of(expected) != Y_SLICE && kind_of(expected) != Y_ARRAY {
@@ -1474,7 +1501,7 @@ fn check_arguments(arguments: usize, inputs: usize, hints: usize, skip: usize, m
 
 // What the inputs would be if the result had the expected type
 fn expected_inputs(inputs: usize, result: usize, hint: usize, mode: usize) -> usize {
-    if mode != TARGET || hint == 0 || is_open(hint) || is_open(result) {
+    if mode != TARGET || hint == 0 || is_open(hint) {
         return 0;
     }
     let mark = mark_trail();
@@ -1928,7 +1955,7 @@ fn is_number_name(name: usize, n: usize) -> bool {
 }
 
 fn check_struct(e: usize, hint: usize, mode: usize) -> usize {
-    let u = case_of(N_A.at(e));
+    let u = case_of(N_A.at(e), TYPES);
     N_INFO.put(e, u);
     let t = type_of_use(u);
     if mode == TARGET && !is_open(hint) {
@@ -1938,6 +1965,7 @@ fn check_struct(e: usize, hint: usize, mode: usize) -> usize {
         }
     }
     let d = N_A.at(u);
+    require_conditions(d, N_B.at(u));
     let mut one = N_B.at(e);
     while one != 0 {
         let f = field_named(d, token_name(N_A.at(one)));
@@ -2140,7 +2168,7 @@ fn check_cast(e: usize) -> usize {
     let to = normalize(lower_type(N_B.at(e)));
     let a = N_A.at(e);
     let mut hint = 0;
-    if is_numeric(shallow(to)) && node(a) == E_LITERAL {
+    if is_numeric(shallow(to)) && node(a) == E_LITERAL || node(a) == E_CLOSURE {
         hint = to;
     }
     let from = check(a, hint, HINT);
@@ -2554,18 +2582,7 @@ fn use_unit(first_open: usize) {
     }
 }
 
-// Reads and checks the body of a function, constant or static. Its tree with types is D_TREE
-pub fn check_body(d: usize) {
-    if B_STATE.at(d) == 2 {
-        return;
-    }
-    if B_STATE.at(d) == 1 {
-        say_definition(d);
-        fail(b" needs itself");
-    }
-    B_STATE.put(d, 1);
-    let worked = work_on(d);
-    go_to(d);
+fn read_tree(d: usize) {
     if D_TREE.at(d) == 0 {
         P.set(D_BODY.at(d));
         SPLIT.set(0);
@@ -2578,6 +2595,32 @@ pub fn check_body(d: usize) {
         }
         HERE.set(D_MODULE.at(d));
     }
+}
+
+// The bodies that hold impl blocks are read before any other is checked
+pub fn read_early_bodies() {
+    let mut i = 0;
+    while i < EARLY.get() {
+        go_to(EARLY_AT.at(i));
+        read_tree(EARLY_AT.at(i));
+        go_back();
+        i += 1;
+    }
+}
+
+// Reads and checks the body of a function, constant or static. Its tree with types is D_TREE
+pub fn check_body(d: usize) {
+    if B_STATE.at(d) == 2 {
+        return;
+    }
+    if B_STATE.at(d) == 1 {
+        say_definition(d);
+        fail(b" needs itself");
+    }
+    B_STATE.put(d, 1);
+    let worked = work_on(d);
+    go_to(d);
+    read_tree(d);
     IN_BODY.set(1);
     let environment = ENVIRONMENT.get();
     let exact = EXACT.get();

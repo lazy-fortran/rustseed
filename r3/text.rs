@@ -1,7 +1,7 @@
 // Input files, names, messages
 use crate::*;
 
-const MAX_SOURCE: usize = 400000000;
+pub const MAX_SOURCE: usize = 400000000;
 const MAX_FILES: usize = 20000;
 const MAX_LINES: usize = 20000000;
 const MAX_NAMES: usize = 2000000;

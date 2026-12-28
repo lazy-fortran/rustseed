@@ -52,7 +52,7 @@ pub fn dereferred(t: usize) -> usize {
     BY_TRAIT.set(1);
     let deref = language(b"deref");
     let l = list_of(resolved(of));
-    if evaluate(deref, l) < BY_IMPL {
+    if evaluate(deref, l) == NOTHING {
         return 0;
     }
     let target = project(language(b"deref_target"), l);

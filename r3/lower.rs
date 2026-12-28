@@ -861,6 +861,9 @@ pub fn constant_function(d: usize, list: usize) -> usize {
         let mut member = member_with_kind(chosen, D_NAME.at(d), CONSTANT);
         if member == 0 {
             member = general_member(chosen, d);
+            let general = CHOSEN_LIST.get();
+            settle_waiting(waits, true);
+            CHOSEN_LIST.set(general);
         }
         if member != 0 {
             of = member;
