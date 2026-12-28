@@ -2,22 +2,45 @@
 // own, which takes the arguments from where C puts them, and a call through such a pointer puts them there. Everything else between two
 // functions of a program goes the short way of steps.rs.
 //
-// The first arguments of C are in registers, here together in a block of the memory: 6 whole numbers, then 8 real ones. Behind it are
-// those that found no register. A result of more than 16 bytes goes where the first whole number points
+// The first arguments of C are in registers, here together in a block of the memory: 6 or 8 whole numbers, then 8 real ones. Behind it
+// are those that found no register. A result of more than 16 bytes goes to an address, which x86-64 gets as the first whole number. ARM64
+// gets it in a register of its own, whose place is behind the real numbers. On ARM64 an argument of more than 16 bytes is the address of a
+// copy
 use crate::*;
 
-const WHOLES: usize = 6;
 const REALS: usize = 8;
-const BEHIND: usize = 112; // distance in the block
+
+fn on_arm() -> bool {
+    setting(0, b'c', intern(b"target_arch=aarch64")) != 0
+}
+
+fn wholes() -> usize {
+    if on_arm() { 8 } else { 6 }
+}
+
+fn result_address() -> usize {
+    if on_arm() { 128 } else { 0 }
+}
+
+// The distance in the block to those without a register
+fn stacked_from() -> usize {
+    if on_arm() { 136 } else { 112 }
+}
 
 static WHOLE_USED: Number = Number::new(); // used so far
 static REAL_USED: Number = Number::new();
 static STACKED: Number = Number::new(); // bytes
+static COPIED: Number = Number::new(); // bytes of arguments that are addresses
+
+fn is_address(t: usize) -> bool {
+    on_arm() && form_of(t) == PIECE && size_of(t) > 16
+}
 
 fn begin_block(result: usize) {
-    WHOLE_USED.set(is_large_result(result) as usize);
+    WHOLE_USED.set((is_large_result(result) && !on_arm()) as usize);
     REAL_USED.set(0);
     STACKED.set(0);
+    COPIED.set(0);
 }
 
 fn has_real(t: usize) -> bool {
@@ -39,16 +62,20 @@ fn has_real(t: usize) -> bool {
 
 // The place of the next argument in the block
 fn next_in_block(t: usize) -> usize {
-    let size = round_up(size_of(t), 8);
+    let mut size = round_up(size_of(t), 8);
+    if is_address(t) {
+        COPIED.set(COPIED.get() + size);
+        size = 8;
+    }
     if is_real(t) {
         if REAL_USED.get() < REALS {
-            return 8 * (WHOLES + REAL_USED.next());
+            return 8 * (wholes() + REAL_USED.next());
         }
     } else if size <= 16 {
-        if has_real(t) {
+        if has_real(t) && !is_address(t) {
             fail(b"not possible yet: a small struct with real numbers for a function of C");
         }
-        if WHOLE_USED.get() + size / 8 <= WHOLES {
+        if WHOLE_USED.get() + size / 8 <= wholes() {
             let place = 8 * WHOLE_USED.get();
             WHOLE_USED.set(WHOLE_USED.get() + size / 8);
             return place;
@@ -57,7 +84,7 @@ fn next_in_block(t: usize) -> usize {
     if align_of(t) > 8 {
         fail(b"not possible yet: an argument at a multiple of 16 for a function of C");
     }
-    let place = BEHIND + STACKED.get();
+    let place = stacked_from() + STACKED.get();
     STACKED.set(STACKED.get() + size);
     place
 }
@@ -72,24 +99,35 @@ pub fn room_of_c_call(r: usize) -> usize {
         }
         a = ARG_NEXT.at(a);
     }
-    BEHIND + STACKED.get()
+    stacked_from() + STACKED.get() + COPIED.get()
 }
 
 pub fn write_c_call(r: usize, bottom: usize) {
     let t = R_C.at(r);
+    let room = room_of_c_call(r);
+    let mut copies = bottom.wrapping_add(room - COPIED.get());
     begin_block(t);
     if is_large_result(t) {
         if R_TO.at(r) == 0 {
             fail(b"compiler: result without place");
         }
         address_into(R_TO.at(r), 0);
-        store_at(0, M_8, OWN_FRAME, bottom);
+        store_at(0, M_8, OWN_FRAME, bottom.wrapping_add(result_address()));
     }
     let mut a = R_B.at(r);
     while a != 0 {
         let own = ARG_TYPE.at(a);
         if form_of(own) != EMPTY {
-            move_to_frame(bottom.wrapping_add(next_in_block(own)), ARG_OPERAND.at(a), own);
+            let place = bottom.wrapping_add(next_in_block(own));
+            if is_address(own) {
+                move_to_frame(copies, ARG_OPERAND.at(a), own);
+                copy(0, OWN_FRAME);
+                add_number(0, copies);
+                store_at(0, M_8, OWN_FRAME, place);
+                copies = copies.wrapping_add(round_up(size_of(own), 8));
+            } else {
+                move_to_frame(place, ARG_OPERAND.at(a), own);
+            }
         }
         a = ARG_NEXT.at(a);
     }
@@ -137,13 +175,21 @@ pub fn entry_for(f: usize) -> usize {
     own
 }
 
-const BLOCK: usize = 136; // so far below t7 x_enter_c puts it, behind three registers
+// So far below t7 x_enter_c puts the block, behind the registers that it saves
+fn block() -> usize {
+    if on_arm() { 192 } else { 136 }
+}
+
+// And so far above it are the arguments without a register
+fn stacked_above() -> usize {
+    if on_arm() { 24 } else { 16 }
+}
 
 fn from_block(place: usize) -> usize {
-    if place < BEHIND {
-        return minus(BLOCK).wrapping_add(place);
+    if place < stacked_from() {
+        return minus(block()).wrapping_add(place);
     }
-    16 + place - BEHIND
+    place - stacked_from() + stacked_above()
 }
 
 fn write_entry(f: usize) {
@@ -157,17 +203,20 @@ fn write_entry(f: usize) {
     }
     put_text(b":c");
     put_digits(f);
+    if on_arm() {
+        put_text(b"\nfc 7b bf a9 fc 03 00 91"); // stp x28, x30, [sp, -16]!. mov x28, sp
+    }
     put_text(b"\ncall x_enter_c\nreserve ");
     put_digits(size);
     put_byte(10);
     forget_last();
     begin_block(t);
-    let mut distance = minus(BLOCK + size);
+    let mut distance = minus(block() + size);
     let mut next = large as usize;
     let mut places: [usize; 2] = [0; 2]; // of the arguments for t0 and t1
     let mut forms: [usize; 2] = [0; 2];
     if large {
-        places[0] = minus(BLOCK);
+        places[0] = from_block(result_address());
         forms[0] = M_8;
     }
     for i in 0..count {
@@ -183,6 +232,9 @@ fn write_entry(f: usize) {
                 if in_register(own) {
                     load_at(0, form, OWN_FRAME, place);
                     store_at(0, M_8, OWN_FRAME, distance);
+                } else if is_address(own) {
+                    load_at(1, M_8, OWN_FRAME, place);
+                    copy_words(OWN_FRAME, distance, 1, 0, round_up(size_of(own), 8));
                 } else {
                     copy_words(OWN_FRAME, distance, OWN_FRAME, place, round_up(size_of(own), 8));
                 }
@@ -198,7 +250,7 @@ fn write_entry(f: usize) {
     put_byte(10);
     forget_last();
     if large {
-        load_at(0, M_8, OWN_FRAME, minus(BLOCK));
+        load_at(0, M_8, OWN_FRAME, from_block(result_address()));
     }
     put_text(b"jump x_leave_c\n");
     forget_last();

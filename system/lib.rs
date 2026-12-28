@@ -4,6 +4,7 @@
 #![no_std]
 #![allow(clippy::missing_safety_doc)]
 mod angles;
+mod calls;
 mod computers;
 mod files;
 mod loading;
@@ -34,12 +35,20 @@ pub const ETIMEDOUT: i32 = 110;
 // A call of the kernel as it answers: below 0 is an error
 pub unsafe fn kernel(number: usize, arguments: &[usize]) -> isize {
     let at = |i: usize| if i < arguments.len() { arguments[i] } else { 0 };
-    processor::system_call(number, at(0), at(1), at(2), at(3), at(4), at(5))
+    let all = [at(0), at(1), at(2), at(3), at(4), at(5)];
+    #[cfg(not(target_arch = "x86_64"))]
+    let mut time = [0; 2];
+    #[cfg(not(target_arch = "x86_64"))]
+    let (number, all) = calls::common(number, all, &mut time);
+    let [a, b, c, d, e, f] = all;
+    processor::system_call(number, a, b, c, d, e, f)
 }
 
 // The same for a function of C: -1, and the error in errno
 pub unsafe fn call(number: usize, arguments: &[usize]) -> isize {
-    let answer = kernel(number, arguments);
+    or_error(kernel(number, arguments))
+}
+pub unsafe fn or_error(answer: isize) -> isize {
     if answer < 0 && answer > -4096 {
         *threads::__errno_location() = -answer as i32;
         return -1;

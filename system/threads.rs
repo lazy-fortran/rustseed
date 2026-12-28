@@ -1,7 +1,7 @@
 // Threads, their own values, and locks. A lock is a number on which the kernel lets a thread wait
 use crate::loading::end_variables;
 use crate::memory::{leave_store, pages, Store};
-use crate::processor::{leave_thread, start_thread, thread_data, thread_pointer};
+use crate::processor::{leave_thread, set_thread_pointer, start_thread, thread_data, thread_pointer};
 use crate::*;
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering::*};
@@ -64,7 +64,7 @@ pub unsafe fn begin_main(stack: usize) {
     let main = core::ptr::addr_of_mut!(MAIN);
     (*main).own = main;
     (*main).data = thread_data();
-    kernel(158, &[0x1002, main as usize]); // arch_prctl: the thread pointer
+    set_thread_pointer(main);
     (*main).number.store(kernel(186, &[]) as u32, Relaxed);
     let mut limits = [0usize; 2];
     kernel(97, &[3, limits.as_mut_ptr() as usize]);

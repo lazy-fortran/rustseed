@@ -170,7 +170,8 @@ pub unsafe extern "C" fn fdopendir(file: i32) -> *mut Folder {
 
 #[no_mangle]
 pub unsafe extern "C" fn opendir(path: *const u8) -> *mut Folder {
-    let file = open(path, 0o2200000, 0); // folder, closed in other programs
+    let folder = if cfg!(target_arch = "aarch64") { 0o40000 } else { 0o200000 };
+    let file = open(path, folder | 0o2000000, 0); // closed in other programs
     if file < 0 { null_mut() } else { fdopendir(file) }
 }
 

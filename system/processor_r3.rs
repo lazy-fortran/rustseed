@@ -5,6 +5,7 @@ use core::sync::atomic::AtomicU32;
 extern "C" {
     pub fn system_call(number: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> isize;
     pub fn thread_pointer() -> *mut Thread;
+    pub fn set_thread_pointer(thread: *mut Thread);
     pub fn thread_data() -> usize;
     pub fn start_thread(flags: usize, stack: usize, number: *const AtomicU32, end: *const AtomicU32, thread: *mut Thread, first: unsafe extern "C" fn(*mut Thread) -> !, argument: *mut Thread) -> isize;
     pub fn leave_thread(memory: usize, size: usize) -> !;

@@ -309,7 +309,7 @@ unsafe fn start_child(name: *const u8, actions: *const SpawnActions, attributes:
 
 #[no_mangle]
 pub unsafe extern "C" fn syscall(number: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> isize {
-    call(number, &[a, b, c, d, e, f])
+    or_error(processor::system_call(number, a, b, c, d, e, f)) // the caller knows the numbers of its processor
 }
 
 macro_rules! plain {

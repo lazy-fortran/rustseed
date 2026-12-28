@@ -1,9 +1,11 @@
-# R3 is built by R2. It writes assembly, translates itself, then rustc 1.54, its cargo and the linker
+# R3 is built by R2. It writes assembly and translates itself, on x86-64 then also rustc 1.54, its cargo and the linker
 VERSION := 1.54.0
 R3 := r3/main.rs $(sort $(filter-out r3/main.rs r3/host.rs,$(wildcard r3/*.rs)))
 X := build/rustc-$(VERSION)-src
-O := build/made
+O := build/made$(if $(filter x86_64,$(ARCH)),,-$(ARCH))
 A := $(abspath $O)
+# Programs of R3 start without the starter
+QEMU := $(if $(filter $(ARCH),$(HOST)),,qemu-$(ARCH))
 
 .PHONY: r3 rustc
 r3: $(B)/same-r3 $O/r3/same
@@ -36,7 +38,7 @@ $X/version: build/rustc-$(VERSION)-src.tar.xz
 # R3 stops with a list of the uses of procedural macros whose result it does not know. The program macros answers them
 define translate =
 @mkdir -p $O/$(1)
-{ echo answers answers; cat rustc/std.plan $(or $(3),rustc/$(1).plan); } > $O/$(1)/plan
+{ echo answers answers; sed 's/x86_64/$(ARCH)/' rustc/std.plan; cat $(or $(3),rustc/$(1).plan); } > $O/$(1)/plan
 : > $O/$(1)/answers
 cd $X && find $$(sed -nE 's|^crate [^ ]+ [^ ]+ [^ ]+ (.*)/[^/]*$$|\1|p' $A/$(1)/plan | grep -vx 'r3\|network\|rustc\|system\|linker\|tests/r3') \
 	library/stdarch/crates/core_arch/src library/backtrace/src vendor/*/README.md compiler/*/README.md -type f \
@@ -47,19 +49,19 @@ while :; do \
 		$$(ls -d $O/out 2> /dev/null) -C $(abspath $X) -T $A/$(1)/files; \
 	$(2) < $O/$(1)/in.tar > $O/$(1)/out.a2 2> $O/$(1)/log || { tail -n 3 $O/$(1)/log; exit 1; }; \
 	head -n 1 $O/$(1)/out.a2 | grep -qx wanted || break; \
-	tail -n +2 $O/$(1)/out.a2 | $O/macros/program >> $O/$(1)/answers || exit 1; \
+	tail -n +2 $O/$(1)/out.a2 | $(QEMU) $O/macros/program >> $O/$(1)/answers || exit 1; \
 done
-cat r3/$(ARCH).a2 $O/$(1)/out.a2 | $(RUN) $O/a2 > $O/$(1)/program.new
+cat r3/$(ARCH).a2 r3/common.a2 $O/$(1)/out.a2 | $(RUN) $O/a2 > $O/$(1)/program.new
 chmod +x $O/$(1)/program.new
 mv $O/$(1)/program.new $O/$(1)/program
 endef
-SYSTEM := rustc/std.plan r3/$(ARCH).a2 $(wildcard system/*.rs) $X/version $O/a2
+SYSTEM := rustc/std.plan r3/$(ARCH).a2 r3/common.a2 $(wildcard system/*.rs) $X/version $O/a2
 
 # R3 from R3 by R2, then the same from itself
 $O/r3/program: $(R3) r3/host.rs rustc/r3.plan $(SYSTEM) $(B)/r3-by-r2
 	$(call translate,r3,$(RUN) $(B)/r3-by-r2)
 $O/r3/same: $O/r3/program
-	$< < $O/r3/in.tar | cmp - $O/r3/out.a2
+	$(QEMU) $< < $O/r3/in.tar | cmp - $O/r3/out.a2
 	@touch $@
 
 # Test programs. The names of those that end with a panic begin with stopped_. NAME.expected comes from rustc
@@ -67,9 +69,9 @@ $O/tests/%.plan: rustc/r3.plan
 	@mkdir -p $(@D)
 	sed 's|r3/main.rs|tests/r3/$*.rs|' $< > $@
 $O/tests/%/program: tests/r3/%.rs $O/tests/%.plan $(SYSTEM) $O/r3/program
-	$(call translate,tests/$*,$O/r3/program,$O/tests/$*.plan)
+	$(call translate,tests/$*,$(QEMU) $O/r3/program,$O/tests/$*.plan)
 $O/tests/%.passed: $O/tests/%/program tests/r3/%.expected
-	ulimit -c 0; timeout 20 $< > $@.output 2> $@.error < /dev/null; test $$? = $(if $(filter stopped_%,$*),134,0)
+	ulimit -c 0; timeout 100 $(QEMU) $< > $@.output 2> $@.error < /dev/null; test $$? = $(if $(filter stopped_%,$*),134,0)
 	cmp $@.output tests/r3/$*.expected
 	@touch $@
 R3_TESTS := $(patsubst tests/r3/%.rs,$O/tests/%.passed,$(wildcard tests/r3/*.rs))
@@ -78,7 +80,7 @@ r3: $(R3_TESTS)
 
 GENERATORS := snap typenum target_lexicon cranelift_codegen
 $(patsubst %,$O/%/program,macros $(GENERATORS) linker rustc cargo): $O/%/program: rustc/%.plan $(SYSTEM) $(wildcard rustc/*.rs linker/*.rs) network/absent.rs network/none.rs $O/r3/program
-	$(call translate,$*,$O/r3/program)
+	$(call translate,$*,$(QEMU) $O/r3/program)
 
 # These programs from the packages of rustc write a part of their source
 $(GENERATORS:%=$O/%/written): $O/%/written: $O/%/program

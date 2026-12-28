@@ -7,7 +7,7 @@ A Rust compiler that builds itself from a few bytes, on the way to rustc.
 | [fortseed](https://github.com/lazy-fortran/fortseed): seed, A1, A2, F0 | bytes, assembly | the Fortran of F0 | runs on three processors |
 | R1, [r1.f90](r1.f90) | Fortran of F0, 3,400 tokens and the common 5,200 | the Rust of `r2.rs` | runs, builds R2 |
 | R2, [r2.rs](r2.rs) | Rust, 16,600 tokens | a subset of Rust, itself, R3 | runs, translates itself |
-| R3, [r3/](r3) | the Rust of R2, 25,800 lines | Rust 1.54, itself | runs on x86-64, translates itself, rustc 1.54 and cargo |
+| R3, [r3/](r3) | the Rust of R2, 25,800 lines | Rust 1.54, itself | translates itself on x86-64 and ARM64, and on x86-64 rustc 1.54 and cargo |
 | rustc 1.54, downloaded | Rust | Rust | translates itself to the same bytes |
 | rustc 1.55 … 1.100 | Rust | Rust | each one is built by the one before, at work |
 
@@ -16,14 +16,14 @@ No compiler, assembler, linker or library in C or C++ takes part. What rustc usu
 | Usually | Here |
 |---|---|
 | LLVM | [Cranelift](https://github.com/rust-lang/rustc_codegen_cranelift), Rust, part of the source of rustc |
-| the C library | [system/](system), 4,100 lines of Rust on the calls of the Linux kernel, with its loader for libraries |
+| the C library | [system/](system), 4,300 lines of Rust on the calls of the Linux kernel, with its loader for libraries |
 | linker | [linker/](linker), 1,200 lines of Rust |
 | assembler | [assembler/](assembler), 900 lines of Rust, for the instructions that packages of rustc contain |
 | curl and OpenSSL for `cargo` | [network/](network), 1,600 lines of Rust with the package rustls |
 | libgit2, SQLite for `cargo` | left out, [network/absent.rs](network/absent.rs): no packages from repositories of git, no record of the last use of files |
 | zlib | the package miniz_oxide, Rust |
 
-What no such language can express, for example the instruction that calls the kernel, is assembly in [r3/x86_64.a2](r3/x86_64.a2) or a few bytes in [system/processor.rs](system/processor.rs).
+What no such language can express, for example the instruction that calls the kernel, is assembly in [r3/x86_64.a2](r3/x86_64.a2), [r3/aarch64.a2](r3/aarch64.a2) and [r3/common.a2](r3/common.a2) or a few bytes in [system/processor.rs](system/processor.rs).
 
 ## R1
 
@@ -76,7 +76,7 @@ The `cargo` 1.54 of `make rustc` still has [network/none.rs](network/none.rs) an
 ```sh
 make -j4 test                 # for this computer: x86-64, ARM64 (aarch64) or RISC-V (riscv64)
 make -j4 test ARCH=riscv64    # for another processor, with qemu-user
-make -j8 r3                   # R3 and its tests, on x86-64
+make -j8 r3                   # R3 and its tests, on x86-64 or with ARCH=aarch64
 make -j8 rustc                # rustc 1.54, cargo and linker below build/made/1.54.0
 make -j8 network              # the library for cargo's network and its test, by an existing cargo
 ```
@@ -84,7 +84,7 @@ make -j8 network              # the library for cargo's network and its test, by
 The Makefile downloads [fortseed](https://github.com/lazy-fortran/fortseed) at a fixed commit. It builds R1, R2 and R2 with itself. The test also builds R2 with rustc. That one has to write the same
 bytes, so a hidden error in one of the two ways would show. `tests/` holds programs, in `tests/r1/` those for R1, whose output comes from rustc (`NAME.expected`), and programs that must be rejected or stopped.
 
-Open: R3 on ARM64 and RISC-V, and the comparison with [mrustc](https://github.com/thepowersgang/mrustc), a Rust compiler in C++ that builds rustc 1.90.
+Open: R3 on RISC-V, rustc on ARM64 and RISC-V, and the comparison with [mrustc](https://github.com/thepowersgang/mrustc), a Rust compiler in C++ that builds rustc 1.90.
 
 Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them). MIT licence.
 

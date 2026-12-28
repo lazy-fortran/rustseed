@@ -37,6 +37,9 @@ pub unsafe fn system_call(number: usize, a: usize, b: usize, c: usize, d: usize,
 pub unsafe fn thread_pointer() -> *mut Thread {
     transmute::<_, extern "C" fn() -> *mut Thread>(THREAD_POINTER.as_ptr())()
 }
+pub unsafe fn set_thread_pointer(thread: *mut Thread) {
+    crate::kernel(158, &[0x1002, thread as usize]); // arch_prctl
+}
 pub unsafe fn begin(_count: usize, _arguments: *const usize, environment: *const usize) {
     crate::loading::begin(environment)
 }

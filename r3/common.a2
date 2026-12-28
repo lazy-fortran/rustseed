@@ -1,0 +1,587 @@
+! What a program that R3 translates needs and every processor can do with the same lines. It stands behind the file for the processor,
+! which describes the registers
+!
+! ------ The beginning
+:x_begin
+! Memory for the data: first the pieces of zeros, then a copy of the numbers in the program. t6 is where they begin
+stack_to t7
+address t0 size_of_zeros
+load64 t4 t0 0
+add_number t4 fff
+set t0 fffffffffffff000
+and t4 t0
+address t0 size_of_data
+load64 t5 t0 0
+copy t3 t4
+add t3 t5
+add_number t3 1000
+set t2 4022                   ! private, no file, no promise that all of it can be used at once
+call x_new_memory
+add t6 t4
+address t0 data
+copy t1 t6
+copy t2 t5
+call x_copy
+! Numbers that are addresses
+address t0 addresses
+address t1 count_of_addresses
+load64 t1 t1 0
+copy t2 t6
+address t3 data
+subtract t3 t6                ! from the copy to the program
+:next_address
+jump_is t1 0 all_addresses
+load32 t4 t0 0
+set t5 fffffffe
+and t5 t4
+subtract t4 t5
+add t5 t5
+add t5 t5
+add t2 t5
+copy t5 t6
+jump_is t4 0 is_data
+copy t5 t2                    ! a function: the distance is from the place behind it
+add t5 t3
+add_number t5 4
+:is_data
+load64 t4 t2 0
+jump_equal t5 t6 add_address
+extend32 t4
+:add_address
+add t4 t5
+store64 t4 t2 0
+add_number t0 4
+add_number t1 ffffffff
+jump next_address
+:all_addresses
+copy t0 t7
+set t7 0
+call start_program
+!
+! ------ Memory
+:x_move                       ! t2 bytes from t0 to t1, which may overlap
+jump_less_equal t1 t0 x_copy
+push t1
+subtract t1 t0
+jump_less_equal t2 t1 x_move_apart
+pop t1
+add t0 t2
+add t1 t2
+push t3
+push t4
+set t4 8
+:x_move_8
+jump_less t2 t4 x_move_1
+add_number t0 fffffff8
+add_number t1 fffffff8
+load64 t3 t0 0
+store64 t3 t1 0
+add_number t2 fffffff8
+jump x_move_8
+:x_move_1
+jump_is t2 0 x_moved
+add_number t0 ffffffff
+add_number t1 ffffffff
+load8 t3 t0 0
+store8 t3 t1 0
+add_number t2 ffffffff
+jump x_move_1
+:x_moved
+pop t4
+pop t3
+return
+:x_move_apart
+pop t1
+:x_copy                       ! the same from the beginning on
+jump_outside_number t2 80 x_copy_many
+push t3
+push t4
+set t4 8
+:x_copy_8
+jump_less t2 t4 x_copy_1
+load64 t3 t0 0
+store64 t3 t1 0
+add_number t0 8
+add_number t1 8
+add_number t2 fffffff8
+jump x_copy_8
+:x_copy_1
+jump_is t2 0 x_moved
+load8 t3 t0 0
+store8 t3 t1 0
+add_number t0 1
+add_number t1 1
+add_number t2 ffffffff
+jump x_copy_1
+!
+! ------ Whole numbers
+:x_many
+call x_times
+copy t0 t1
+jump_is t0 0 x_done
+set t0 1
+:x_done
+return
+:x_all_64
+set t0 40
+return
+:x_reverse
+call x_swap_bytes
+set t1 f0f0f0f0f0f0f0f
+set t2 4
+call x_reverse_part
+set t1 3333333333333333
+set t2 2
+call x_reverse_part
+set t1 5555555555555555
+set t2 1
+:x_reverse_part
+push t3
+copy t3 t0
+shift_right t3 t2
+and t3 t1
+and t0 t1
+shift_left t0 t2
+or t0 t3
+pop t3
+return
+!
+! ------ Real numbers
+:x_unsigned_to_real4
+set t2 0
+jump_less_equal t2 t0 x_signed_to_real4
+call x_half
+call x_signed_to_real4
+copy t1 t0
+jump x_real_add4
+:x_unsigned_to_real8
+set t2 0
+jump_less_equal t2 t0 x_signed_to_real8
+call x_half
+call x_signed_to_real8
+copy t1 t0
+jump x_real_add8
+:x_half                       ! the last bit stays, so that rounding is right
+copy t2 t0
+set t1 1
+and t2 t1
+shift_right t0 t1
+or t0 t2
+return
+:x_whole
+copy t0 t1
+return
+:x_real_to_signed4
+call x_real_to_signed8
+set t1 ffffffff80000000
+set t2 7fffffff
+jump x_between
+:x_real_to_signed2
+call x_real_to_signed8
+set t1 ffffffffffff8000
+set t2 7fff
+call x_between
+set t1 ffff
+and t0 t1
+return
+:x_real_to_signed1
+call x_real_to_signed8
+set t1 ffffffffffffff80
+set t2 7f
+call x_between
+set t1 ff
+and t0 t1
+return
+:x_between
+jump_less t0 t1 x_whole
+jump_less_equal t0 t2 x_done
+copy t0 t2
+return
+:x_real_to_unsigned8
+push t0
+set t1 43e0000000000000       ! 2 to the 63
+call x_real_less8
+jump_is t0 0 x_upper_half
+pop t0
+call x_real_to_signed8
+set t1 0
+jump_less t0 t1 x_whole
+return
+:x_upper_half
+pop t0
+copy t1 t0
+push t0
+call x_real_equal8
+jump_is t0 0 x_no_number
+pop t0
+push t0
+set t1 43f0000000000000
+call x_real_less8
+jump_is t0 0 x_too_large
+pop t0
+set t1 43e0000000000000
+call x_real_subtract8
+call x_real_to_signed8
+set t1 8000000000000000
+xor t0 t1
+return
+:x_too_large
+pop t0
+set t0 ffffffffffffffff
+return
+:x_no_number
+pop t1
+return
+:x_real_to_unsigned4
+call x_real_to_signed8
+set t1 0
+set t2 ffffffff
+call x_between
+extend32 t0
+return
+:x_real_to_unsigned2
+call x_real_to_signed8
+set t1 0
+set t2 ffff
+jump x_between
+:x_real_to_unsigned1
+call x_real_to_signed8
+set t1 0
+set t2 ff
+jump x_between
+!
+! ------ Whole numbers of 16 bytes: addresses in t0 and t1, the result in t0 and its high half in t1
+:x_wide_load                  ! t0, t1 = a. t2, t3 = b
+load64 t2 t1 0
+load64 t3 t1 8
+load64 t1 t0 8
+load64 t0 t0 0
+return
+:x_wide_add
+push t3
+call x_wide_load
+add t1 t3
+add t0 t2
+jump_outside t0 t2 x_wide_end
+add_number t1 1
+:x_wide_end
+pop t3
+return
+:x_wide_subtract
+push t3
+call x_wide_load
+subtract t1 t3
+jump_outside t0 t2 x_wide_less_low
+add_number t1 ffffffff
+:x_wide_less_low
+subtract t0 t2
+pop t3
+return
+:x_wide_multiply
+push t3
+call x_wide_load
+multiply t1 t2                ! high of a by low of b, low of a by high of b
+multiply t3 t0
+add t3 t1
+copy t1 t2
+call x_times
+add t1 t3
+pop t3
+return
+:x_wide_and
+push t3
+call x_wide_load
+and t0 t2
+and t1 t3
+pop t3
+return
+:x_wide_or
+push t3
+call x_wide_load
+or t0 t2
+or t1 t3
+pop t3
+return
+:x_wide_xor
+push t3
+call x_wide_load
+xor t0 t2
+xor t1 t3
+pop t3
+return
+:x_wide_invert
+load64 t1 t0 8
+load64 t0 t0 0
+set t2 ffffffffffffffff
+xor t0 t2
+xor t1 t2
+return
+:x_wide_equal
+push t3
+call x_wide_load
+xor t0 t2
+xor t1 t3
+or t0 t1
+set t1 0
+equal t0 t1
+pop t3
+return
+:x_wide_less_signed
+push t3
+call x_wide_load
+jump_equal t1 t3 x_wide_same_high
+less t1 t3
+copy t0 t1
+pop t3
+return
+:x_wide_less
+push t3
+call x_wide_load
+jump_equal t1 t3 x_wide_same_high
+copy t0 t1
+copy t2 t3
+:x_wide_same_high
+set t1 0
+jump_outside t0 t2 x_wide_not_less
+set t1 1
+:x_wide_not_less
+copy t0 t1
+pop t3
+return
+:x_wide_shift_left            ! by t1, below 80
+copy t2 t1
+load64 t1 t0 8
+load64 t0 t0 0
+jump_is t2 0 x_done
+jump_outside_number t2 40 x_left_far
+push t3
+push t4
+set t4 40
+subtract t4 t2
+copy t3 t0
+shift_right t3 t4
+shift_left t0 t2
+shift_left t1 t2
+or t1 t3
+pop t4
+pop t3
+return
+:x_left_far
+add_number t2 ffffffc0
+copy t1 t0
+shift_left t1 t2
+set t0 0
+return
+:x_wide_shift_right
+copy t2 t1
+load64 t1 t0 8
+load64 t0 t0 0
+jump_is t2 0 x_done
+jump_outside_number t2 40 x_right_far
+call x_right_near
+shift_right t1 t2
+return
+:x_right_far
+add_number t2 ffffffc0
+copy t0 t1
+shift_right t0 t2
+set t1 0
+return
+:x_wide_shift_right_signed
+copy t2 t1
+load64 t1 t0 8
+load64 t0 t0 0
+jump_is t2 0 x_done
+jump_outside_number t2 40 x_right_far_signed
+call x_right_near
+shift_right_signed t1 t2
+return
+:x_right_far_signed
+add_number t2 ffffffc0
+copy t0 t1
+shift_right_signed t0 t2
+set t2 3f
+shift_right_signed t1 t2
+return
+:x_right_near                 ! t0 with the bits that come from t1
+push t3
+push t4
+set t4 40
+subtract t4 t2
+copy t3 t1
+shift_left t3 t4
+shift_right t0 t2
+or t0 t3
+pop t4
+pop t3
+return
+:x_wide_ones
+push t3
+load64 t3 t0 8
+load64 t0 t0 0
+call x_ones
+copy t1 t0
+copy t0 t3
+copy t3 t1
+call x_ones
+add t0 t3
+set t1 0
+pop t3
+return
+:x_wide_leading
+push t3
+copy t3 t0
+load64 t0 t0 8
+jump_is t0 0 x_leading_low
+call x_leading
+set t1 0
+pop t3
+return
+:x_leading_low
+load64 t0 t3 0
+call x_leading
+add_number t0 40
+set t1 0
+pop t3
+return
+:x_wide_trailing
+push t3
+copy t3 t0
+load64 t0 t0 0
+jump_is t0 0 x_trailing_high
+call x_trailing
+set t1 0
+pop t3
+return
+:x_trailing_high
+load64 t0 t3 8
+call x_trailing
+add_number t0 40
+set t1 0
+pop t3
+return
+:x_wide_swap_bytes
+load64 t1 t0 0
+push t1
+load64 t0 t0 8
+call x_swap_bytes
+pop t1
+push t0
+copy t0 t1
+call x_swap_bytes
+copy t1 t0
+pop t0
+return
+:x_wide_reverse
+load64 t1 t0 0
+push t1
+load64 t0 t0 8
+call x_reverse
+pop t1
+push t0
+copy t0 t1
+call x_reverse
+copy t1 t0
+pop t0
+return
+! Whether a product does not fit into 16 bytes: a = t0, t1 and b = t2, t3
+:x_wide_many
+push t3
+push t4
+push t5
+call x_wide_load
+call x_wide_product
+copy t0 t4
+jump x_many_end
+:x_wide_product               ! the product in t0, t1. t4 = 1 if it is larger
+set t4 0
+jump_is t1 0 x_product_low
+jump_is t3 0 x_product_low
+set t4 1
+:x_product_low
+push t0
+push t2
+copy t0 t2                    ! low of b by high of a
+call x_times
+or t4 t1
+copy t5 t0
+pop t2
+pop t0
+push t0
+push t2
+copy t1 t3                    ! low of a by high of b
+call x_times
+or t4 t1
+add t5 t0
+jump_outside t5 t0 x_product_no_carry
+set t4 1
+:x_product_no_carry
+pop t1
+pop t0
+call x_times
+add t1 t5
+jump_outside t1 t5 x_product_done
+set t4 1
+:x_product_done
+jump_is t4 0 x_done
+set t4 1
+return
+:x_many_end
+pop t5
+pop t4
+pop t3
+return
+:x_wide_many_signed
+push t3
+push t4
+push t5
+call x_wide_load
+copy t4 t1
+xor t4 t3
+push t4                       ! its highest bit: the sign of the product
+set t4 0
+jump_less_equal t4 t1 x_first_positive
+set t4 ffffffffffffffff
+xor t0 t4
+xor t1 t4
+add_number t0 1
+jump_is_not t0 0 x_first_positive
+add_number t1 1
+:x_first_positive
+set t4 0
+jump_less_equal t4 t3 x_second_positive
+set t4 ffffffffffffffff
+xor t2 t4
+xor t3 t4
+add_number t2 1
+jump_is_not t2 0 x_second_positive
+add_number t3 1
+:x_second_positive
+call x_wide_product
+pop t2
+jump_is_not t4 0 x_signed_many
+set t3 0
+jump_less_equal t3 t1 x_signed_fits
+jump_less_equal t3 t2 x_signed_many
+set t3 8000000000000000       ! only the least number of all has this high half
+jump_not_equal t1 t3 x_signed_many
+jump_is_not t0 0 x_signed_many
+:x_signed_fits
+set t0 0
+jump x_many_end
+:x_signed_many
+set t0 1
+jump x_many_end
+:x_push_wide                  ! the numbers at t0 and t1 as arguments, the caller has reserved their place
+stack_to t2
+push t3
+load64 t3 t0 0
+store64 t3 t2 8
+load64 t3 t0 8
+store64 t3 t2 10
+load64 t3 t1 0
+store64 t3 t2 18
+load64 t3 t1 8
+store64 t3 t2 20
+pop t3
+return

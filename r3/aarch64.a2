@@ -1,0 +1,408 @@
+! What a program that R3 translates needs from the processor and from Linux: ARM with 64 bits. It stands in front of common.a2 and of the
+! translated program. t0 to t7 are x19 to x26, and x28 is the stack pointer, since sp has to be a multiple of 16. The functions of C and
+! signals use sp, which every call of such a function sets below x28. A helper gets its operands in t0, t1 and t2, gives its result in t0
+! and may change these three
+!
+! The file for Linux begins with its header: loaded at 400000, first instruction at 4000b0
+7f "ELF" 02 01 01 00 zeros 8
+02 00 b7 00 01 00 00 00  b0 00 40 00 00 00 00 00  40 00 00 00 00 00 00 00
+zeros 8
+00 00 00 00 40 00 38 00  02 00 40 00 00 00 00 00
+01 00 00 00 05 00 00 00  00 00 00 00 00 00 00 00  00 00 40 00 00 00 00 00  00 00 40 00 00 00 00 00
+>end_of_file
+00 00 00 00
+>end_of_memory
+00 00 00 00
+00 10 00 00 00 00 00 00
+51 e5 74 64 06 00 00 00
+zeros 28
+10 00 00 00 00 00 00 00
+!
+fc 03 00 91                   ! mov x28, sp
+jump x_begin
+:x_new_memory                 ! mmap: t3 bytes with the marks t2, their address in t6
+00 00 80 d2                   ! mov x0, 0
+e1 03 16 aa                   ! mov x1, x22
+62 00 80 d2                   ! mov x2, 3
+e3 03 15 aa                   ! mov x3, x21
+04 00 80 92                   ! mov x4, -1
+05 00 80 d2                   ! mov x5, 0
+c8 1b 80 d2                   ! mov x8, 222
+01 00 00 d4                   ! svc 0
+f9 03 00 aa                   ! mov x25, x0
+return
+:x_never
+00 00 00 00                   ! udf 0
+!
+! ------ Memory
+:x_copy_many
+60 06 c1 a8                   ! ldp x0, x1, [x19], 16
+80 06 81 a8                   ! stp x0, x1, [x20], 16
+b5 42 00 d1                   ! sub x21, x21, 16
+bf 42 00 f1                   ! cmp x21, 16
+82 ff ff 54                   ! b.hs .-16
+jump x_copy
+:x_fill                       ! t2 bytes t0 from t1 on
+60 1e 40 92                   ! and x0, x19, 255
+e1 c3 00 b2                   ! mov x1, 0x0101010101010101
+00 7c 01 9b                   ! mul x0, x0, x1
+bf 22 00 f1                   ! cmp x21, 8
+83 00 00 54                   ! b.lo .+16
+80 86 00 f8                   ! str x0, [x20], 8
+b5 22 00 d1                   ! sub x21, x21, 8
+fc ff ff 17                   ! b .-16
+95 00 00 b4                   ! cbz x21, .+16
+80 16 00 38                   ! strb w0, [x20], 1
+b5 06 00 d1                   ! sub x21, x21, 1
+fd ff ff 17                   ! b .-12
+return
+! Two bytes: t0 to t5 from the address in it, or to the address in t2
+:x_load_
+73 02 40 79                   ! ldrh w19, [x19]
+return
+:x_load_1
+94 02 40 79                   ! ldrh w20, [x20]
+return
+:x_load_2
+b5 02 40 79                   ! ldrh w21, [x21]
+return
+:x_load_3
+d6 02 40 79                   ! ldrh w22, [x22]
+return
+:x_load_4
+f7 02 40 79                   ! ldrh w23, [x23]
+return
+:x_load_5
+18 03 40 79                   ! ldrh w24, [x24]
+return
+:x_store_
+b3 02 00 79                   ! strh w19, [x21]
+return
+:x_store_1
+b4 02 00 79                   ! strh w20, [x21]
+return
+:x_store_3
+b6 02 00 79                   ! strh w22, [x21]
+return
+:x_store_4
+b7 02 00 79                   ! strh w23, [x21]
+return
+:x_store_5
+b8 02 00 79                   ! strh w24, [x21]
+return
+! Several threads: t0 if it is the number at t2 becomes t1, the number before in t0
+:x_compare_swap1
+60 1e 00 12                   ! and w0, w19, 255
+b3 fe 5f 08                   ! ldaxrb w19, [x21]
+7f 02 00 6b                   ! cmp w19, w0
+61 00 00 54                   ! b.ne .+12
+b4 fe 01 08                   ! stlxrb w1, w20, [x21]
+81 ff ff 35                   ! cbnz w1, .-16
+bf 3b 03 d5                   ! dmb ish
+return
+:x_compare_swap2
+60 3e 00 12                   ! and w0, w19, 65535
+b3 fe 5f 48                   ! ldaxrh w19, [x21]
+7f 02 00 6b                   ! cmp w19, w0
+61 00 00 54                   ! b.ne .+12
+b4 fe 01 48                   ! stlxrh w1, w20, [x21]
+81 ff ff 35                   ! cbnz w1, .-16
+bf 3b 03 d5                   ! dmb ish
+return
+:x_compare_swap4
+e0 03 13 2a                   ! mov w0, w19
+b3 fe 5f 88                   ! ldaxr w19, [x21]
+7f 02 00 6b                   ! cmp w19, w0
+61 00 00 54                   ! b.ne .+12
+b4 fe 01 88                   ! stlxr w1, w20, [x21]
+81 ff ff 35                   ! cbnz w1, .-16
+bf 3b 03 d5                   ! dmb ish
+extend32 t0
+return
+:x_compare_swap8
+e0 03 13 aa                   ! mov x0, x19
+b3 fe 5f c8                   ! ldaxr x19, [x21]
+7f 02 00 eb                   ! cmp x19, x0
+61 00 00 54                   ! b.ne .+12
+b4 fe 01 c8                   ! stlxr w1, x20, [x21]
+81 ff ff 35                   ! cbnz w1, .-16
+bf 3b 03 d5                   ! dmb ish
+return
+:x_fence
+:x_barrier
+bf 3b 03 d5                   ! dmb ish
+return
+!
+! ------ Whole numbers
+:x_divide                     ! without sign, rest in t1
+60 0a d4 9a                   ! udiv x0, x19, x20
+14 cc 14 9b                   ! msub x20, x0, x20, x19
+f3 03 00 aa                   ! mov x19, x0
+return
+:x_times                      ! without sign, high half in t1
+60 7e d4 9b                   ! umulh x0, x19, x20
+73 7e 14 9b                   ! mul x19, x19, x20
+f4 03 00 aa                   ! mov x20, x0
+return
+:x_many_signed
+60 7e 54 9b                   ! smulh x0, x19, x20
+61 7e 14 9b                   ! mul x1, x19, x20
+1f fc 81 eb                   ! cmp x0, x1, asr 63
+f3 07 9f 9a                   ! cset x19, ne
+return
+:x_ones
+60 02 67 9e                   ! fmov d0, x19
+00 58 20 0e                   ! cnt v0.8b, v0.8b
+00 b8 31 0e                   ! addv b0, v0.8b
+13 00 26 1e                   ! fmov w19, s0
+return
+:x_trailing
+73 02 c0 da                   ! rbit x19, x19
+:x_leading
+73 12 c0 da                   ! clz x19, x19
+return
+:x_swap_bytes
+73 0e c0 da                   ! rev x19, x19
+return
+!
+! ------ Real numbers of 4 and 8 bytes
+:x_two4
+60 02 27 1e                   ! fmov s0, w19
+81 02 27 1e                   ! fmov s1, w20
+return
+:x_two8
+60 02 67 9e                   ! fmov d0, x19
+81 02 67 9e                   ! fmov d1, x20
+return
+:x_result4
+13 00 26 1e                   ! fmov w19, s0
+extend32 t0
+return
+:x_real_result
+:x_result8
+13 00 66 9e                   ! fmov x19, d0
+return
+:x_real_add4
+call x_two4
+00 28 21 1e                   ! fadd s0, s0, s1
+jump x_result4
+:x_real_add8
+call x_two8
+00 28 61 1e                   ! fadd d0, d0, d1
+jump x_result8
+:x_real_subtract4
+call x_two4
+00 38 21 1e                   ! fsub s0, s0, s1
+jump x_result4
+:x_real_subtract8
+call x_two8
+00 38 61 1e                   ! fsub d0, d0, d1
+jump x_result8
+:x_real_multiply4
+call x_two4
+00 08 21 1e                   ! fmul s0, s0, s1
+jump x_result4
+:x_real_multiply8
+call x_two8
+00 08 61 1e                   ! fmul d0, d0, d1
+jump x_result8
+:x_real_divide4
+call x_two4
+00 18 21 1e                   ! fdiv s0, s0, s1
+jump x_result4
+:x_real_divide8
+call x_two8
+00 18 61 1e                   ! fdiv d0, d0, d1
+jump x_result8
+:sqrtf
+call x_two4
+00 c0 21 1e                   ! fsqrt s0, s0
+jump x_result4
+:sqrt
+call x_two8
+00 c0 61 1e                   ! fsqrt d0, d0
+jump x_result8
+! All of these are false if one side is no number
+:x_real_less4
+call x_two4
+00 20 21 1e                   ! fcmp s0, s1
+f3 57 9f 9a                   ! cset x19, mi
+return
+:x_real_less8
+call x_two8
+00 20 61 1e                   ! fcmp d0, d1
+f3 57 9f 9a                   ! cset x19, mi
+return
+:x_real_less_equal4
+call x_two4
+00 20 21 1e                   ! fcmp s0, s1
+f3 87 9f 9a                   ! cset x19, ls
+return
+:x_real_less_equal8
+call x_two8
+00 20 61 1e                   ! fcmp d0, d1
+f3 87 9f 9a                   ! cset x19, ls
+return
+:x_real_equal4
+call x_two4
+00 20 21 1e                   ! fcmp s0, s1
+f3 17 9f 9a                   ! cset x19, eq
+return
+:x_real_equal8
+call x_two8
+00 20 61 1e                   ! fcmp d0, d1
+f3 17 9f 9a                   ! cset x19, eq
+return
+:x_real_to_real4              ! from 8 bytes
+call x_two8
+00 40 62 1e                   ! fcvt s0, d0
+jump x_result4
+:x_real_to_real8
+call x_two4
+00 c0 22 1e                   ! fcvt d0, s0
+jump x_result8
+:x_signed_to_real4
+60 02 22 9e                   ! scvtf s0, x19
+jump x_result4
+:x_signed_to_real8
+60 02 62 9e                   ! scvtf d0, x19
+jump x_result8
+:x_real_to_signed8            ! from 8 bytes. What does not fit becomes the nearest number that does, and what is no number 0
+60 02 67 9e                   ! fmov d0, x19
+13 00 78 9e                   ! fcvtzs x19, d0
+return
+!
+! ------ The convention of C, see convention.rs
+:x_call_c                     ! (block, bytes on the stack, function)
+89 03 14 cb                   ! sub x9, x28, x20
+3f ed 7c 92                   ! and sp, x9, -16
+:x_c_stack
+jump_is t1 0 x_c_registers
+add_number t1 fffffff8
+69 02 14 8b                   ! add x9, x19, x20
+20 45 40 f9                   ! ldr x0, [x9, 136]
+e9 03 00 91                   ! mov x9, sp
+20 69 34 f8                   ! str x0, [x9, x20]
+jump x_c_stack
+:x_c_registers
+60 06 44 6d                   ! ldp d0, d1, [x19, 64]
+62 0e 45 6d                   ! ldp d2, d3, [x19, 80]
+64 16 46 6d                   ! ldp d4, d5, [x19, 96]
+66 1e 47 6d                   ! ldp d6, d7, [x19, 112]
+68 42 40 f9                   ! ldr x8, [x19, 128]
+66 1e 43 a9                   ! ldp x6, x7, [x19, 48]
+64 16 42 a9                   ! ldp x4, x5, [x19, 32]
+62 0e 41 a9                   ! ldp x2, x3, [x19, 16]
+60 06 40 a9                   ! ldp x0, x1, [x19]
+a0 02 3f d6                   ! blr x21
+f3 03 00 aa                   ! mov x19, x0
+f4 03 01 aa                   ! mov x20, x1
+return
+:x_enter_c                    ! makes the block, saves what a function of C has to save and goes back behind the call. Before it the entry
+                              ! has put x28 and x30 on the stack and x28 there
+8a 87 40 f8                   ! ldr x10, [x28], 8
+push t7
+stack_to t7
+98 67 bf a9                   ! stp x24, x25, [x28, -16]!
+96 5f bf a9                   ! stp x22, x23, [x28, -16]!
+94 57 bf a9                   ! stp x20, x21, [x28, -16]!
+88 4f bf a9                   ! stp x8, x19, [x28, -16]!
+86 1f bf 6d                   ! stp d6, d7, [x28, -16]!
+84 17 bf 6d                   ! stp d4, d5, [x28, -16]!
+82 0f bf 6d                   ! stp d2, d3, [x28, -16]!
+80 07 bf 6d                   ! stp d0, d1, [x28, -16]!
+86 1f bf a9                   ! stp x6, x7, [x28, -16]!
+84 17 bf a9                   ! stp x4, x5, [x28, -16]!
+82 0f bf a9                   ! stp x2, x3, [x28, -16]!
+80 07 bf a9                   ! stp x0, x1, [x28, -16]!
+59 d0 3b d5                   ! mrs x25, tpidr_el0
+load64 t6 t6 8                ! from what is known about the thread
+40 01 1f d6                   ! br x10
+:x_leave_c
+e0 03 13 aa                   ! mov x0, x19
+e1 03 14 aa                   ! mov x1, x20
+60 02 67 9e                   ! fmov d0, x19
+58 67 7f a9                   ! ldp x24, x25, [x26, -16]
+56 5f 7e a9                   ! ldp x22, x23, [x26, -32]
+54 57 7d a9                   ! ldp x20, x21, [x26, -48]
+53 83 5c f8                   ! ldr x19, [x26, -56]
+5f 23 00 91                   ! add sp, x26, 8
+5a 03 40 f9                   ! ldr x26, [x26]
+fc 7b c1 a8                   ! ldp x28, x30, [sp], 16
+c0 03 5f d6                   ! ret
+!
+! ------ Linux
+:system_call                  ! (number, 6 arguments)
+e8 03 13 aa                   ! mov x8, x19
+e0 03 14 aa                   ! mov x0, x20
+81 8b 40 a9                   ! ldp x1, x2, [x28, 8]
+83 93 41 a9                   ! ldp x3, x4, [x28, 24]
+85 17 40 f9                   ! ldr x5, [x28, 40]
+01 00 00 d4                   ! svc 0
+f3 03 00 aa                   ! mov x19, x0
+return
+:start_thread                 ! (flags, stack, places for its number twice, thread pointer, function, argument)
+e0 03 13 aa                   ! mov x0, x19
+83 13 42 a9                   ! ldp x3, x4, [x28, 32]
+83 12 bf a9                   ! stp x3, x4, [x20, -16]!
+e1 03 14 aa                   ! mov x1, x20
+82 07 40 f9                   ! ldr x2, [x28, 8]
+84 0b 40 f9                   ! ldr x4, [x28, 16]
+83 0f 40 f9                   ! ldr x3, [x28, 24]
+88 1b 80 d2                   ! mov x8, 220
+01 00 00 d4                   ! svc 0
+f3 03 00 aa                   ! mov x19, x0
+jump_is t0 0 in_thread
+return
+:in_thread
+set t7 0
+e9 03 c1 a8                   ! ldp x9, x0, [sp], 16
+fc 03 00 91                   ! mov x28, sp
+20 01 3f d6                   ! blr x9
+jump x_never
+:leave_thread                 ! (memory of its stack, bytes)
+e0 03 13 aa                   ! mov x0, x19
+e1 03 14 aa                   ! mov x1, x20
+e8 1a 80 d2                   ! mov x8, 215
+01 00 00 d4                   ! svc 0
+00 00 80 d2                   ! mov x0, 0
+a8 0b 80 d2                   ! mov x8, 93
+01 00 00 d4                   ! svc 0
+:thread_pointer
+53 d0 3b d5                   ! mrs x19, tpidr_el0
+return
+:set_thread_pointer
+53 d0 1b d5                   ! msr tpidr_el0, x19
+return
+:thread_data                  ! where the data of the program is, for x_enter_c
+copy t0 t6
+return
+:restore_signal
+68 11 80 d2                   ! mov x8, 139
+01 00 00 d4                   ! svc 0
+!
+! ------ Another stack, for the package psm
+:rust_psm_stack_direction
+set t0 2
+return
+:rust_psm_stack_pointer
+stack_to t0
+add_number t0 8
+return
+:rust_psm_on_stack            ! (two arguments, function, stack)
+e9 03 00 91                   ! mov x9, sp
+89 8f 1f f8                   ! str x9, [x28, -8]!
+89 0b 41 a9                   ! ldp x9, x2, [x28, 16]
+e0 03 13 aa                   ! mov x0, x19
+e1 03 14 aa                   ! mov x1, x20
+5f 00 00 91                   ! mov sp, x2
+20 01 3f d6                   ! blr x9
+89 87 40 f8                   ! ldr x9, [x28], 8
+3f 01 00 91                   ! mov sp, x9
+return
+:rust_psm_replace_stack       ! (argument, function, stack)
+89 07 40 f9                   ! ldr x9, [x28, 8]
+3f 01 00 91                   ! mov sp, x9
+fc 03 09 aa                   ! mov x28, x9
+e0 03 13 aa                   ! mov x0, x19
+80 02 1f d6                   ! br x20
