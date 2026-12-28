@@ -1,27 +1,27 @@
 # rustseed
 
-A Rust compiler that builds itself from a few bytes, on the way to rustc.
+rustc 1.100, the current Rust compiler, and `cargo`, built from a few bytes and in pure Rust. No other Rust compiler and no C are needed.
 
 | Step | Written in | Translates | State |
 |---|---|---|---|
 | [fortseed](https://github.com/lazy-fortran/fortseed): seed, A1, A2, F0 | bytes, assembly | the Fortran of F0 | runs on three processors |
 | R1, [r1.f90](r1.f90) | Fortran of F0, 3,400 tokens and the common 5,200 | the Rust of `r2.rs` | runs, builds R2 |
 | R2, [r2.rs](r2.rs) | Rust, 16,600 tokens | a subset of Rust, itself, R3 | runs, translates itself |
-| R3, [r3/](r3) | the Rust of R2, 25,800 lines | Rust 1.54, itself | translates itself on x86-64 and ARM64, and on x86-64 rustc 1.54 and cargo |
-| rustc 1.54, downloaded | Rust | Rust | translates itself to the same bytes |
-| rustc 1.55 … 1.100 | Rust | Rust | each one is built by the one before, at work |
+| R3, [r3/](r3) | the Rust of R2, 28,600 lines | the Rust of rustc 1.100, itself | translates itself on x86-64 and ARM64, and on x86-64 rustc |
+| rustc 1.100, downloaded | Rust | Rust | builds its library, `cargo` and itself |
 
 No compiler, assembler, linker or library in C or C++ takes part. What rustc usually takes from them is Rust here too:
 
 | Usually | Here |
 |---|---|
 | LLVM | [Cranelift](https://github.com/rust-lang/rustc_codegen_cranelift), Rust, part of the source of rustc |
-| the C library | [system/](system), 4,300 lines of Rust on the calls of the Linux kernel, with its loader for libraries |
+| the C library | [system/](system), 4,500 lines of Rust on the calls of the Linux kernel, with its loader for libraries |
 | linker | [linker/](linker), 1,200 lines of Rust |
-| assembler | [assembler/](assembler), 900 lines of Rust, for the instructions that packages of rustc contain |
-| curl and OpenSSL for `cargo` | [network/](network), 1,600 lines of Rust with the package rustls |
+| assembler | [assembler/](assembler), 1,000 lines of Rust, for the instructions that packages of rustc contain |
+| curl and OpenSSL for `cargo` | [network/](network), 1,700 lines of Rust with the package rustls |
 | libgit2, SQLite for `cargo` | left out, [network/absent.rs](network/absent.rs): no packages from repositories of git, no record of the last use of files |
 | zlib | the package miniz_oxide, Rust |
+| `cargo`, which builds rustc | [builder/](builder), 200 lines of Rust, for the first two builds |
 
 What no such language can express, for example the instruction that calls the kernel, is assembly in [r3/x86_64.a2](r3/x86_64.a2), [r3/aarch64.a2](r3/aarch64.a2) and [r3/common.a2](r3/common.a2) or a few bytes in [system/processor.rs](system/processor.rs).
 
@@ -40,36 +40,46 @@ R3 also uses global tables, `static NAME: Table<LENGTH>`, with `NAME.at(i)` and 
 
 ## R3
 
-It translates a whole program at once: all crates from `core` on, with type inference, traits, generics, closures, patterns, `macro_rules`, constant functions and layouts by the rules of rustc.
-Borrowing is not checked, since rustc checks the same sources later. A panic ends the program without unwinding. All 12.8 million tokens of rustc take 20 seconds.
+It translates a whole program at once: all crates from `core` on, with type inference, traits, generics, closures, patterns, `macro_rules`, constant functions, `gen` blocks and layouts by the rules of rustc.
+Borrowing is not checked, since rustc checks the same sources later. A panic ends the program without unwinding. The 14 million tokens of rustc take NN seconds.
 
 - Input is a `tar` archive. Its first file, the plan, lists the crates with their settings, as in [rustc/](rustc). Output is assembly for A2 of [fortseed](https://github.com/lazy-fortran/fortseed).
 - Functions are put into each other, constants and values are passed on, and variables that are used often are in registers. `extern "C"` has the convention of C.
 - Procedural macros are programs that rustc loads while it translates. R3 instead stops with a list of their uses. The program [rustc/macros.rs](rustc/macros.rs), which R3 has translated before, holds the unchanged macros of rustc and its
   packages and writes the results, and R3 starts again with them.
 - Four packages write a part of their source when they are built. R3 translates these programs too, and they run before.
-- The instructions of a processor for vectors are left out.
-- Of the 2,576 programs among the tests of rustc 1.54 that should run, 2,460 do. 100 are refused, mostly for features that are not stable or because they have no `main`. 16 run wrongly, for example those with
-  enums numbered by 16 bytes or with destructors in packed structs. The sources of rustc and `cargo` do not depend on these.
+- The instructions of a processor for vectors and `async` are left out.
 
-[rustc/main.rs](rustc/main.rs) is the main program, with Cranelift built in. [rustc/crypto_hash.rs](rustc/crypto_hash.rs) and [network/none.rs](network/none.rs) stand for packages of `cargo` that need C. All other source of rustc and
-`cargo` is unchanged.
+## rustc 1.100
 
-## rustc 1.54
+[rustc/](rustc) holds one list of crates for each program, with their settings and files, and [rustc/main.rs](rustc/main.rs), the main program with Cranelift built in. All source of rustc, its library, its packages and `cargo` is
+unchanged. A line `# ...` in a list is a remark.
 
-`make rustc` translates rustc 1.54, `cargo` and the linker with R3. This rustc then translates its library and `system/`, and the linker makes programs from them.
+    crate NAME=ID EDITION PLACE     NAME for the program, ID in the lists where two crates have the same name
+    uses ID...                      the crates it needs
+    with FEATURE...                 and cfg NAME...: its settings
+    macro KIND NAME...              its procedural macros
 
-That rustc has also built rustc 1.54 again, and the result once more. The programs of the second and the third generation are the same bytes, and so are 180 of their 181 packages. In the first of
-these builds a part of the metadata of `rustc_typeck` had another order. Nine more runs of these compilers on that package agreed with each other, so the cause is open.
+R3 makes the first rustc, the linker, the assembler and the builder. The builder calls rustc for one crate after the other, several at a time. So rustc builds its library, and then itself, `cargo` with the same library, and itself again.
+
+R3 and Cranelift share no code. The first rustc is the work of R3, the second that of Cranelift in the first, the third that of Cranelift in the second. The second and the third are the same bytes.
+Another way to it starts with the official rustc, which contains LLVM. The rustc that it makes from the same source builds the same library and the same rustc, byte for byte. So neither R3 nor the official rustc adds anything.
+
+This rustc differs from the official one:
+
+- A panic ends the program, and `catch_unwind` catches nothing. `cargo test` runs every test as a program of its own and works.
+- Programs contain `system/` instead of loading the C library. Packages with parts in C need a C compiler and are not tested.
+- Cranelift makes slower programs than LLVM and does not know all vector instructions.
+- `rustdoc`, `rustfmt` and `clippy` are not built.
 
 ## Network
 
 [network/](network) has the functions of curl that `cargo` calls, for HTTP/1.1 over TLS 1.3. rustls does the protocol and checks the certificates. The mathematics comes from packages in pure Rust:
-the cipher ChaCha20-Poly1305, the key exchange X25519, and signatures by RSA and by the curves P-256 and P-384. `cargo` 1.100, linked with it by an existing rustc, fetches packages from crates.io.
-The `cargo` 1.54 of `make rustc` still has [network/none.rs](network/none.rs) and builds from downloaded files.
+the cipher ChaCha20-Poly1305, the key exchange X25519, and signatures by RSA and by the curves P-256 and P-384. With it `cargo` fetches packages from crates.io.
 
 - The test checks signatures made by OpenSSL, and answers of a server on the same computer: chunks, redirects, closed connections, wrong lengths.
 - TLS 1.2, AES, HTTP/2, proxies and compressed answers are missing.
+- git is missing, so `cargo new` needs `--vcs none`.
 
 ## Run it
 
@@ -77,14 +87,17 @@ The `cargo` 1.54 of `make rustc` still has [network/none.rs](network/none.rs) an
 make -j4 test                 # for this computer: x86-64, ARM64 (aarch64) or RISC-V (riscv64)
 make -j4 test ARCH=riscv64    # for another processor, with qemu-user
 make -j8 r3                   # R3 and its tests, on x86-64 or with ARCH=aarch64
-make -j8 rustc                # rustc 1.54, cargo and linker below build/made/1.54.0
+make rustc                    # rustc 1.100 with its library and the test programs, in build/made/2
+make cargo                    # cargo in build/made/2/bin
+make same                     # rustc once more: are they the same bytes?
 make -j8 network              # the library for cargo's network and its test, by an existing cargo
 ```
 
 The Makefile downloads [fortseed](https://github.com/lazy-fortran/fortseed) at a fixed commit. It builds R1, R2 and R2 with itself. The test also builds R2 with rustc. That one has to write the same
-bytes, so a hidden error in one of the two ways would show. `tests/` holds programs, in `tests/r1/` those for R1, whose output comes from rustc (`NAME.expected`), and programs that must be rejected or stopped.
+bytes, so a hidden error in one of the two ways would show. `tests/` holds programs, in `tests/r1/` those for R1, whose output comes from rustc (`NAME.expected`), and programs that must be rejected or stopped. The 32 programs in `tests/r3/` are translated by R3
+and later by the rustc that it leads to.
 
-Open: R3 on RISC-V, rustc on ARM64 and RISC-V, and the comparison with [mrustc](https://github.com/thepowersgang/mrustc), a Rust compiler in C++ that builds rustc 1.90.
+Open: R3 on RISC-V, rustc on ARM64 and RISC-V.
 
 Rules that all languages share: [fortseed](https://github.com/lazy-fortran/fortseed#rules-for-all-of-them). Plan for the first release: [docs/plan.md](docs/plan.md).
 

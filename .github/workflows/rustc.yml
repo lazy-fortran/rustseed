@@ -1,0 +1,15 @@
+# From the seed to rustc and cargo, on a computer of GitHub. It takes hours and is started by hand
+name: rustc
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  rustc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - run: for one in rustc cargo gcc cc clang; do sudo rm -f $(which -a $one); done
+      - run: make -j4 JOBS=4 rustc
+      - run: make -j4 JOBS=4 cargo
+      - run: make -j4 JOBS=4 same
