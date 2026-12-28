@@ -11,7 +11,7 @@ Every rustc is made to be built by the version before it. R3 instead knows the R
 | 1 | R3 translates `core`, `alloc`, `std` and rustc with Cranelift, and rustc builds `cargo` | done on x86-64. On ARM64 R3 translates itself |
 | 2 | Proof: rustc 1.100 translates itself to the same bytes, and the same source built by the official rustc leads to these bytes too | done |
 | 3 | `cargo` with [network/](../network) fetches packages from crates.io and builds them | done |
-| 4 | `make rustc cargo same` does everything on a fresh Linux, and a second computer gets the same hashes | done on one computer. The workflow [rustc](../.github/workflows/rustc.yml) repeats it on one of GitHub |
+| 4 | `make rustc cargo same` does everything on a fresh Linux, and a second computer gets the same hashes | done, the second one with the workflow [rustc](../.github/workflows/rustc.yml) on GitHub |
 | 5 | [Website](https://lazy-fortran.github.io/seed/) with the steps, their sources and hashes, the commands and the downloads | done. In the browser an emulator runs the real seed up to R2, with the same hashes |
 | 6 | Release with tag, source archive and hashes. The archive builds without this repository | done |
 
