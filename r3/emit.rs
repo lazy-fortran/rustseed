@@ -249,6 +249,9 @@ fn out_place(x: usize, t: usize) {
     if FRESH.get() == 1 {
         out(b"volatile ");
     }
+    if X_HIGH.at(x) != 0 && form != M_1 {
+        out(b"loose_");
+    }
     out_type(t);
     out(b" *)(");
     out_place_address(x);
@@ -780,7 +783,11 @@ fn declare_struct(t: usize) {
         out_number(align);
         out(b")))");
     }
-    out(b";\n");
+    out(b";\ntypedef ");
+    out_struct_name(t);
+    out(b" loose_");
+    out_struct_name(t);
+    out(b" __attribute__((aligned(1)));\n");
 }
 
 fn declare_function(f: usize) {

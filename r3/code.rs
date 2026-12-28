@@ -9,7 +9,7 @@ pub static OPERANDS: Number = Number::new();
 pub static X_KIND: Bytes<MAX_OPERANDS> = Bytes::new();
 pub static X_OF: Table<MAX_OPERANDS> = Table::new();
 pub static X_LOW: Wide<MAX_OPERANDS> = Wide::new(); // the distance in bytes, or a number
-pub static X_HIGH: Wide<MAX_OPERANDS> = Wide::new();
+pub static X_HIGH: Wide<MAX_OPERANDS> = Wide::new(); // of a place 1: inside of a packed struct, perhaps not aligned
 pub static X_LENGTH: Table<MAX_OPERANDS> = Table::new(); // the second number of a pointer to this place, an operand or 0
 pub static X_PATH: Table<MAX_OPERANDS> = Table::new(); // the Box through which this place is reached, see drops
 
@@ -59,12 +59,25 @@ pub fn behind_by(x: usize, n: usize) -> usize {
         return x;
     }
     let y = new_operand(operand(x), X_OF.at(x), X_LOW.at(x) + n);
+    X_HIGH.put(y, X_HIGH.at(x));
+    X_PATH.put(y, X_PATH.at(x));
+    y
+}
+
+// The same for a field of type part in something of type t
+pub fn field_at(x: usize, n: usize, part: usize, t: usize) -> usize {
+    if align_of(part) <= align_of(t) {
+        return behind_by(x, n);
+    }
+    let y = new_operand(operand(x), X_OF.at(x), X_LOW.at(x) + n);
+    X_HIGH.put(y, 1);
     X_PATH.put(y, X_PATH.at(x));
     y
 }
 
 pub fn with_length(x: usize, length: usize) -> usize {
     let y = new_operand(operand(x), X_OF.at(x), X_LOW.at(x));
+    X_HIGH.put(y, X_HIGH.at(x));
     X_LENGTH.put(y, length);
     X_PATH.put(y, X_PATH.at(x));
     y

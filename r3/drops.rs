@@ -491,7 +491,7 @@ pub fn field_of(x: usize, t: usize, variant: usize, i: usize) -> usize {
     let part = list_at(types, i);
     let at = field_place(t, variant, i);
     if is_sized(part) {
-        return behind_by(x, at);
+        return field_at(x, at, part, t);
     }
     let length = X_LENGTH.at(x);
     let end = open_end(part);

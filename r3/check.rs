@@ -8,7 +8,6 @@ pub static LOCALS: Number = Number::new();
 pub static LO_NAME: Table<MAX_LOCALS> = Table::new();
 static LO_CONTEXT: Table<MAX_LOCALS> = Table::new();
 pub static LO_TYPE: Table<MAX_LOCALS> = Table::new();
-pub static LO_MODE: Bytes<MAX_LOCALS> = Bytes::new(); // 0 by value, 1 ref, 2 ref mut
 pub static LO_OWNER: Table<MAX_LOCALS> = Table::new(); // the closure or function whose variable it is
 pub static LO_MUTABLE: Bytes<MAX_LOCALS> = Bytes::new();
 
@@ -23,7 +22,6 @@ fn new_local(name: usize, context: usize, t: usize) -> usize {
     LO_NAME.put(l, name);
     LO_CONTEXT.put(l, context);
     LO_TYPE.put(l, t);
-    LO_MODE.put(l, 0);
     LO_OWNER.put(l, BODY.get());
     LO_MUTABLE.put(l, 0);
     limit(SCOPES.get(), MAX_SCOPE);
@@ -751,6 +749,7 @@ fn bind_name(p: usize, t: usize, mode: usize) {
     } else if written == 2 {
         of_mode = 0; // mut x
     }
+    N_B.put(p, of_mode); // from here on: 0 by value, 1 ref, 2 ref mut
     let mut of = t;
     if of_mode != 0 {
         of = refer(t, of_mode - 1);
@@ -767,7 +766,6 @@ fn bind_name(p: usize, t: usize, mode: usize) {
         }
     }
     let l = new_local(name, context, of);
-    LO_MODE.put(l, of_mode as u8);
     if written == 2 {
         LO_MUTABLE.put(l, 1);
     }
@@ -992,6 +990,16 @@ fn check_pattern(p: usize, first: usize, first_mode: usize) {
         }
         let of = first_of(expected);
         let mut one = N_A.at(p);
+        while one != 0 && !is_rest(one) {
+            one = N_NEXT.at(one);
+        }
+        if one == 0 && kind_of(expected) == Y_ARRAY {
+            let count = value_constant(pattern_values(N_A.at(p)), Y_USIZE);
+            if !unify(second_of(expected), count) {
+                mismatch(p, new_type(Y_ARRAY, of, count, 0), expected);
+            }
+        }
+        one = N_A.at(p);
         while one != 0 {
             if node(one) == P_BIND && is_rest(one) {
                 let mut rest = slice(of);
@@ -1777,7 +1785,7 @@ fn check_assign(e: usize) -> usize {
     let b = N_B.at(e);
     let operator = N_C.at(e);
     if operator == 0 {
-        if is_pattern_like(a) {
+        if node(a) == E_PATH && N_A.at(a) == 0 {
             return check_unpacking(e);
         }
         let t = check(a, 0, FREE);
@@ -1815,11 +1823,7 @@ fn check_assign(e: usize) -> usize {
     unit()
 }
 
-// (a, b) = ... is not in this version of the language, but _ = ... is
-fn is_pattern_like(a: usize) -> bool {
-    node(a) == E_PATH && N_A.at(a) == 0
-}
-
+// _ = value
 fn check_unpacking(e: usize) -> usize {
     set_type(N_A.at(e), unit());
     check(N_B.at(e), 0, FREE);
@@ -2113,6 +2117,9 @@ fn check_try(e: usize) -> usize {
     let arguments = list_of_two(RESULT.get(), residual);
     require(from, arguments);
     N_INFO.put(e, new_use(A_DEFINITION, from, arguments));
+    if is_open(output) {
+        unify(output, diverging_type()); // the way out by return is a branch too
+    }
     output
 }
 
@@ -2572,16 +2579,6 @@ fn use_defaults(first_open: usize) {
     }
 }
 
-// What is still open now belongs to values that never come to be
-fn use_unit(first_open: usize) {
-    for v in first_open..OPENS.get() {
-        let t = new_type(Y_OPEN, v, 0, 0);
-        if shallow(t) == t {
-            unify(t, unit());
-        }
-    }
-}
-
 fn read_tree(d: usize) {
     if D_TREE.at(d) == 0 {
         P.set(D_BODY.at(d));
@@ -2670,7 +2667,6 @@ pub fn check_body(d: usize) {
         find_captures(CLOSURE_AT.at(i));
     }
     settle();
-    use_unit(opens);
     let waits = settle_waiting(FIRST_WAIT.get(), true);
     if waits == UNCLEAR {
         for o in FIRST_WAIT.get()..WAITING.get() {

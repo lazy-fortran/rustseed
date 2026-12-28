@@ -16,7 +16,7 @@ pub fn find_binding(p: usize, least: usize) -> bool {
     }
     let k = node(p);
     if k == P_BIND {
-        return LO_MODE.at(N_INFO.at(p)) as usize >= least || find_binding(N_C.at(p), least);
+        return N_B.at(p) >= least || find_binding(N_C.at(p), least);
     }
     if k == P_FIELD {
         return find_binding(N_B.at(p), least);
@@ -419,7 +419,7 @@ fn bind_variable(p: usize, x: usize, t: usize) {
     let l = N_INFO.at(p);
     let of = of_type(LO_TYPE.at(l));
     let v = shared_variable(l, of);
-    if LO_MODE.at(l) == 0 {
+    if N_B.at(p) == 0 {
         move_value(variable(v), x, of);
         if !copies(of) && WITHOUT_MOVES.get() == 0 {
             gone(x, of);

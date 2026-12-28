@@ -454,7 +454,6 @@ extern cfg_if cfg_if
 extern libc libc_0_2_93
 extern psm psm
 crate ppv_lite86 ppv_lite86 2018 vendor/ppv-lite86/src/lib.rs
-cfg feature=simd
 cfg feature=std
 extern core core
 extern alloc alloc
@@ -1866,6 +1865,7 @@ cfg feature=default
 cfg feature=gimli
 cfg feature=std
 cfg feature=unwind
+cfg feature=x86
 env OUT_DIR /out/cranelift_codegen
 extern core core
 extern alloc alloc

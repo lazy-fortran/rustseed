@@ -809,6 +809,71 @@ fn binary(least: usize) -> usize {
     operators(left, least)
 }
 
+// ------ (a, b.c) = value: { let (x, y) = value; a = x; b.c = y; }
+
+fn is_unpacked(e: usize) -> bool {
+    let k = node(e);
+    k == E_TUPLE || k == E_ARRAY || k == E_STRUCT || k == E_CALL && node(N_A.at(e)) == E_PATH
+}
+
+static UNPACKED: Number = Number::new(); // the assignments
+
+fn unpacking(left: usize, right: usize, t: usize) -> usize {
+    let before = UNPACKED.get();
+    UNPACKED.set(0);
+    let pattern = pattern_of(left);
+    let first = new_node(S_LET, pattern, 0, right, t);
+    let block = new_node(E_BLOCK, join(first, UNPACKED.get()), 0, 0, t);
+    UNPACKED.set(before);
+    block
+}
+
+// The pattern for the left side of an assignment
+fn pattern_of(e: usize) -> usize {
+    let k = node(e);
+    let t = N_TOKEN.at(e);
+    if k == E_PATH && N_A.at(e) == 0 {
+        return new_node(P_ANY, 0, 0, 0, t);
+    }
+    if k == E_RANGE && N_A.at(e) == 0 && N_B.at(e) == 0 {
+        return new_node(P_REST, 0, 0, 0, t);
+    }
+    if !is_unpacked(e) {
+        name_text(b"=");
+        name_number(t);
+        let name = new_token(NAME, name_done(), 0, K_PLACE.at(t));
+        let from = new_node(E_PATH, path_of_token(name), 0, 0, name);
+        UNPACKED.set(join(UNPACKED.get(), new_node(S_DONE, new_node(E_ASSIGN, e, from, 0, t), 0, 0, t)));
+        return new_node(P_BIND, name, 0, 0, name);
+    }
+    if k == E_STRUCT {
+        let mut fields = 0;
+        let mut one = N_B.at(e);
+        while one != 0 {
+            let part = pattern_of(N_B.at(one));
+            fields = join(fields, new_node(P_FIELD, N_A.at(one), part, 0, t));
+            one = N_NEXT.at(one);
+        }
+        return new_node(P_STRUCT, N_A.at(e), fields, 0, t);
+    }
+    let mut parts = N_A.at(e);
+    if k == E_CALL {
+        parts = N_B.at(e);
+    }
+    let mut list = 0;
+    while parts != 0 {
+        list = join(list, pattern_of(parts));
+        parts = N_NEXT.at(parts);
+    }
+    if k == E_CALL {
+        return new_node(P_CALL, N_A.at(N_A.at(e)), list, 0, t);
+    }
+    if k == E_ARRAY {
+        return new_node(P_SLICE, list, 0, 0, t);
+    }
+    new_node(P_TUPLE, list, 0, 0, t)
+}
+
 fn operators(first: usize, least: usize) -> usize {
     let mut left = first;
     loop {
@@ -831,7 +896,11 @@ fn operators(first: usize, least: usize) -> usize {
             if k != ASSIGN {
                 operator = operator_of(k);
             }
-            left = new_node(E_ASSIGN, left, right, operator, t);
+            if operator == 0 && node(left) != E_PATH && is_unpacked(left) {
+                left = unpacking(left, right, t);
+            } else {
+                left = new_node(E_ASSIGN, left, right, operator, t);
+            }
         } else if l == 2 {
             let mut to = 0;
             if starts_expression() {
@@ -993,7 +1062,11 @@ fn struct_fields(path: usize, t: usize) -> usize {
         let wanted = read_attributes(0);
         let name = P.get();
         if take(DOTS) {
-            base = expression();
+            if is(CLOSE_BRACE) {
+                base = new_node(P_REST, 0, 0, 0, name);
+            } else {
+                base = expression();
+            }
         } else {
             next();
             let mut of = 0;

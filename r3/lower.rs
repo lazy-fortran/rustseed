@@ -1379,7 +1379,7 @@ fn part_place(to: usize, t: usize, variant: usize, i: usize) -> usize {
     if kind_of(t) == Y_ARRAY {
         return behind_by(to, i * size_of(first_of(t)));
     }
-    behind_by(to, field_place(t, variant, i))
+    field_at(to, field_place(t, variant, i), list_at(field_types(t, variant), i), t)
 }
 
 fn into_fields(list: usize, to: usize, t: usize) {
@@ -1712,7 +1712,7 @@ fn lower_let(s: usize) {
     }
     let before = LONG_NEXT.get();
     let mut long = mark_long(e);
-    let simple = node(p) == P_BIND && N_C.at(p) == 0 && LO_MODE.at(N_INFO.at(p)) == 0;
+    let simple = node(p) == P_BIND && N_C.at(p) == 0 && N_B.at(p) == 0;
     let own_place = is_place_after(e, change_count(e));
     if !simple && !own_place && binds_reference(p) {
         N_LONG.put(e, 1);
@@ -2010,7 +2010,7 @@ fn lower_inputs(first: usize, skip: usize) {
         let x = input(i);
         let v = X_OF.at(x);
         let p = N_A.at(a);
-        if node(p) == P_BIND && N_C.at(p) == 0 && LO_MODE.at(N_INFO.at(p)) == 0 {
+        if node(p) == P_BIND && N_C.at(p) == 0 && N_B.at(p) == 0 {
             put_local(N_INFO.at(p), x);
             full(v);
             hold(v);

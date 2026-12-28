@@ -14,6 +14,12 @@ typedef long s64;
 typedef int s128 __attribute__((mode(TI)));
 typedef float f32;
 typedef double f64;
+typedef u16 loose_u16 __attribute__((aligned(1)));
+typedef u32 loose_u32 __attribute__((aligned(1)));
+typedef u64 loose_u64 __attribute__((aligned(1)));
+typedef u128 loose_u128 __attribute__((aligned(1)));
+typedef f32 loose_f32 __attribute__((aligned(1)));
+typedef f64 loose_f64 __attribute__((aligned(1)));
 #define FUNCTION static inline __attribute__((unused))
 
 #define stop() __builtin_trap()

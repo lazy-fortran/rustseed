@@ -137,8 +137,8 @@ fn bind(open: usize, t: usize) -> bool {
         let other = first_of(t);
         let other_kind = V_KIND.at(other) as usize;
         if kind == ANY {
-            if V_DIVERGES.at(v) == 0 && other_kind == ANY {
-                V_DIVERGES.put(other, 0);
+            if V_DIVERGES.at(v) != 0 {
+                V_DIVERGES.put(other, 1);
             }
             find(v, t);
             return true;

@@ -153,7 +153,7 @@ pub fn pattern_use(p: usize) -> usize {
     let k = node(p);
     if k == P_BIND {
         let l = N_INFO.at(p);
-        let mode = LO_MODE.at(l) as usize;
+        let mode = N_B.at(p);
         let mut how = mode;
         if mode == 0 {
             how = MOVE;
