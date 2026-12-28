@@ -2217,6 +2217,13 @@ fn function_body(c: &mut Compiler, s: usize) {
     c.symbols = count;
 }
 
+fn skip_word(c: &mut Compiler) {
+    if c.kind == END {
+        fail(c, b"unexpected end");
+    }
+    next(c);
+}
+
 fn skip_block(c: &mut Compiler) {
     let mut depth = 1;
     expect(c, b'{');
@@ -2227,10 +2234,7 @@ fn skip_block(c: &mut Compiler) {
         if is(c, b'}') {
             depth -= 1;
         }
-        if c.kind == END {
-            fail(c, b"} expected");
-        }
-        next(c);
+        skip_word(c);
     }
 }
 
@@ -2257,7 +2261,7 @@ fn declare_static(c: &mut Compiler) {
     c.s_place[s] = c.globals;
     c.globals += 8;
     while !take(c, b';') {
-        next(c);
+        skip_word(c);
     }
 }
 
@@ -2284,7 +2288,7 @@ fn declaration(c: &mut Compiler, constants: bool) {
     if c.kind == NAME && (constants && !is_constant || !constants && is_constant) {
         let texts = c.text_bytes;
         while !is(c, b';') && !is(c, b'{') {
-            next(c);
+            skip_word(c);
         }
         if !take(c, b';') {
             skip_block(c);
@@ -2332,7 +2336,7 @@ fn declaration(c: &mut Compiler, constants: bool) {
         expect(c, b';');
     } else {
         while !take(c, b';') {
-            next(c); // mod host; use host::*;
+            skip_word(c); // mod host; use host::*;
         }
     }
 }
