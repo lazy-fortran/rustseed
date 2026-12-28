@@ -1,0 +1,10 @@
+! R1 to R3 inside FortOS, by its program for lists of steps, after the list of fortseed. The Makefile does the same on Linux
+translate r1.a2 f0 fortseed/first_stage.f90 fortseed/small_language.f90 r1.f90
+translate bin/r1 a2 r1.a2 fortseed/f0_runtime.a2 fortseed/runtime.a2
+translate r2.a2 r1 r2.rs
+translate bin/r2 a2 r2.a2 fortseed/runtime.a2
+translate r2.a2 r2 r2.rs
+translate bin/r2 a2 r2.a2 fortseed/runtime.a2
+set r3 r3/main.rs r3/assembly.rs r3/builtin.rs r3/calls.rs r3/captures.rs r3/check.rs r3/code.rs r3/collect.rs r3/convention.rs r3/drops.rs r3/emit.rs r3/generators.rs r3/infer.rs r3/interpret.rs r3/intrinsics.rs r3/items.rs r3/layout.rs r3/lexer.rs r3/lower.rs r3/macros.rs r3/memory.rs r3/parse.rs r3/patterns.rs r3/probe.rs r3/programs.rs r3/reals.rs r3/registers.rs r3/resolve.rs r3/shorten.rs r3/steps.rs r3/text.rs r3/traits.rs r3/tree.rs r3/types.rs
+translate r3.a2 r2 $r3
+translate bin/r3 a2 r3.a2 fortseed/runtime.a2
