@@ -87,7 +87,7 @@ answer!(i32, 0, sqlite3_bind_blob64 sqlite3_bind_int64 sqlite3_bind_null sqlite3
     sqlite3_reset);
 answer!(i64, 0, sqlite3_changes64 sqlite3_column_int64);
 answer!(f64, 0.0, sqlite3_column_double);
-answer!(*const u8, core::ptr::null(), sqlite3_column_blob sqlite3_column_text);
+answer!(*const u8, core::ptr::null(), sqlite3_column_blob sqlite3_column_text sqlite3_db_filename);
 
 // liblzma: the program that builds rustc would unpack what it downloads, but nothing is downloaded. 11 means a wrong use
 answer!(i32, 11, lzma_auto_decoder lzma_code lzma_easy_encoder lzma_stream_buffer_decode lzma_stream_decoder lzma_stream_encoder);

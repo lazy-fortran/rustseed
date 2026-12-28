@@ -1,0 +1,7 @@
+# What the sources of rustc want to know about the release
+env CFG_RELEASE 1.100.0
+env CFG_RELEASE_CHANNEL stable
+env CFG_COMPILER_HOST_TRIPLE x86_64-unknown-linux-gnu
+env CFG_LIBDIR_RELATIVE lib
+env RUSTC_INSTALL_BINDIR bin
+env CFG_VERSION 1.100.0

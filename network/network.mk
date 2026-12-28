@@ -1,6 +1,5 @@
 # The library network, by which cargo reaches crates.io, and its test:  make network CARGO=... RUSTC=...
 CARGO ?= cargo
-LATEST := 1.100.0
 P256 := c9863ad85fa8f4460f9c48cb909d38a0d689dba1f6f6988a5e3e0d31071bcd4b
 N := build/network
 NETWORK := $(wildcard network/*.rs) network/Cargo.toml $N/config.toml
@@ -15,9 +14,12 @@ $N/p256.crate:
 	curl -fsSL -o $@.new https://static.crates.io/crates/p256/p256-0.13.2.crate
 	echo "$(P256)  $@.new" | sha256sum -c -
 	mv $@.new $@
-$N/config.toml: build/rustc-$(LATEST)-src.tar.xz $N/p256.crate
+build/p256-0.13.2/src/lib.rs: $N/p256.crate
+	tar -xzf $< -C build
+	touch $@
+$N/config.toml: $X.tar.xz $N/p256.crate
 	mkdir -p $N/packages
-	tar -xJf $< -C $N/packages --strip-components=2 --wildcards 'rustc-$(LATEST)-src/vendor/*'
+	tar -xJf $< -C $N/packages --strip-components=2 --wildcards 'rustc-$(VERSION)-src/vendor/*'
 	tar -xzf $N/p256.crate -C $N/packages
 	echo '{"files":{},"package":"$(P256)"}' > $N/packages/p256-0.13.2/.cargo-checksum.json
 	printf '[source.crates-io]\nreplace-with = "here"\n[source.here]\ndirectory = "$(abspath $N/packages)"\n' > $@

@@ -1,0 +1,9 @@
+# What the library of rustc has besides std: crates for procedural macros and tests
+crate rustc_literal_escaper 2021 library/vendor/rustc-literal-escaper-0.0.8
+with rustc-dep-of-std
+crate proc_macro 2024 library/proc_macro
+uses rustc_literal_escaper
+crate getopts 2021 library/vendor/getopts-0.2.24
+with rustc-dep-of-std
+crate test 2024 library/test
+uses getopts libc=std_libc

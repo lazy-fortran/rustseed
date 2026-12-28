@@ -431,11 +431,8 @@ fn expand_code(name: usize, open: usize, context: usize) -> usize {
         emit(b")", context);
         return finish_tokens(start);
     }
-    if is_name(name, b"asm") || is_name(name, b"llvm_asm") {
+    if is_name(name, b"asm") {
         return without_assembly(open, close, context);
-    }
-    if is_name(name, b"global_asm") || is_name(name, b"trace_macros") || is_name(name, b"log_syntax") {
-        return finish_tokens(TOKENS.get());
     }
     fail_name(b"this macro of the compiler is not supported", name)
 }
@@ -694,44 +691,6 @@ fn read_hole(context: usize) {
     H_USE.put(h, new_format_use(argument, how));
 }
 
-fn emit_way(how: usize, context: usize) {
-    if how == 0 {
-        emit(b"Display", context);
-    } else if how == b'?' as usize {
-        emit(b"Debug", context);
-    } else if how == b'x' as usize {
-        emit(b"LowerHex", context);
-    } else if how == b'X' as usize {
-        emit(b"UpperHex", context);
-    } else if how == b'o' as usize {
-        emit(b"Octal", context);
-    } else if how == b'b' as usize {
-        emit(b"Binary", context);
-    } else if how == b'e' as usize {
-        emit(b"LowerExp", context);
-    } else if how == b'E' as usize {
-        emit(b"UpperExp", context);
-    } else if how == b'p' as usize {
-        emit(b"Pointer", context);
-    } else {
-        fail(b"unknown letter in the format");
-    }
-}
-
-fn emit_size(size: usize, context: usize) {
-    if size == 0 {
-        emit(b"_core::fmt::rt::v1::Count::Implied", context);
-    } else {
-        if size % 2 == 1 {
-            emit(b"_core::fmt::rt::v1::Count::Is(", context);
-        } else {
-            emit(b"_core::fmt::rt::v1::Count::Param(", context);
-        }
-        emit_integer((size - 1) / 2);
-        emit(b")", context);
-    }
-}
-
 fn read_given(close: usize) {
     GIVEN.set(0);
     let nodes = NODES.get();
@@ -777,7 +736,6 @@ fn format(close: usize, line: bool, context: usize) -> usize {
     // pieces of text first, since names of arguments write tokens too
     let pieces = NODES.get();
     let mut list = 0;
-    let mut plain = true;
     while W_AT.get() < W_STOP.get() {
         let c = mark();
         W_AT.next();
@@ -786,12 +744,8 @@ fn format(close: usize, line: bool, context: usize) -> usize {
             W_AT.next();
         } else if c == b'{' {
             let piece = name_done();
-            let hole = HOLES.get();
             read_hole(name_context);
             list = join(list, new_node(LAST_PIECE, piece, 0, 0, 0));
-            if H_USE.at(hole) != hole || H_FILL.at(hole) != 32 || H_ALIGN.at(hole) != 0 || H_FLAGS.at(hole) != 0 || H_PRECISION.at(hole) != 0 || H_WIDTH.at(hole) != 0 {
-                plain = false;
-            }
         } else {
             name_byte(c);
         }
@@ -801,71 +755,8 @@ fn format(close: usize, line: bool, context: usize) -> usize {
         list = join(list, new_node(LAST_PIECE, last, 0, 0, 0));
     }
     let start = TOKENS.get();
-    if C_EDITION.at(CORE.get()) == 2024 {
-        write_format(list, context);
-        NODES.set(pieces);
-        return finish_tokens(start);
-    }
-    if plain {
-        emit(b"_core::fmt::Arguments::new_v1(&[", context);
-    } else {
-        emit(b"_core::fmt::Arguments::new_v1_formatted(&[", context);
-    }
-    while list != 0 {
-        give(TEXT, N_A.at(list));
-        give(COMMA, 0);
-        list = N_NEXT.at(list);
-    }
+    write_format(list, context);
     NODES.set(pieces);
-    emit(b"], &match (", context);
-    emit_references(context);
-    emit(b") { arguments => [", context);
-    for i in 0..USES.get() {
-        if U_TRAIT.at(i) == AS_COUNT {
-            emit(b"_core::fmt::ArgumentV1::from_usize(arguments.", context);
-            emit_integer(U_ARGUMENT.at(i));
-            emit(b"), ", context);
-        } else {
-            emit(b"_core::fmt::ArgumentV1::new(arguments.", context);
-            emit_integer(U_ARGUMENT.at(i));
-            emit(b", _core::fmt::", context);
-            emit_way(U_TRAIT.at(i), context);
-            emit(b"::fmt), ", context);
-        }
-        if U_ARGUMENT.at(i) >= GIVEN.get() {
-            fail(b"argument of the format is missing");
-        }
-    }
-    emit(b"] }", context);
-    if !plain {
-        emit(b", &[", context);
-        for h in 0..HOLES.get() {
-            emit(b"_core::fmt::rt::v1::Argument { position: ", context);
-            emit_integer(H_USE.at(h));
-            emit(b", format: _core::fmt::rt::v1::FormatSpec { fill: ", context);
-            give(CHARACTER, H_FILL.at(h));
-            emit(b", align: _core::fmt::rt::v1::Alignment::", context);
-            let align = H_ALIGN.at(h);
-            if align == 0 {
-                emit(b"Unknown", context);
-            } else if align == 1 {
-                emit(b"Left", context);
-            } else if align == 2 {
-                emit(b"Right", context);
-            } else {
-                emit(b"Center", context);
-            }
-            emit(b", flags: ", context);
-            emit_integer(H_FLAGS.at(h));
-            emit(b", precision: ", context);
-            emit_size(H_PRECISION.at(h), context);
-            emit(b", width: ", context);
-            emit_size(H_WIDTH.at(h), context);
-            emit(b"} }, ", context);
-        }
-        emit(b"]", context);
-    }
-    emit(b")", context);
     finish_tokens(start)
 }
 

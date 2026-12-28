@@ -604,3 +604,46 @@ pub unsafe extern "C" fn pthread_atfork(_before: usize, _in_parent: usize, _in_c
 pub unsafe fn after_fork() {
     (*own_thread()).number.store(kernel(186, &[]) as u32, Relaxed);
 }
+
+// A semaphore: how many may still pass, and how many wait
+#[repr(C)]
+pub struct Semaphore {
+    count: AtomicU32,
+    waiting: AtomicU32,
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn sem_init(semaphore: *mut Semaphore, _shared: i32, count: u32) -> i32 {
+    *semaphore = Semaphore { count: AtomicU32::new(count), waiting: AtomicU32::new(0) };
+    0
+}
+
+// Signal handlers may call this
+#[no_mangle]
+pub unsafe extern "C" fn sem_post(semaphore: *mut Semaphore) -> i32 {
+    (*semaphore).count.fetch_add(1, SeqCst);
+    if (*semaphore).waiting.load(SeqCst) != 0 {
+        wake(&(*semaphore).count, 1);
+    }
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn sem_wait(semaphore: *mut Semaphore) -> i32 {
+    loop {
+        let count = (*semaphore).count.load(SeqCst);
+        if count != 0 {
+            if (*semaphore).count.compare_exchange(count, count - 1, SeqCst, SeqCst).is_ok() {
+                return 0;
+            }
+            continue;
+        }
+        (*semaphore).waiting.fetch_add(1, SeqCst);
+        let answer = wait(&(*semaphore).count, 0, core::ptr::null(), 0);
+        (*semaphore).waiting.fetch_sub(1, SeqCst);
+        if answer == -(EINTR as isize) {
+            *__errno_location() = EINTR;
+            return -1;
+        }
+    }
+}

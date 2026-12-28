@@ -1,4 +1,4 @@
-// The functions that only the compiler knows: "rust-intrinsic"
+// The functions that only the compiler knows
 use crate::*;
 
 // Helpers of the runtime, which a run of the compiler does itself
@@ -308,14 +308,6 @@ fn real_function(to: usize, name: usize, t: usize) -> bool {
         call_named(to, b"fma", t, 3);
         return true;
     }
-    if starts_with(name, b"minnum") {
-        call_named(to, b"fmin", t, 2);
-        return true;
-    }
-    if starts_with(name, b"maxnum") {
-        call_named(to, b"fmax", t, 2);
-        return true;
-    }
     if starts_with(name, b"fabs") {
         help(to, H_PLUS, ARGS.get(), t);
         return true;
@@ -472,12 +464,12 @@ pub fn lower_intrinsic(to: usize, d: usize, list: usize, arguments: usize, resul
         atomic(to, name, list, arguments, result);
     } else if is_name(name, b"size_of") {
         move_value(to, number(size_of(t)), Y_USIZE);
-    } else if is_name(name, b"align_of") || is_name(name, b"min_align_of") || is_name(name, b"pref_align_of") {
+    } else if is_name(name, b"align_of") {
         move_value(to, number(align_of(t)), Y_USIZE);
     } else if is_name(name, b"size_of_val") {
         let x = pointed_by(arg(0), t);
         move_value(to, size_value(t, X_LENGTH.at(x)), Y_USIZE);
-    } else if is_name(name, b"align_of_val") || is_name(name, b"min_align_of_val") {
+    } else if is_name(name, b"align_of_val") {
         let x = pointed_by(arg(0), t);
         move_value(to, align_value(t, X_LENGTH.at(x)), Y_USIZE);
     } else if is_name(name, b"needs_drop") {
@@ -597,17 +589,13 @@ pub fn lower_intrinsic(to: usize, d: usize, list: usize, arguments: usize, resul
         move_value(to, new_operand(X_MEMORY, X_OF.at(table), 8 + 8 * (is_name(name, b"vtable_align") as usize)), Y_USIZE);
     } else if is_name(name, b"three_way_compare") {
         three_way(to, t, result);
-    } else if is_name(name, b"try") || is_name(name, b"catch_unwind") {
+    } else if is_name(name, b"catch_unwind") {
         // nothing is ever caught: a panic ends the program
         call(0, arg(0), new_argument(arg(1), Y_USIZE, 0), unit());
         move_value(to, number(0), Y_I32);
     } else if is_name(name, b"ptr_offset_from") {
         let bytes = compute_step(R_SUB, Y_USIZE, arg(0), arg(1));
         step(R_DIV + R_SIGNED, M_8, to, bytes, number(size_of(t)), 0);
-    } else if is_name(name, b"ptr_guaranteed_eq") {
-        step(R_EQUAL, M_8, to, arg(0), arg(1), 0);
-    } else if is_name(name, b"ptr_guaranteed_ne") {
-        step(R_DIFFERENT, M_8, to, arg(0), arg(1), 0);
     } else if is_real(result) && real_function(to, name, result) {
         // done
     } else if starts_with(name, b"type_id") || starts_with(name, b"atomic") || attribute(d, b"rustc_intrinsic") != 0 && !starts_with(name, b"simd_") {

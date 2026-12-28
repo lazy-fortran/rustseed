@@ -427,7 +427,7 @@ fn visit_condition(e: usize) {
 }
 
 fn visit_value(e: usize, k: usize) {
-    if k == E_UNARY || k == E_CAST || k == E_TRY || k == E_YIELD || k == E_BOX || k == E_RETURN {
+    if k == E_UNARY || k == E_CAST || k == E_TRY || k == E_YIELD || k == E_RETURN {
         visit(N_A.at(e), MOVE);
     } else if k == E_BINARY {
         let mut how = MOVE;

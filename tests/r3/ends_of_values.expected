@@ -1,0 +1,29 @@
+one
+drop one
+name=two
+drop two
+a
+drop a
+name=b
+drop b
+name=x-1
+drop x-1
+name=/tmp/some/long/x
+/tmp/some/long/x
+name=/tmp/some/long/libx-1
+drop inner2
+drop inner
+innerinner2
+in if second
+drop second
+drop in if
+drop arm
+5 arm
+drop arm
+block
+drop block
+drop e
+drop early
+Err("e 1")
+drop tail
+tail

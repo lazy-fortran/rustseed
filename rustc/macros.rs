@@ -19,13 +19,37 @@ fn run(name: &str, input: &mut Input) -> TokenStream {
             }
         };
     }
-    find! {
-        rustc_macros: rustc_queries symbols HashStable HashStable_Generic Decodable Encodable TyDecodable TyEncodable MetadataDecodable MetadataEncodable
-            TypeFoldable Lift SessionDiagnostic,;
-        chalk_derive: HasInterner Visit SuperVisit Fold Zip,;
-        serde_derive: derive_serialize derive_deserialize,;
+    // Some crates of macros use macros themselves. A smaller first program answers for these
+    #[cfg(first)]
+    let made = find! {
+        displaydoc: derive_error,;
+        thiserror_impl: derive_error,;
+        proc_macro_hack:, proc_macro_hack;
+        darling_macro: derive_field derive_from_input derive_from_meta,;
+    };
+    #[cfg(not(first))]
+    let made = find! {
+        rustc_index_macros: newtype_index,;
+        rustc_macros: current_rustc_version rustc_queries symbols msg StableHash StableHash_NoContext Decodable_NoContext Encodable_NoContext
+            Decodable Encodable TyDecodable TyEncodable LazyDecodable BlobDecodable MetadataEncodable TypeFoldable TypeVisitable Walkable Lift
+            Diagnostic Subdiagnostic PrintAttribute, extension;
         tracing_attributes:, instrument;
-    }
+        displaydoc: derive_error,;
+        yoke_derive: yokeable_derive,;
+        zerofrom_derive: zf_derive,;
+        zerovec_derive: ule_derive varule_derive, make_ule make_varule;
+        thiserror_impl: derive_error,;
+        derive_where: derive_where_actual, derive_where derive_where_visited;
+        derive_setters: derive_setters,;
+        serde_derive: derive_serialize derive_deserialize,;
+        ref_cast_impl: derive_ref_cast derive_ref_cast_custom, ref_cast_custom;
+        proc_macro_hack: enum_hack, proc_macro_hack fake_call_site;
+        unic_langid_macros_impl: _proc_macro_hack_lang _proc_macro_hack_script _proc_macro_hack_region _proc_macro_hack_variant_fn
+            _proc_macro_hack_langid,;
+        schemars_derive: derive_json_schema_wrapper derive_json_schema_repr_wrapper,;
+        rustc_type_ir_macros: TypeVisitable_Generic TypeFoldable_Generic Lift_Generic GenericTypeVisitable,;
+    };
+    made
 }
 
 fn main() {

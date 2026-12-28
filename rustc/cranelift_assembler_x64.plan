@@ -1,0 +1,5 @@
+crate cranelift_srcgen 2024 vendor/cranelift-srcgen-0.135.0
+crate cranelift_assembler_x64_meta 2024 vendor/cranelift-assembler-x64-meta-0.135.0
+uses cranelift_srcgen
+crate main 2024 vendor/cranelift-assembler-x64-0.135.0/build.rs
+uses cranelift_assembler_x64_meta

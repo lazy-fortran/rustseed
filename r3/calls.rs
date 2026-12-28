@@ -69,7 +69,7 @@ pub const INTRINSIC: usize = 2; // the compiler knows it: the result is its defi
 
 fn foreign_target(d: usize) -> usize {
     let abi = N_D.at(D_NODE.at(d));
-    if abi != 0 && (is_name(abi, b"rust-intrinsic") || is_name(abi, b"platform-intrinsic") || is_name(abi, b"llvm-intrinsic")) {
+    if abi != 0 && is_name(abi, b"llvm-intrinsic") {
         WAY.set(INTRINSIC);
         return d;
     }
@@ -80,12 +80,6 @@ fn foreign_target(d: usize) -> usize {
         return d;
     }
     let mut own = find_symbol(name);
-    if is_name(name, b"__rust_alloc_error_handler") {
-        own = find_symbol(intern(b"__rdl_oom"));
-        if find_symbol(intern(b"rust_oom")) != 0 {
-            own = find_symbol(intern(b"__rg_oom"));
-        }
-    }
     if own == 0 && starts_with(name, b"__rust_") {
         // the memory functions of std, unless the program brings its own
         for i in 7..NAME_LENGTH.at(name) {
@@ -156,7 +150,7 @@ fn find_target(d: usize, list: usize) -> usize {
         WAY.set(INTRINSIC);
         return d;
     }
-    if d == language(b"drop_in_place") || d == language(b"drop_glue") {
+    if d == language(b"drop_glue") {
         return function(F_DROP, list_at(list, 0), 0);
     }
     let owner = D_PARENT.at(d);

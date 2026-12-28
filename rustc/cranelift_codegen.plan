@@ -1,25 +1,12 @@
-crate cranelift_codegen_shared cranelift_codegen_shared 2018 vendor/cranelift-codegen-shared/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-env CARGO_PKG_VERSION 0.74.0
-env CARGO_PKG_NAME wasmtime.git?branch=main
-crate cranelift_entity cranelift_entity 2018 vendor/cranelift-entity/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate cranelift_codegen_meta cranelift_codegen_meta 2018 vendor/cranelift-codegen-meta/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern cranelift_codegen_shared cranelift_codegen_shared
-extern cranelift_entity cranelift_entity
-crate main main 2018 vendor/cranelift-codegen/build.rs
-cfg feature=default
-cfg feature=gimli
-cfg feature=std
-cfg feature=unwind
-extern core core
-extern alloc alloc
-extern std std
-extern cranelift_codegen_meta cranelift_codegen_meta
+crate cranelift_srcgen 2024 vendor/cranelift-srcgen-0.135.0
+crate cranelift_assembler_x64_meta 2024 vendor/cranelift-assembler-x64-meta-0.135.0
+uses cranelift_srcgen
+crate cranelift_codegen_shared 2024 vendor/cranelift-codegen-shared-0.135.0
+crate heck 2021 vendor/heck-0.5.0
+crate cranelift_codegen_meta 2024 vendor/cranelift-codegen-meta-0.135.0
+uses cranelift_assembler_x64_meta cranelift_codegen_shared cranelift_srcgen heck
+crate cranelift_isle 2024 vendor/cranelift-isle-0.135.0
+with default
+crate main 2024 vendor/cranelift-codegen-0.135.0/build.rs
+with all-native-arch arm64 gimli riscv64 s390x std timing unwind x86
+uses cranelift_codegen_meta cranelift_isle

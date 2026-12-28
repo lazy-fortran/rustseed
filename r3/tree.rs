@@ -37,7 +37,6 @@ pub const E_TRY: usize = 28; // operand, 1 for do yeet operand
 pub const E_YIELD: usize = 29; // value
 pub const E_INITIAL: usize = 30; // name, value: a field in E_STRUCT
 pub const E_ARM: usize = 31; // pattern, condition, value
-pub const E_BOX: usize = 32; // value
 pub const E_BUILTIN: usize = 33; // name token, type or value, fields or type
 
 pub const S_LET: usize = 40; // pattern, type, value, block behind else or SUPER_LET

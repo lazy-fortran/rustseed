@@ -1,6 +1,6 @@
 // The process: environment, begin and end, others that it starts, time
 use crate::*;
-use core::ptr::null_mut;
+use core::ptr::{addr_of_mut, null_mut};
 
 #[no_mangle]
 pub static mut environ: *mut Address = null_mut();
@@ -442,12 +442,49 @@ pub struct User {
     shell: Address,
 }
 
+// The first room of the answer of uname is for the system, the second for the name of this computer
+#[no_mangle]
+pub unsafe extern "C" fn gethostname(to: Address, size: usize) -> i32 {
+    let mut about = [0u8; 6 * 65];
+    if uname(about.as_mut_ptr() as usize) != 0 {
+        return -1;
+    }
+    let name = &about[65..];
+    for i in 0..size.min(65) {
+        *to.add(i) = name[i];
+        if name[i] == 0 {
+            return 0;
+        }
+    }
+    *threads::__errno_location() = ENAMETOOLONG;
+    -1
+}
+
 fn number_in(text: &[u8]) -> u32 {
     text.iter().fold(0, |n, c| n * 10 + (*c as u32).wrapping_sub(48) % 10)
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn getpwuid_r(number: u32, user: *mut User, room: Address, size: usize, result: *mut *mut User) -> i32 {
+    find_user(None, number, user, room, size, result)
+}
+
+// The answer stays until the next call
+#[no_mangle]
+pub unsafe extern "C" fn getpwnam(name: *const u8) -> *mut User {
+    static mut ROOM: [u8; 1024] = [0; 1024];
+    static mut USER: core::mem::MaybeUninit<User> = core::mem::MaybeUninit::uninit();
+    let mut result = null_mut();
+    let name = core::slice::from_raw_parts(name, texts::strlen(name));
+    let error = find_user(Some(name), 0, addr_of_mut!(USER) as *mut User, addr_of_mut!(ROOM) as Address, 1024, &mut result);
+    if error != 0 {
+        *threads::__errno_location() = error;
+    }
+    result
+}
+
+// By the name or, without one, by the number
+unsafe fn find_user(name: Option<&[u8]>, number: u32, user: *mut User, room: Address, size: usize, result: *mut *mut User) -> i32 {
     *result = null_mut();
     let file = files::open(b"/etc/passwd\0".as_ptr(), 0o2000000, 0);
     if file < 0 {
@@ -473,7 +510,12 @@ pub unsafe extern "C" fn getpwuid_r(number: u32, user: *mut User, room: Address,
                 parts += 1;
             }
         }
-        if parts == 7 && number_in(&line[starts[2]..starts[3] - 1]) == number {
+        let fits = parts == 7
+            && match name {
+                Some(name) => &line[..starts[1] - 1] == name,
+                None => number_in(&line[starts[2]..starts[3] - 1]) == number,
+            };
+        if fits {
             let group = number_in(&line[starts[3]..starts[4] - 1]);
             *room.add(length) = 0;
             for start in &starts[1..] {

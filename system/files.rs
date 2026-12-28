@@ -21,7 +21,9 @@ plain! {
     90 chmod(path, mode);
     91 fchmod(file, mode);
     92 chown(path, user, group);
+    93 fchown(file, user, group);
     94 lchown(path, user, group);
+    95 umask(mode);
     73 flock(file, what);
     74 fsync(file);
     75 fdatasync(file);
@@ -60,6 +62,10 @@ plain! {
 pub unsafe extern "C" fn fchmodat(folder: i32, path: *const u8, mode: u32, flags: i32) -> i32 {
     // The old call knows no flags
     call(if flags == 0 { 268 } else { 452 }, &[folder as usize, path as usize, mode as usize, flags as usize]) as i32
+}
+#[no_mangle]
+pub unsafe extern "C" fn futimens(file: usize, times: usize) -> isize {
+    utimensat(file, 0, times, 0)
 }
 #[no_mangle]
 pub unsafe extern "C" fn mkfifo(path: *const u8, mode: u32) -> i32 {

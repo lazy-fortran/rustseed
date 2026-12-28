@@ -1,0 +1,14 @@
+"/x/y/thiserror"
+"abc"
+"0.1.0-preview"
+a-b 1.2.3+x [("CARGO_PKG_VERSION", "1.2.3+x"), ("CARGO_PKG_VERSION_MAJOR", "1"), ("CARGO_PKG_VERSION_MINOR", "2"), ("CARGO_PKG_VERSION_PATCH", "3")] ("vendor/a-b-1.2.3+x", "vendor/a-b-1.2.3+x")
+rustc_x 0.0.0 [("CARGO_PKG_VERSION", "0.0.0"), ("CARGO_PKG_VERSION_MAJOR", "0"), ("CARGO_PKG_VERSION_MINOR", "0"), ("CARGO_PKG_VERSION_PATCH", "0")] ("compiler/rustc_x", "compiler/rustc_x")
+self_cell 1.2.1 [("CARGO_PKG_VERSION", "1.2.1"), ("CARGO_PKG_VERSION_MAJOR", "1"), ("CARGO_PKG_VERSION_MINOR", "2"), ("CARGO_PKG_VERSION_PATCH", "1")] ("vendor/self_cell-1.2.1", "vendor/self_cell-1.2.1")
+fnv 1.0.7 [("CARGO_PKG_VERSION", "1.0.7"), ("CARGO_PKG_VERSION_MAJOR", "1"), ("CARGO_PKG_VERSION_MINOR", "0"), ("CARGO_PKG_VERSION_PATCH", "7")] ("vendor/fnv-1.0.7/lib.rs", "vendor/fnv-1.0.7/lib.rs")
+stop.rs 0.0.0 [("CARGO_PKG_VERSION", "0.0.0"), ("CARGO_PKG_VERSION_MAJOR", "0"), ("CARGO_PKG_VERSION_MINOR", "0"), ("CARGO_PKG_VERSION_PATCH", "0")] ("rustc/stop.rs", "rustc/stop.rs")
+ 0.0.0 [("CARGO_PKG_VERSION", "0.0.0"), ("CARGO_PKG_VERSION_MAJOR", "0"), ("CARGO_PKG_VERSION_MINOR", "0"), ("CARGO_PKG_VERSION_PATCH", "0")] ("x", "x")
+("a", "b") "a=\"b\""
+("a", "a") "a"
+("a", "b=c") "a=\"b=c\""
+("", "") "=\"\""
+[("a", 3), ("b", 1), ("c", 2)]

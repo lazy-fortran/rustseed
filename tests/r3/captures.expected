@@ -1,0 +1,60 @@
+Pat { span: 8, kind: E { sub: Pat { span: 0, kind: Wild, extra: None }, b: 3 }, extra: None }
+drop 8
+drop 0
+Pat { span: 2, kind: D { pin: false, sub: Pat { span: 1, kind: E { sub: Pat { span: 0, kind: Wild, extra: None }, b: 2 }, extra: None } }, extra: None }
+drop 2
+drop 1
+drop 0
+Pat { span: 7, kind: D { pin: false, sub: Pat { span: 6, kind: E { sub: Pat { span: 5, kind: D { pin: true, sub: Pat { span: 4, kind: D { pin: false, sub: Pat { span: 3, kind: E { sub: Pat { span: 2, kind: D { pin: true, sub: Pat { span: 1, kind: Wild, extra: None } }, extra: None }, b: 2 }, extra: None } }, extra: None } }, extra: None }, b: 2 }, extra: None } }, extra: Some([8]) }
+drop 7
+drop 6
+drop 5
+drop 4
+drop 3
+drop 2
+drop 1
+Some(Pat { span: 3, kind: D { pin: false, sub: Pat { span: 2, kind: E { sub: Pat { span: 1, kind: D { pin: true, sub: Pat { span: 0, kind: Wild, extra: None } }, extra: None }, b: 2 }, extra: None } }, extra: Some([7]) }) 0
+Some(Pat { span: 4, kind: D { pin: false, sub: Pat { span: 3, kind: E { sub: Pat { span: 2, kind: D { pin: true, sub: Pat { span: 1, kind: Wild, extra: None } }, extra: None }, b: 2 }, extra: None } }, extra: Some([7]) }) 1
+Some(Pat { span: 10, kind: D { pin: false, sub: Pat { span: 9, kind: E { sub: Pat { span: 8, kind: D { pin: true, sub: Pat { span: 7, kind: E { sub: Pat { span: 0, kind: Wild, extra: None }, b: 3 }, extra: None } }, extra: None }, b: 2 }, extra: None } }, extra: Some([7]) }) 2
+Some(Pat { span: 7, kind: D { pin: false, sub: Pat { span: 6, kind: E { sub: Pat { span: 5, kind: D { pin: true, sub: Pat { span: 4, kind: D { pin: false, sub: Pat { span: 3, kind: E { sub: Pat { span: 2, kind: D { pin: true, sub: Pat { span: 1, kind: Wild, extra: None } }, extra: None }, b: 2 }, extra: None } }, extra: None } }, extra: None }, b: 2 }, extra: None } }, extra: Some([7]) }) 7
+4
+drop 3
+drop 2
+drop 1
+drop 0
+drop 4
+drop 3
+drop 2
+drop 1
+drop 10
+drop 9
+drop 8
+drop 7
+drop 0
+drop 7
+drop 6
+drop 5
+drop 4
+drop 3
+drop 2
+drop 1
+drop 3
+drop 2
+drop 1
+drop 0
+drop 4
+drop 3
+drop 2
+drop 1
+drop 10
+drop 9
+drop 8
+drop 7
+drop 0
+drop 7
+drop 6
+drop 5
+drop 4
+drop 3
+drop 2
+drop 1

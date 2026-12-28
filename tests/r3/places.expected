@@ -1,0 +1,14 @@
+Info { span: Span { a: 7, b: 8, c: 9 }, scope: Ix(103) } Ix(21) Ix(53) Mode(Yes(Not, Mut), Not) Var(Hir { owner: Ix(0), local: Ix(3) }) u None false Some((Some(Pl { l: Ix(6), p: [1, 2] }), Span { a: 7, b: 8, c: 9 })) Span { a: 7, b: 8, c: 9 }
+Info { span: Span { a: 7, b: 8, c: 9 }, scope: Ix(104) } Ix(21) Ix(54) Mode(Yes(Not, Mut), Not) Var(Hir { owner: Ix(0), local: Ix(4) }) u Some(1) false Some((Some(Pl { l: Ix(6), p: [1, 2] }), Span { a: 7, b: 8, c: 9 })) Span { a: 7, b: 8, c: 9 }
+Info { span: Span { a: 7, b: 8, c: 9 }, scope: Ix(105) } Ix(21) Ix(55) Mode(Yes(Not, Mut), Not) Var(Hir { owner: Ix(0), local: Ix(5) }) u Some(1) false Some((Some(Pl { l: Ix(6), p: [1, 2] }), Span { a: 7, b: 8, c: 9 })) Span { a: 7, b: 8, c: 9 }
+Some(Ix(21))
+One(Ix(21))
+One(Ix(21))
+One(Ix(21))
+Info { span: Span { a: 7, b: 8, c: 9 }, scope: Ix(103) } Ix(2) Ix(53) Mode(Yes(Not, Mut), Not) Var(Hir { owner: Ix(0), local: Ix(3) }) u None true None Span { a: 7, b: 8, c: 9 }
+Info { span: Span { a: 7, b: 8, c: 9 }, scope: Ix(104) } Ix(2) Ix(54) Mode(Yes(Not, Mut), Not) Var(Hir { owner: Ix(0), local: Ix(4) }) u Some(1) true None Span { a: 7, b: 8, c: 9 }
+Info { span: Span { a: 7, b: 8, c: 9 }, scope: Ix(105) } Ix(2) Ix(55) Mode(Yes(Not, Mut), Not) Var(Hir { owner: Ix(0), local: Ix(5) }) u Some(1) true None Span { a: 7, b: 8, c: 9 }
+Some(Ix(2))
+Guard { a: Ix(53), b: Ix(2) }
+Guard { a: Ix(54), b: Ix(2) }
+Guard { a: Ix(55), b: Ix(2) }

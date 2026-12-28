@@ -13,7 +13,7 @@ fn condition(name: &str) -> Option<u8> {
 // Without operands
 const PLAIN: &[(&str, &[u8])] = &[
     ("ret", &[0xc3]), ("leave", &[0xc9]), ("nop", &[0x90]), ("ud2", &[0x0f, 0x0b]), ("int3", &[0xcc]), ("hlt", &[0xf4]),
-    ("std", &[0xfd]), ("cld", &[0xfc]), ("cpuid", &[0x0f, 0xa2]), ("rdtsc", &[0x0f, 0x31]), ("rdtscp", &[0x0f, 0x01, 0xf9]),
+    ("std", &[0xfd]), ("cld", &[0xfc]), ("cpuid", &[0x0f, 0xa2]), ("rdtsc", &[0x0f, 0x31]), ("rdpmc", &[0x0f, 0x33]), ("rdtscp", &[0x0f, 0x01, 0xf9]),
     ("xgetbv", &[0x0f, 0x01, 0xd0]), ("syscall", &[0x0f, 0x05]), ("pause", &[0xf3, 0x90]), ("pushfq", &[0x9c]), ("popfq", &[0x9d]),
     ("lfence", &[0x0f, 0xae, 0xe8]), ("mfence", &[0x0f, 0xae, 0xf0]), ("sfence", &[0x0f, 0xae, 0xf8]), ("cdq", &[0x99]), ("cqo", &[0x48, 0x99]),
     ("movsb", &[0xa4]), ("movsw", &[0x66, 0xa5]), ("movsq", &[0x48, 0xa5]), ("stosb", &[0xaa]), ("stosd", &[0xab]), ("stosq", &[0x48, 0xab]),
@@ -23,6 +23,8 @@ const CALCULATE: [&str; 8] = ["add", "or", "adc", "sbb", "and", "sub", "xor", "c
 const SHIFT: [&str; 8] = ["rol", "ror", "rcl", "rcr", "shl", "shr", "", "sar"];
 // With one operand: its name, the operation, the number in the place of the second register
 const ONE: &[(&str, u8, u8)] = &[("not", 0xf7, 2), ("neg", 0xf7, 3), ("mul", 0xf7, 4), ("imul", 0xf7, 5), ("div", 0xf7, 6), ("idiv", 0xf7, 7), ("inc", 0xff, 0), ("dec", 0xff, 1)];
+// About a single bit. The number stands in the place of the second register
+const BIT: [&str; 4] = ["bt", "bts", "btr", "btc"];
 // With an address of a fixed meaning
 const STATE: &[(&str, &[u8], u8)] = &[
     ("fxsave", &[0x0f, 0xae], 0), ("fxrstor", &[0x0f, 0xae], 1), ("ldmxcsr", &[0x0f, 0xae], 2), ("stmxcsr", &[0x0f, 0xae], 3),
@@ -39,6 +41,29 @@ const WIDE: &[(&str, u8, &[u8], &[u8])] = &[
     ("pclmulqdq", 0x66, &[0x3a, 0x44], &[]), ("sha1nexte", 0, &[0x38, 0xc8], &[]), ("sha1msg1", 0, &[0x38, 0xc9], &[]),
     ("sha1msg2", 0, &[0x38, 0xca], &[]), ("sha256rnds2", 0, &[0x38, 0xcb], &[]), ("sha256msg1", 0, &[0x38, 0xcc], &[]),
     ("sha256msg2", 0, &[0x38, 0xcd], &[]), ("sha1rnds4", 0, &[0x3a, 0xcc], &[]),
+];
+
+// Whether the notation of AT&T can add a letter for the size
+pub fn has_sizes(name: &str) -> bool {
+    const OTHERS: [&str; 16] = ["mov", "movabs", "test", "push", "pop", "call", "jmp", "ret", "leave", "lea", "xchg", "xadd", "cmpxchg", "bsf", "bsr", "bswap"];
+    !name.is_empty() && (CALCULATE.contains(&name) || SHIFT.contains(&name) || BIT.contains(&name) || OTHERS.contains(&name) || ONE.iter().any(|own| own.0 == name))
+}
+// Moves of registers of 16 or 32 bytes: the kind of their VEX, the operation from a register or the memory, that back to the memory
+const WIDER: &[(&str, u8, u8, u8)] = &[
+    ("vmovups", 0, 0x10, 0x11), ("vmovupd", 1, 0x10, 0x11), ("vmovaps", 0, 0x28, 0x29), ("vmovapd", 1, 0x28, 0x29), ("vmovdqa", 1, 0x6f, 0x7f),
+    ("vmovdqu", 2, 0x6f, 0x7f),
+];
+// With only a register as target: a prefix, the operations and their names
+const PACKED: &[(u8, &[(&str, u8)])] = &[
+    (0, &[("andps", 0x54), ("andnps", 0x55), ("orps", 0x56), ("addps", 0x58), ("mulps", 0x59), ("subps", 0x5c), ("minps", 0x5d), ("divps", 0x5e), ("maxps", 0x5f)]),
+    (0x66, &[
+        ("andpd", 0x54), ("andnpd", 0x55), ("orpd", 0x56), ("xorpd", 0x57), ("addpd", 0x58), ("mulpd", 0x59), ("subpd", 0x5c), ("divpd", 0x5e),
+        ("punpcklbw", 0x60), ("punpcklwd", 0x61), ("punpckldq", 0x62), ("pcmpgtb", 0x64), ("pcmpgtw", 0x65), ("pcmpgtd", 0x66),
+        ("punpckhbw", 0x68), ("punpckhwd", 0x69), ("punpckhdq", 0x6a), ("punpcklqdq", 0x6c), ("punpckhqdq", 0x6d),
+        ("pcmpeqb", 0x74), ("pcmpeqw", 0x75), ("pcmpeqd", 0x76), ("paddq", 0xd4), ("pmovmskb", 0xd7), ("pminub", 0xda), ("pand", 0xdb),
+        ("pmaxub", 0xde), ("pandn", 0xdf), ("por", 0xeb), ("pmuludq", 0xf4), ("psadbw", 0xf6), ("psubb", 0xf8), ("psubw", 0xf9), ("psubd", 0xfa),
+        ("psubq", 0xfb), ("paddb", 0xfc), ("paddw", 0xfd), ("paddd", 0xfe),
+    ]),
 ];
 
 fn size_of(operand: &Operand) -> u32 {
@@ -124,7 +149,7 @@ fn place(object: &mut Object, number: u8, other: &Operand, after: i64) -> Answer
     Ok(())
 }
 
-// VEX, the shorter beginning of instructions with three registers. map: 1, 2 for 0f 38, 3 for 0f 3a. kind: 1 for the prefix 66
+// VEX, the shorter beginning of instructions with three registers. map: 1, 2 for 0f 38, 3 for 0f 3a. kind: 1 for the prefix 66, 2 for f3
 fn wide(object: &mut Object, (map, kind, w, l): (u8, u8, u8, u8), operation: u8, middle: &Operand, second: u8, other: &Operand) -> Answer<()> {
     let number = match middle {
         Register { number, .. } => *number,
@@ -181,6 +206,9 @@ pub fn write(object: &mut Object, name: &str, operands: &[Operand]) -> Answer<()
             if let Some((_, operation, number)) = one {
                 return encode(object, prefix, long, &[operation - byte], &n(*number), to, 0);
             }
+            if SHIFT.contains(&name) {
+                return with_number(object, name, to, 1, (size, long, prefix, byte));
+            }
             if let Some((_, operation, number)) = STATE.iter().find(|own| own.0 == name) {
                 return encode(object, 0, false, operation, &n(*number), to, 0);
             }
@@ -194,6 +222,8 @@ pub fn write(object: &mut Object, name: &str, operands: &[Operand]) -> Answer<()
                 }
                 ("push", Value(value)) if value.name.is_none() && small(value.number) => Ok(object.bytes(&[0x6a, value.number as u8])),
                 ("push", Memory { .. }) => encode(object, 0, false, &[0xff], &n(6), to, 0),
+                ("cmpxchg8b", Memory { .. }) => encode(object, 0, false, &[0x0f, 0xc7], &n(1), to, 0),
+                ("cmpxchg16b", Memory { .. }) => encode(object, 0, true, &[0x0f, 0xc7], &n(1), to, 0),
                 ("pop", Memory { .. }) => encode(object, 0, false, &[0x8f], &n(0), to, 0),
                 ("call", Value(_)) => jump(object, &[0xe8], to),
                 ("jmp", Value(_)) => jump(object, &[0xe9], to),
@@ -254,9 +284,14 @@ fn two(object: &mut Object, name: &str, to: &Operand, from: &Operand, (size, lon
             let (own, other) = if into { (to, from) } else { (from, to) };
             return encode(object, 0x66, name == "movq", &[0x0f, if into { 0x6e } else { 0x7e }], own, other, 0);
         }
+        for (prefix, names) in PACKED {
+            if let Some((_, operation)) = names.iter().find(|own| own.0 == name) {
+                return encode(object, *prefix, false, &[0x0f, *operation], to, from, 0);
+            }
+        }
         let (own, back) = if matches!(to, Memory { .. }) { (from, true) } else { (to, false) };
-        if name == "vmovups" {
-            return wide(object, (1, 0, 0, (size_of(own) == 32) as u8), if back { 0x11 } else { 0x10 }, own, 0, if back { to } else { from });
+        if let Some((_, kind, forth, store)) = WIDER.iter().find(|own| own.0 == name) {
+            return wide(object, (1, *kind, 0, (size_of(own) == 32) as u8), if back { *store } else { *forth }, own, 0, if back { to } else { from });
         }
         let (_, prefix, forth, store) = WIDE.iter().find(|own| own.0 == name && (own.2[0] != 0x3a)).ok_or("unknown instruction")?;
         let operation = if back { *store } else { *forth };
@@ -289,6 +324,9 @@ fn two(object: &mut Object, name: &str, to: &Operand, from: &Operand, (size, lon
         let size = size_of(to);
         let at = SHIFT.iter().position(|own| *own == name).unwrap();
         return encode(object, if size == 2 { 0x66 } else { 0 }, size == 8, &[0xd3 - (size == 1) as u8], &n(at as u8), to, 0);
+    }
+    if let (Some(at), Register { .. }) = (BIT.iter().position(|own| *own == name), from) {
+        return encode(object, prefix, long, &[0x0f, 0xa3 + 8 * at as u8], from, to, 0);
     }
     if let Some(c) = name.strip_prefix("cmov").and_then(condition) {
         return encode(object, prefix, long, &[0x0f, 0x40 + c], to, from, 0);
@@ -367,13 +405,13 @@ fn with_number(object: &mut Object, name: &str, to: &Operand, number: i64, (size
         encode(object, prefix, long, &[if short { 0x83 } else { 0x81 - byte }], &n(at as u8), to, length as i64)?;
         return Ok(object.bytes(&bytes[..length]));
     }
+    if let Some(at) = BIT.iter().position(|own| *own == name) {
+        encode(object, prefix, long, &[0x0f, 0xba], &n(4 + at as u8), to, 1)?;
+        return Ok(object.bytes(&bytes[..1]));
+    }
     let operation = match name {
         "mov" => 0xc7,
         "test" => 0xf7,
-        "bt" => {
-            encode(object, prefix, long, &[0x0f, 0xba], &n(4), to, 1)?;
-            return Ok(object.bytes(&bytes[..1]));
-        }
         _ => return Err("unknown instruction".to_string()),
     };
     encode(object, prefix, long, &[operation - byte], &n(0), to, length as i64)?;

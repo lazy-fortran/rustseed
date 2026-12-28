@@ -235,7 +235,7 @@ fn takes(f: usize, of: usize) -> usize {
     if definition(owner) == TRAIT {
         // [T; n] and Box<[T]> became iterators with an edition each
         let skips = attribute(owner, b"rustc_skip_during_method_dispatch") != 0;
-        if (skips || attribute(owner, b"rustc_skip_array_during_method_dispatch") != 0) && kind_of(of) == Y_ARRAY && EDITION.get() < 2021 {
+        if skips && kind_of(of) == Y_ARRAY && EDITION.get() < 2021 {
             return NOTHING;
         }
         if skips && EDITION.get() < 2024 && is_box(of) && kind_of(shallow(list_at(second_of(of), 0))) == Y_SLICE {

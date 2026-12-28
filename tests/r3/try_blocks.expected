@@ -1,0 +1,16 @@
+drop 1
+drop 3
+Ok(1) Err(A(3)) Some(2) None
+D(9)
+drop 9
+drop 9
+42 -1
+drop 1
+Ok(2)
+drop 7
+[Some(2), None]
+drop 1
+Err(A(1))
+drop 7
+[Some(2), None]
+Ok(12) Err(B)

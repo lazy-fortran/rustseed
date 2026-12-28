@@ -1,6 +1,6 @@
 // The linker: makes a program or a library that is loaded from object files, archives and other libraries, for Linux on x86-64.
-// It understands the options that rustc gives to the C compiler for this. The C library is the crate system, in the file
-// libsystem.rlib next to this program
+// It understands the options that rustc gives to the C compiler for this. The C library is the crate system in the library
+// of rustc
 mod input;
 mod link;
 mod output;
@@ -92,31 +92,34 @@ fn main() {
             }
         }
     }
-    let mut wants_system = false;
     for (name, whole, only_static, by_name) in libraries {
         if !by_name {
             inputs.read(Path::new(&name), whole);
-        } else if SYSTEM.contains(&name.as_str()) {
-            wants_system = true;
-        } else {
+        } else if !SYSTEM.contains(&name.as_str()) {
             let path = find_library(&search, &name, only_static).unwrap_or_else(|| fail(&format!("cannot find the library {}", name)));
             inputs.read(&path, whole);
         }
     }
-    if !settings.shared || wants_system {
-        let own = std::env::current_exe().unwrap_or_else(|e| fail(&format!("{}", e)));
-        let folder = own.parent().unwrap_or_else(|| Path::new("/")).to_path_buf();
-        if !settings.shared {
-            search.insert(0, folder);
-            for name in ["system", "system_core"].iter() {
-                if let Some(path) = find_library(&search, name, true) {
-                    inputs.read(&path, false);
-                }
-            }
-        }
+    if !settings.shared {
+        read_system(&mut inputs);
     }
     let image = link::link(&settings, inputs);
     output::write(&settings, image);
+}
+
+// The crate system and the crate core that it uses are in the library of rustc
+fn read_system(inputs: &mut Inputs) {
+    let own = std::env::current_exe().unwrap_or_else(|e| fail(&e.to_string()));
+    let folder = own.with_file_name("../lib/rustlib/x86_64-unknown-linux-gnu/lib");
+    let files = std::fs::read_dir(&folder).unwrap_or_else(|e| fail(&format!("{}: {}", folder.display(), e)));
+    let mut paths: Vec<PathBuf> = files.filter_map(|file| Some(file.ok()?.path())).collect();
+    paths.sort();
+    for start in ["libsystem-", "libcore-", "libcompiler_builtins-"].iter() {
+        let is_it = |path: &&PathBuf| path.file_name().map_or(false, |name| name.to_string_lossy().starts_with(start));
+        if let Some(path) = paths.iter().find(is_it) {
+            inputs.read(path, false);
+        }
+    }
 }
 
 fn find_library(folders: &[PathBuf], name: &str, only_static: bool) -> Option<PathBuf> {

@@ -104,6 +104,63 @@ first:
 .section .text.second,"ax",@progbits
 second:
     .cfi_startproc
+    andps xmm0, xmm1
+    andnps xmm1, xmm4
+    orps xmm2, xmm7
+    addps xmm3, xmm10
+    mulps xmm4, xmm13
+    subps xmm5, xmm0
+    minps xmm6, xmm3
+    divps xmm7, xmm6
+    maxps xmm8, xmm9
+    andpd xmm9, xmm12
+    andnpd xmm10, xmm15
+    orpd xmm0, xmm2
+    xorpd xmm1, xmm5
+    addpd xmm2, xmm8
+    mulpd xmm3, xmm11
+    subpd xmm4, xmm14
+    divpd xmm5, xmm1
+    punpcklbw xmm6, xmm4
+    punpcklwd xmm7, xmm7
+    punpckldq xmm8, xmm10
+    pcmpgtb xmm9, xmm13
+    pcmpgtw xmm10, xmm0
+    pcmpgtd xmm0, xmm3
+    punpckhbw xmm1, xmm6
+    punpckhwd xmm2, xmm9
+    punpckhdq xmm3, xmm12
+    punpcklqdq xmm4, xmm15
+    punpckhqdq xmm5, xmm2
+    pcmpeqb xmm6, xmm5
+    pcmpeqw xmm7, xmm8
+    pcmpeqd xmm8, xmm11
+    paddq xmm9, xmm14
+    pmovmskb eax, xmm1
+    pminub xmm0, xmm4
+    pand xmm1, xmm7
+    pmaxub xmm2, xmm10
+    pandn xmm3, xmm13
+    por xmm4, xmm0
+    pmuludq xmm5, xmm3
+    psadbw xmm6, xmm6
+    psubb xmm7, xmm9
+    psubw xmm8, xmm12
+    psubd xmm9, xmm15
+    psubq xmm10, xmm2
+    paddb xmm0, xmm5
+    paddw xmm1, xmm8
+    paddd xmm2, xmm11
+    pand xmm1, xmmword ptr [rax + 8]
+    addpd xmm9, xmmword ptr [r9]
+    vmovdqa xmm9, xmmword ptr [r10]
+    vmovdqa xmmword ptr [rdi], xmm3
+    vmovdqu ymm1, ymmword ptr [rax + 32]
+    vmovaps ymm12, ymm2
+    vmovapd xmm2, xmm3
+    vmovupd [rax], ymm8
+    lock cmpxchg16b xmmword ptr [rsi]
+    lock cmpxchg8b qword ptr [r9 + 8]
     movups xmm3, [rbx+0x20]
     movups [rbx+0x20], xmm12
     vmovups ymm3, [rbx+0x20]
@@ -153,3 +210,27 @@ table:
     .quad first, second + 8, 0x1122334455667788
     .asciz "one, two; three # four"
 .att_syntax
+    lock xadd %rax, (%rcx)
+    btl %esi, (%rdi)
+    btsl $5, 8(%rdi,%rcx,4)
+    btrq %rdx, %rax
+    btcw $3, (%r9)
+    btl %r8d, %eax
+    movl $7, -4(%rbp)
+    movq %rsp, %rbp
+    movabsq $0x1122334455667788, %r10
+    mov 16(%rsp), %r11
+    addq $1000, %rsp
+    subb $1, (%rax)
+    shll $3, %ecx
+    shrq %rdx
+    incl 4(%rax)
+    leaq name(%rip), %rdi
+    callq name
+    jmp *%rax
+    call *8(%rax)
+    jne 1f
+1:  pushq %r12
+    popq %r12
+    setc %al
+    cmpq $0, name(%rip)

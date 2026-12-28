@@ -69,7 +69,7 @@ static SEEN: AtomicU64 = AtomicU64::new(0);
 extern "C" fn arrived(signal: i32) {
     SEEN.fetch_add(100 + signal as u64, Ordering::SeqCst);
 }
-extern "C" {
+unsafe extern "C" {
     fn signal(number: i32, function: extern "C" fn(i32)) -> usize;
     fn raise(number: i32) -> i32;
     fn atexit(function: extern "C" fn()) -> i32;

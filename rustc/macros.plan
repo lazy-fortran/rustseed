@@ -1,105 +1,136 @@
-crate proc_macro proc_macro 2018 rustc/proc_macro.rs
-extern core core
-extern alloc alloc
-extern std std
-crate unicode_xid unicode_xid 2015 vendor/unicode-xid-0.2.1/src/lib.rs
-cfg feature=default
-extern core core
-extern alloc alloc
-extern std std
-extern proc_macro proc_macro
-crate proc_macro2 proc_macro2 2018 vendor/proc-macro2-1.0.24/src/lib.rs
-cfg feature=default
-cfg feature=proc-macro
-cfg use_proc_macro
-cfg wrap_proc_macro
-cfg hygiene
-cfg lexerror_display
-extern core core
-extern alloc alloc
-extern std std
-extern unicode_xid unicode_xid
-extern proc_macro proc_macro
-crate quote quote 2018 vendor/quote-1.0.7/src/lib.rs
-cfg feature=default
-cfg feature=proc-macro
-extern core core
-extern alloc alloc
-extern std std
-extern proc_macro2 proc_macro2
-extern proc_macro proc_macro
-crate syn syn 2018 vendor/syn-1.0.65/src/lib.rs
-cfg feature=clone-impls
-cfg feature=default
-cfg feature=derive
-cfg feature=extra-traits
-cfg feature=full
-cfg feature=parsing
-cfg feature=printing
-cfg feature=proc-macro
-cfg feature=quote
-cfg feature=visit
-cfg feature=visit-mut
-extern core core
-extern alloc alloc
-extern std std
-extern proc_macro2 proc_macro2
-extern quote quote
-extern unicode_xid unicode_xid
-extern proc_macro proc_macro
-crate synstructure synstructure 2018 vendor/synstructure/src/lib.rs
-cfg feature=default
-cfg feature=proc-macro
-extern core core
-extern alloc alloc
-extern std std
-extern proc_macro2 proc_macro2
-extern quote quote
-extern syn syn
-extern unicode_xid unicode_xid
-extern proc_macro proc_macro
-crate chalk_derive chalk_derive 2018 vendor/chalk-derive-0.55.0/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern proc_macro2 proc_macro2
-extern quote quote
-extern syn syn
-extern synstructure synstructure
-extern proc_macro proc_macro
-crate rustc_macros rustc_macros 2018 compiler/rustc_macros/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern proc_macro2 proc_macro2
-extern quote quote
-extern syn syn
-extern synstructure synstructure
-extern proc_macro proc_macro
-crate serde_derive serde_derive 2015 vendor/serde_derive-1.0.125/src/lib.rs
-cfg feature=default
-cfg underscore_consts
-extern core core
-extern alloc alloc
-extern std std
-extern proc_macro2 proc_macro2
-extern quote quote
-extern syn syn
-extern proc_macro proc_macro
-crate tracing_attributes tracing_attributes 2018 vendor/tracing-attributes-0.1.13/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern proc_macro2 proc_macro2
-extern quote quote
-extern syn syn
-extern proc_macro proc_macro
-crate macros macros 2018 rustc/macros.rs
-extern core core
-extern alloc alloc
-extern std std
-extern proc_macro proc_macro
-extern rustc_macros rustc_macros
-extern chalk_derive chalk_derive
-extern serde_derive serde_derive
-extern tracing_attributes tracing_attributes
+# Crates of procedural macros and what they use. R3 makes the program macros of them, which answers it what these macros make of the source.
+# The word macros marks them for the builder
+crate proc_macro 2018 rustc/proc_macro.rs
+crate unicode_ident 2021 vendor/unicode-ident-1.0.24
+crate proc_macro2 2021 vendor/proc-macro2-1.0.106
+with default proc-macro
+cfg wrap_proc_macro proc_macro_span_location proc_macro_span_file
+uses unicode_ident proc_macro
+crate quote 2021 vendor/quote-1.0.45
+with default proc-macro
+uses proc_macro2 proc_macro
+crate syn 2021 vendor/syn-2.0.117
+with clone-impls default derive extra-traits fold full parsing printing proc-macro visit visit-mut
+uses proc_macro2 quote unicode_ident proc_macro
+crate displaydoc 2021 vendor/displaydoc-0.2.5
+uses proc_macro2 quote syn proc_macro
+macros
+crate thiserror_impl 2021 vendor/thiserror-impl-2.0.17
+uses proc_macro2 quote syn proc_macro
+macros
+crate proc_macro_hack 2018 vendor/proc-macro-hack-0.5.20+deprecated
+uses proc_macro
+macros
+crate fnv 2015 vendor/fnv-1.0.7/lib.rs
+with default std
+crate ident_case 2015 vendor/ident_case-1.0.1
+crate strsim 2015 vendor/strsim-0.11.1
+crate darling_core 2021 vendor/darling_core-0.20.11
+with strsim suggestions
+uses fnv ident_case proc_macro2 quote strsim syn proc_macro
+crate darling_macro 2021 vendor/darling_macro-0.20.11
+uses darling_core quote syn proc_macro
+macros
+# The program first_macros ends here. It answers for the uses of macros below
+crate rustc_index_macros 2024 compiler/rustc_index_macros
+with nightly
+uses proc_macro2 quote syn proc_macro
+macros
+crate displaydoc=displaydoc_used 2021
+macro derive Display=derive_error
+crate tinystr 2021 vendor/tinystr-0.8.4
+with alloc default
+uses displaydoc=displaydoc_used
+crate unic_langid_impl 2021 vendor/unic-langid-impl-0.9.6
+uses tinystr proc_macro
+crate unic_langid 2021 vendor/unic-langid-0.9.6
+with default
+uses unic_langid_impl
+crate fluent_langneg 2018 vendor/fluent-langneg-0.13.1
+with default
+uses unic_langid
+crate memchr 2021 vendor/memchr-2.8.0
+with alloc default std
+crate thiserror_impl=thiserror_impl_used 2021
+macro derive Error=derive_error
+crate thiserror 2021 vendor/thiserror-2.0.17
+with default std
+env OUT_DIR /out/thiserror
+uses thiserror_impl=thiserror_impl_used
+crate fluent_syntax 2021 vendor/fluent-syntax-0.12.0
+with default
+uses memchr thiserror proc_macro
+crate rustc_hash 2021 vendor/rustc-hash-2.1.1
+with default std
+crate type_map 2018 vendor/type-map-0.5.1
+uses rustc_hash
+crate intl_memoizer 2021 vendor/intl-memoizer-0.5.3
+uses type_map unic_langid
+crate intl_pluralrules 2018 vendor/intl_pluralrules-7.0.2
+uses unic_langid
+crate self_cell 2018 vendor/self_cell-1.2.1
+crate smallvec 2018 vendor/smallvec-1.15.1
+crate fluent_bundle 2021 vendor/fluent-bundle-0.16.0
+with default
+uses fluent_langneg fluent_syntax intl_memoizer intl_pluralrules rustc_hash self_cell smallvec unic_langid
+crate equivalent 2015 vendor/equivalent-1.0.2
+crate hashbrown 2024 vendor/hashbrown-0.17.1
+crate indexmap 2024 vendor/indexmap-2.14.0
+with default std
+uses equivalent hashbrown
+crate synstructure 2018 vendor/synstructure-0.13.2
+with default proc-macro
+uses proc_macro2 quote syn proc_macro
+crate rustc_macros 2024 compiler/rustc_macros
+uses fluent_bundle fluent_syntax indexmap proc_macro2 quote syn synstructure proc_macro
+macros
+crate tracing_attributes 2018 vendor/tracing-attributes-0.1.31
+uses proc_macro2 quote syn proc_macro
+macros
+crate yoke_derive 2021 vendor/yoke-derive-0.8.2
+uses proc_macro2 quote syn synstructure proc_macro
+macros
+crate zerofrom_derive 2021 vendor/zerofrom-derive-0.1.6
+uses proc_macro2 quote syn synstructure proc_macro
+macros
+crate syn=syn_2 2021 vendor/syn-3.0.3
+with clone-impls default derive extra-traits parsing printing proc-macro
+uses proc_macro2 quote unicode_ident proc_macro
+crate zerovec_derive 2021 vendor/zerovec-derive-0.11.5
+uses proc_macro2 quote syn=syn_2 proc_macro
+macros
+crate proc_macro_hack=proc_macro_hack_used 2018
+macro derive ProcMacroHack=enum_hack
+macro attribute proc_macro_hack fake_call_site
+macro call pub_proc_macro_name
+crate unic_langid_macros_impl 2021 vendor/unic-langid-macros-impl-0.9.6
+uses proc_macro_hack=proc_macro_hack_used quote syn unic_langid_impl proc_macro
+macros
+crate derive_where 2021 vendor/derive-where-1.6.1
+uses proc_macro2 quote syn proc_macro
+macros
+crate darling_macro=darling_macro_used 2021
+macro derive FromMeta=derive_from_meta FromMetaItem=derive_from_meta_item FromAttributes=derive_from_attributes FromDeriveInput=derive_from_input
+macro derive FromField=derive_field FromTypeParam=derive_type_param FromVariant=derive_variant
+crate darling 2021 vendor/darling-0.20.11
+with default suggestions
+uses darling_core darling_macro=darling_macro_used proc_macro
+crate derive_setters 2018 vendor/derive_setters-0.1.8
+uses darling proc_macro2 quote syn proc_macro
+macros
+crate serde_derive 2021 vendor/serde_derive-1.0.228
+with default
+uses proc_macro2 quote syn proc_macro
+macros
+crate ref_cast_impl 2021 vendor/ref-cast-impl-1.0.25
+uses proc_macro2 quote syn proc_macro
+macros
+crate serde_derive_internals 2015 vendor/serde_derive_internals-0.29.1/lib.rs
+uses proc_macro2 quote syn proc_macro
+crate schemars_derive 2021 vendor/schemars_derive-1.1.0
+uses proc_macro2 quote serde_derive_internals syn proc_macro
+macros
+crate rustc_type_ir_macros 2024 compiler/rustc_type_ir_macros
+with nightly
+uses indexmap proc_macro2 quote syn synstructure proc_macro
+macros

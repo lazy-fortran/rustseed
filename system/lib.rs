@@ -28,6 +28,7 @@ pub const ENOMEM: i32 = 12;
 pub const EBUSY: i32 = 16;
 pub const EINVAL: i32 = 22;
 pub const ERANGE: i32 = 34;
+pub const ENAMETOOLONG: i32 = 36;
 pub const EDEADLK: i32 = 35;
 pub const ENOSYS: i32 = 38;
 pub const ETIMEDOUT: i32 = 110;

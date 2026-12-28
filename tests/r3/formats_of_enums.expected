@@ -1,0 +1,28 @@
+48 72 48
+Missing
+Wild
+Binding { name: Ix(5), mode: Mode(No, Not), var: Var(Hir { owner: Ix(1), local: Ix(2) }), ty: Ty(77), sub: None, primary: true, short: false }
+Binding { name: Ix(6), mode: Mode(Yes(Not, Mut), Mut), var: Var(Hir { owner: Ix(3), local: Ix(4) }), ty: Ty(77), sub: Some(Pat { ty: Ty(77), span: 11259375, extra: None, kind: Wild }), primary: false, short: true }
+Variant { adt: Ty(77), args: Args([1, 2, 3]), index: Ix(0), subs: [] }
+Variant { adt: Ty(77), args: Args([1, 2, 3]), index: Ix(1), subs: [FP { field: Ix(0), pattern: Pat { ty: Ty(77), span: 11259375, extra: None, kind: Never } }] }
+Leaf { subs: [] }
+Leaf { subs: [FP { field: Ix(2), pattern: Pat { ty: Ty(77), span: 11259375, extra: None, kind: Missing } }] }
+Deref { pin: Pinned, sub: Pat { ty: Ty(77), span: 11259375, extra: None, kind: Wild } }
+DerefP { sub: Pat { ty: Ty(77), span: 11259375, extra: None, kind: Wild }, borrow: Box }
+DerefP { sub: Pat { ty: Ty(77), span: 11259375, extra: None, kind: Wild }, borrow: Borrow(Mut) }
+Constant { value: Val { ty: Ty(77), val: 9 } }
+Range((3, Ty(77)))
+Slice { prefix: [], slice: None, suffix: [Pat { ty: Ty(77), span: 11259375, extra: None, kind: Wild }] }
+Array { prefix: [Pat { ty: Ty(77), span: 11259375, extra: None, kind: Never }], slice: Some(Pat { ty: Ty(77), span: 11259375, extra: None, kind: Wild }), suffix: [] }
+Or { pats: [Pat { ty: Ty(77), span: 11259375, extra: None, kind: Wild }, Pat { ty: Ty(77), span: 11259375, extra: None, kind: Missing }] }
+Guard { sub: Pat { ty: Ty(77), span: 11259375, extra: None, kind: Wild }, cond: Ix(9) }
+Never
+Error(())
+true
+[true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false]
+Var(Hir { owner: Ix(1), local: Ix(2) }) 11259375
+Var(Hir { owner: Ix(3), local: Ix(4) }) 11259375
+2
+true
+Err(4)
+Some(4)

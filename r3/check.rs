@@ -616,7 +616,7 @@ fn check_trait_item(e: usize, of_trait: usize, arguments: usize, s: usize) -> us
     let d = member_of(of_trait, segment_name(s), VALUES);
     if d == 0 {
         // it may belong to a trait above
-        let mut q = bounds_above_trait(of_trait);
+        let mut q = traits_above(of_trait);
         while q > 1 {
             if Q_ITEM.at(q) == 0 && member_of(Q_TRAIT.at(q), segment_name(s), VALUES) != 0 {
                 return check_trait_item(e, Q_TRAIT.at(q), put_in_list(Q_LIST.at(q), arguments), s);
@@ -636,10 +636,6 @@ fn check_trait_item(e: usize, of_trait: usize, arguments: usize, s: usize) -> us
     }
     let all = lower_arguments(d, s, arguments);
     finish_use(e, d, all)
-}
-
-fn bounds_above_trait(d: usize) -> usize {
-    traits_above(d)
 }
 
 // <T as Trait>::name
@@ -2755,22 +2751,6 @@ fn check_kind(e: usize, hint: usize, mode: usize) -> usize {
     }
     if k == E_YIELD {
         return check_yield(e);
-    }
-    if k == E_BOX {
-        let mut inner = 0;
-        if hint != 0 && is_box(shallow(hint)) {
-            inner = shallow(list_at(second_of(shallow(hint)), 0));
-            let of_parts = node(N_A.at(e)) == E_ARRAY || node(N_A.at(e)) == E_REPEAT;
-            if kind_of(inner) == Y_OBJECT || kind_of(inner) == Y_STR || kind_of(inner) == Y_SLICE && !of_parts {
-                inner = 0;
-            }
-        }
-        let mut own_mode = TARGET;
-        if inner == 0 {
-            own_mode = FREE;
-        }
-        let of = check(N_A.at(e), inner, own_mode);
-        return defined(language(b"owned_box"), list_of_two(of, default_type(language(b"owned_box"), D_NEXT.at(own_parameters(language(b"owned_box"))))));
     }
     if k == E_BUILTIN && is_name(K_VALUE.at(N_A.at(e)), b"offset_of") {
         set_type(N_C.at(e), lower_type(N_B.at(e)));

@@ -178,7 +178,7 @@ fn find_leaving(e: usize) -> bool {
     if k == E_RETURN || k == E_BREAK || k == E_CONTINUE || k == E_TRY {
         return true;
     }
-    if k == E_UNARY || k == E_CAST || k == E_REFER || k == E_FIELD || k == E_REPEAT || k == E_BOX || k == S_VALUE || k == S_DONE || k == E_LOOP {
+    if k == E_UNARY || k == E_CAST || k == E_REFER || k == E_FIELD || k == E_REPEAT || k == S_VALUE || k == S_DONE || k == E_LOOP {
         return leaves(a);
     }
     if k == E_BINARY || k == E_ASSIGN || k == E_INDEX || k == E_RANGE || k == E_WHILE {
@@ -944,30 +944,15 @@ fn into_raw(e: usize, to: usize) {
         jump(OUT_AGAIN.at(o));
     } else if k == E_TRY {
         into_try(e, to, t);
-    } else if k == E_BOX {
-        into_box(e, to, t);
     } else {
         fail(b"this expression cannot be translated yet");
     }
 }
 
-// The number type with this many bytes
-fn whole_type(width: usize) -> usize {
-    for t in Y_U8..Y_U128 {
-        if size_of(t) == width {
-            return t;
-        }
-    }
-    fail(b"constant argument with an odd size")
-}
-
 fn into_path(e: usize, to: usize, t: usize) {
     let u = N_INFO.at(e);
     if N_C.at(u) == A_CONSTANT_PARAMETER {
-        let mut own = t;
-        if kind_of(t) == Y_DEFINED {
-            own = whole_type(size_of(t));
-        }
+        let own = t;
         let n = constant_value(compute(of_type(first_part(N_B.at(u)))));
         let mut high = 0;
         if size_of(own) == 16 {
@@ -1658,15 +1643,6 @@ fn into_range(e: usize, to: usize, t: usize) {
     }
 }
 
-fn into_box(e: usize, to: usize, t: usize) {
-    let inner = list_at(second_of(t), 0);
-    let p = new_variable(Y_USIZE);
-    let list = new_argument(number(size_of(inner)), Y_USIZE, new_argument(number(align_of(inner)), Y_USIZE, 0));
-    call_definition(variable(p), language(b"exchange_malloc"), 0, list, Y_USIZE);
-    into(N_A.at(e), new_operand(X_MEMORY, p, 0));
-    move_value(behind_by(to, field_place(t, 0, 0)), variable(p), Y_USIZE);
-}
-
 // &[T; 3] to &[T], Box<T> to Box<dyn Trait>
 fn unsize(to: usize, t: usize, x: usize, from: usize) {
     let k = kind_of(from);
@@ -1857,7 +1833,7 @@ fn into_block(e: usize, to: usize) {
         LONG_NEXT.set(HOLDS.get());
         reserve_holds(supers);
     }
-    let mark = HOLDS.get();
+    let mut mark = HOLDS.get();
     let labelled = N_B.at(e) != 0;
     let end = new_label();
     let is_try = N_C.at(e) == W_TRY;
@@ -1876,7 +1852,11 @@ fn into_block(e: usize, to: usize) {
         if k == S_MACRO {
             // nothing happens
         } else if k == S_LET {
+            let before = HOLDS.get();
             lower_let(s);
+            if N_D.at(s) == SUPER_LET && before == mark {
+                mark = HOLDS.get();
+            }
         } else if k == S_VALUE && N_NEXT.at(s) == 0 {
             if supers != 0 {
                 LONG_NEXT.set(long_before);
@@ -2008,7 +1988,10 @@ fn lower_super_let(s: usize, t: usize) {
     full(v);
     put_local(N_INFO.at(p), variable(v));
     hold_at(place, v);
-    end_scope(own);
+    // The other values in it end with the expression around the block, those of a variable around it with this let
+    if N_LONG.at(s) != 1 {
+        end_scope(own);
+    }
 }
 
 // The block behind else: what the statement has held so far ends before it

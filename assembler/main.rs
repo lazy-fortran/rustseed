@@ -1,5 +1,5 @@
-// as -o OUTPUT < TEXT: the assembler that rustc with Cranelift starts for asm! and global_asm!, for x86-64 in the notation of Intel.
-// It knows the instructions that the packages of rustc use, and stops at any other
+// as -o OUTPUT < TEXT: the assembler that rustc with Cranelift starts for asm! and global_asm!, for x86-64 in the notations of
+// Intel and AT&T. It knows the instructions that the packages of rustc use, and stops at any other
 mod instructions;
 mod object;
 use object::*;
@@ -138,6 +138,61 @@ fn operand(text: &str) -> Answer<Operand> {
     Ok(Operand::Memory { size, base, index, place })
 }
 
+// The notation of AT&T: %register, $number, number(base, index, scale)
+fn foreign_operand(text: &str, jumps: bool) -> Answer<Operand> {
+    let text = if jumps { text.trim_start_matches('*') } else { text };
+    if let Some(name) = text.strip_prefix('%') {
+        return register(name).ok_or(format!("unknown register {}", text));
+    }
+    if let Some(number) = text.strip_prefix('$') {
+        return Ok(Operand::Value(value(number)?));
+    }
+    let (before, inside) = match text.find('(') {
+        Some(at) => (text[..at].trim(), text[at + 1..].strip_suffix(')').ok_or(") is missing")?),
+        None if jumps => return Ok(Operand::Value(value(text)?)),
+        None => (text, ""),
+    };
+    let place = if before.is_empty() { Value::default() } else { value(before)? };
+    let mut parts = inside.split(',').map(str::trim);
+    let mut long = || match parts.next().unwrap_or("") {
+        "" => Ok(None),
+        "%rip" => Ok(Some(255)),
+        name => match name.strip_prefix('%').and_then(register) {
+            Some(Operand::Register { size: 8, number, .. }) => Ok(Some(number)),
+            _ => Err(format!("unknown address {}", text)),
+        },
+    };
+    let (base, index) = (long()?, long()?);
+    let scale = parts.next().map_or(Some(1), number).filter(|s| [1, 2, 4, 8].contains(s)).ok_or("unknown scale")?;
+    if index == Some(4) || index == Some(255) {
+        return Err(format!("unknown address {}", text));
+    }
+    Ok(Operand::Memory { size: 0, base, index: index.map(|n| (n, scale.trailing_zeros() as u8)), place })
+}
+
+// There the last letter of an instruction may give the size of its operands, which stand in the opposite order
+fn foreign(name: &str, operands: &mut [Operand]) -> String {
+    operands.reverse();
+    let wide = operands.iter().any(|o| matches!(o, Operand::Register { size: 16..=32, .. }));
+    let size = match name.as_bytes().last() {
+        Some(b'b') => 1,
+        Some(b'w') => 2,
+        Some(b'l') => 4,
+        Some(b'q') => 8,
+        _ => 0,
+    };
+    let short = &name[..name.len() - (size != 0) as usize];
+    if wide || !instructions::has_sizes(short) {
+        return name.to_string();
+    }
+    for operand in operands {
+        if let Operand::Memory { size: own, .. } = operand {
+            *own = size;
+        }
+    }
+    if short == "movabs" { "mov" } else { short }.to_string()
+}
+
 // Local labels are numbers that may occur again: 2b is the last one before, 2f the next one
 #[derive(Default)]
 struct Labels(HashMap<String, usize>);
@@ -160,13 +215,15 @@ impl Labels {
     }
 }
 
-// Splits at a sign outside of quotes
+// Splits at a sign outside of quotes and brackets
 fn split(text: &str, at: char) -> Vec<&str> {
-    let (mut parts, mut from, mut quoted) = (Vec::new(), 0, false);
+    let (mut parts, mut from, mut quoted, mut depth) = (Vec::new(), 0, false, 0);
     for (i, c) in text.char_indices() {
         if c == '"' {
             quoted = !quoted;
-        } else if c == at && !quoted {
+        } else if !quoted && (c == '(' || c == ')') {
+            depth += if c == '(' { 1 } else { -1 };
+        } else if c == at && !quoted && depth == 0 {
             parts.push(text[from..i].trim());
             from = i + 1;
         }
@@ -260,9 +317,6 @@ fn assemble(text: &str) -> Answer<Object> {
                 directive(&mut object, name, rest).map_err(at)?;
                 continue;
             }
-            if !intel {
-                return Err(at("the notation of AT&T".to_string()));
-            }
             let (name, rest) = match name {
                 "rep" | "repe" | "repne" | "lock" => {
                     object.bytes(&[match name { "lock" => 0xf0, "repne" => 0xf2, _ => 0xf3 }]);
@@ -271,18 +325,23 @@ fn assemble(text: &str) -> Answer<Object> {
                 }
                 _ => (name, rest),
             };
+            let mut name = name.to_ascii_lowercase();
             let mut operands = Vec::new();
             for part in split(rest, ',') {
                 if part.is_empty() {
                     continue;
                 }
-                let mut operand = operand(part).map_err(at)?;
+                let jumps = name.starts_with('j') || name.starts_with("call");
+                let mut operand = if intel { operand(part) } else { foreign_operand(part, jumps) }.map_err(at)?;
                 if let Operand::Value(Value { name: Some(name), .. }) | Operand::Memory { place: Value { name: Some(name), .. }, .. } = &mut operand {
                     *name = labels.resolve(name);
                 }
                 operands.push(operand);
             }
-            instructions::write(&mut object, &name.to_ascii_lowercase(), &operands).map_err(at)?;
+            if !intel {
+                name = foreign(&name, &mut operands);
+            }
+            instructions::write(&mut object, &name, &operands).map_err(at)?;
         }
     }
     Ok(object)

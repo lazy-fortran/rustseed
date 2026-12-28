@@ -385,11 +385,6 @@ pub fn lower_arguments(d: usize, segment: usize, first: usize) -> usize {
     new_list(m)
 }
 
-fn is_type_definition(d: usize) -> bool {
-    let k = definition(d);
-    k == STRUCT || k == ENUM || k == UNION || k == ALIAS || k == TRAIT
-}
-
 fn token_for(segment: usize) -> usize {
     if segment == 0 {
         return P.get();
@@ -1428,7 +1423,7 @@ fn own_head(d: usize) -> usize {
 pub fn enter_impls() {
     while IMPLS_DONE.get() < IMPLS.get() {
         let d = IMPL_AT.at(IMPLS_DONE.next());
-        if has(d, NEGATIVE) || attribute(d, b"rustc_reservation_impl") != 0 {
+        if has(d, NEGATIVE) {
             continue;
         }
         if D_NODE.at(d) == 0 {

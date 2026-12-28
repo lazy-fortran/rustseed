@@ -1,800 +1,818 @@
-crate proc_macro proc_macro 2018 library/proc_macro/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate anyhow anyhow 2018 vendor/anyhow-1.0.34/src/lib.rs
-cfg feature=default
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-crate libc_0_2_93 libc 2015 vendor/libc-0.2.93/src/lib.rs
-cfg feature=align
-cfg feature=default
-cfg feature=std
-cfg freebsd11
-cfg libc_priv_mod_use
-cfg libc_union
-cfg libc_const_size_of
-cfg libc_align
-cfg libc_core_cvoid
-cfg libc_packedN
-cfg libc_cfg_target_vendor
-extern core core
-extern alloc alloc
-extern std std
-crate atty atty 2015 vendor/atty/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern libc libc_0_2_93
-crate bytesize bytesize 2015 vendor/bytesize/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate serde_derive serde_derive 2018
-macro derive Serialize derive_serialize
-macro derive Deserialize derive_deserialize
-crate serde serde 2015 vendor/serde-1.0.125/src/lib.rs
-cfg feature=default
-cfg feature=derive
-cfg feature=serde_derive
-cfg feature=std
-cfg ops_bound
-cfg core_reverse
-cfg de_boxed_c_str
-cfg de_boxed_path
-cfg de_rc_dst
-cfg core_duration
-cfg integer128
-cfg range_inclusive
-cfg num_nonzero
-cfg serde_derive
-cfg core_try_from
-cfg num_nonzero_signed
-cfg systemtime_checked_add
-cfg std_atomic64
-cfg std_atomic
-extern core core
-extern alloc alloc
-extern std std
-extern serde_derive serde_derive
-crate cargo_platform cargo_platform 2018 src/tools/cargo/crates/cargo-platform/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern serde serde
-crate typenum typenum 2015 vendor/typenum/src/lib.rs
-env OUT_DIR /out/typenum
-env TYPENUM_BUILD_OP /out/typenum/op.rs
-env TYPENUM_BUILD_CONSTS /out/typenum/consts.rs
-extern core core
-extern alloc alloc
-extern std std
-crate generic_array generic_array 2015 vendor/generic-array/src/lib.rs
+# For the builder: the library network, then the procedural macros of cargo, then cargo
+crate typenum 2018 vendor/typenum-1.20.1
+crate zeroize 2024 vendor/zeroize-1.9.0
+with alloc default
+crate generic_array 2015 vendor/generic-array-0.14.7
+with more_lengths zeroize
 cfg relaxed_coherence
-extern core core
-extern alloc alloc
-extern std std
-extern typenum typenum
-crate block_buffer block_buffer 2018 vendor/block-buffer/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern generic_array generic_array
-crate cfg_if cfg_if 2018 vendor/cfg-if-0.1.10/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate cpuid_bool cpuid_bool 2018 vendor/cpuid-bool/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate digest digest 2018 vendor/digest/src/lib.rs
-cfg feature=alloc
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-extern generic_array generic_array
-crate opaque_debug opaque_debug 2018 vendor/opaque-debug/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate sha2 sha2 2018 vendor/sha2/src/lib.rs
-cfg feature=default
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-extern block_buffer block_buffer
-extern cfg_if cfg_if
-extern cpuid_bool cpuid_bool
-extern digest digest
-extern opaque_debug opaque_debug
-crate crypto_hash crypto_hash 2018 rustc/crypto_hash.rs
-extern core core
-extern alloc alloc
-extern std std
-extern sha2 sha2
-crate cfg_if_1_0_0 cfg_if 2018 vendor/cfg-if/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate filetime filetime 2018 vendor/filetime/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern cfg_if cfg_if_1_0_0
-extern libc libc_0_2_93
-crate hex hex 2018 vendor/hex/src/lib.rs
-cfg feature=default
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-crate jobserver jobserver 2018 vendor/jobserver/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern libc libc_0_2_93
-crate log log 2015 vendor/log/src/lib.rs
-cfg feature=std
-cfg atomic_cas
-cfg has_atomics
-extern core core
-extern alloc alloc
-extern std std
-extern cfg_if cfg_if_1_0_0
-crate same_file same_file 2018 vendor/same-file/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate shell_escape shell_escape 2015 vendor/shell-escape/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate ppv_lite86 ppv_lite86 2018 vendor/ppv-lite86/src/lib.rs
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-crate getrandom getrandom 2018 vendor/getrandom/src/lib.rs
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-extern cfg_if cfg_if
-extern libc libc_0_2_93
-crate rand_core rand_core 2018 vendor/rand_core/src/lib.rs
-cfg feature=alloc
-cfg feature=getrandom
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-extern getrandom getrandom
-crate rand_chacha rand_chacha 2018 vendor/rand_chacha/src/lib.rs
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-extern ppv_lite86 ppv_lite86
-extern rand_core rand_core
-crate rand rand 2018 vendor/rand/src/lib.rs
-cfg feature=alloc
-cfg feature=default
-cfg feature=getrandom
-cfg feature=libc
-cfg feature=rand_chacha
-cfg feature=rand_hc
-cfg feature=std
-cfg feature=std_rng
-extern core core
-extern alloc alloc
-extern std std
-extern libc libc_0_2_93
-extern rand_chacha rand_chacha
-extern rand_core rand_core
-crate remove_dir_all remove_dir_all 2015 vendor/remove_dir_all/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate tempfile tempfile 2018 vendor/tempfile/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern cfg_if cfg_if_1_0_0
-extern libc libc_0_2_93
-extern rand rand
-extern remove_dir_all remove_dir_all
-crate walkdir walkdir 2018 vendor/walkdir-2.3.1/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern same_file same_file
-crate cargo_util cargo_util 2018 src/tools/cargo/crates/cargo-util/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern anyhow anyhow
-extern crypto_hash crypto_hash
-extern filetime filetime
-extern hex hex
-extern jobserver jobserver
-extern libc libc_0_2_93
-extern log log
-extern same_file same_file
-extern shell_escape shell_escape
-extern tempfile tempfile
-extern walkdir walkdir
-crate ansi_term ansi_term 2015 vendor/ansi_term-0.11.0/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate bitflags bitflags 2015 vendor/bitflags/src/lib.rs
-cfg feature=default
-cfg bitflags_const_fn
-extern core core
-extern alloc alloc
-extern std std
-crate strsim strsim 2015 vendor/strsim/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate unicode_width unicode_width 2015 vendor/unicode-width/src/lib.rs
-cfg feature=default
-extern core core
-extern alloc alloc
-extern std std
-crate textwrap textwrap 2015 vendor/textwrap/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern unicode_width unicode_width
-crate vec_map vec_map 2015 vendor/vec_map/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate clap clap 2015 vendor/clap/src/lib.rs
-cfg feature=ansi_term
-cfg feature=atty
-cfg feature=color
-cfg feature=default
-cfg feature=strsim
-cfg feature=suggestions
-cfg feature=vec_map
-extern core core
-extern alloc alloc
-extern std std
-extern ansi_term ansi_term
-extern atty atty
-extern bitflags bitflags
-extern strsim strsim
-extern textwrap textwrap
-extern unicode_width unicode_width
-extern vec_map vec_map
-crate libz_sys libz_sys 2015 vendor/libz-sys/src/lib.rs
-cfg feature=default
-cfg feature=libc
-cfg feature=stock-zlib
-extern core core
-extern alloc alloc
-extern std std
-extern libc libc_0_2_93
-crate curl_sys curl_sys 2015 vendor/curl-sys/lib.rs
-cfg link_libz
-extern core core
-extern alloc alloc
-extern std std
-extern libc libc_0_2_93
-extern libz_sys libz_sys
-env CARGO_PKG_VERSION 0.4.42+curl-7.76.0
-env CARGO_PKG_NAME crates.io-index
-crate socket2 socket2 2018 vendor/socket2/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern libc libc_0_2_93
-crate curl curl 2015 vendor/curl/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern curl_sys curl_sys
-extern libc libc_0_2_93
-extern socket2 socket2
-env CARGO_PKG_VERSION 0.4.36
-env CARGO_PKG_NAME crates.io-index
-crate percent_encoding percent_encoding 2015 vendor/percent-encoding/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate itoa itoa 2015 vendor/itoa-0.4.6/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate ryu ryu 2018 vendor/ryu/src/lib.rs
-cfg integer128
-cfg maybe_uninit
-extern core core
-extern alloc alloc
-extern std std
-crate serde_json serde_json 2018 vendor/serde_json-1.0.59/src/lib.rs
-cfg feature=default
-cfg feature=raw_value
-cfg feature=std
-cfg limb_width_64
-extern core core
-extern alloc alloc
-extern std std
-extern itoa itoa
-extern ryu ryu
-extern serde serde
-crate matches matches 2015 vendor/matches/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate form_urlencoded form_urlencoded 2018 vendor/form_urlencoded/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern matches matches
-extern percent_encoding percent_encoding
-crate unicode_bidi unicode_bidi 2015 vendor/unicode-bidi-0.3.4/src/lib.rs
-cfg feature=default
-extern core core
-extern alloc alloc
-extern std std
-extern matches matches
-crate tinyvec tinyvec 2018 vendor/tinyvec-0.3.4/src/lib.rs
-cfg feature=alloc
-cfg feature=default
-extern core core
-extern alloc alloc
-extern std std
-crate unicode_normalization unicode_normalization 2018 vendor/unicode-normalization-0.1.13/src/lib.rs
-cfg feature=default
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-extern tinyvec tinyvec
-crate idna idna 2015 vendor/idna-0.2.0/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern matches matches
-extern unicode_bidi unicode_bidi
-extern unicode_normalization unicode_normalization
-crate url url 2018 vendor/url/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern form_urlencoded form_urlencoded
-extern idna idna
-extern matches matches
-extern percent_encoding percent_encoding
-crate crates_io crates_io 2018 src/tools/cargo/crates/crates-io/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern anyhow anyhow
-extern curl curl
-extern percent_encoding percent_encoding
-extern serde serde
-extern serde_json serde_json
-extern url url
-crate lazy_static lazy_static 2015 vendor/lazy_static/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate crossbeam_utils crossbeam_utils 2018 vendor/crossbeam-utils-0.8.3/src/lib.rs
-cfg feature=default
-cfg feature=lazy_static
-cfg feature=std
-cfg has_min_const_fn
-cfg has_atomic_u8
-cfg has_atomic_u16
-cfg has_atomic_u32
-cfg has_atomic_u64
-extern core core
-extern alloc alloc
-extern std std
-extern cfg_if cfg_if_1_0_0
-extern lazy_static lazy_static
-crate humantime humantime 2018 vendor/humantime/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate memchr memchr 2018 vendor/memchr/src/lib.rs
-cfg feature=default
-cfg feature=std
-cfg feature=use_std
-extern core core
-extern alloc alloc
-extern std std
-crate aho_corasick aho_corasick 2015 vendor/aho-corasick/src/lib.rs
-cfg feature=default
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-extern memchr memchr
-crate regex_syntax regex_syntax 2015 vendor/regex-syntax-0.6.22/src/lib.rs
-cfg feature=default
-cfg feature=unicode
-cfg feature=unicode-age
-cfg feature=unicode-bool
-cfg feature=unicode-case
-cfg feature=unicode-gencat
-cfg feature=unicode-perl
-cfg feature=unicode-script
-cfg feature=unicode-segment
-extern core core
-extern alloc alloc
-extern std std
-crate thread_local thread_local 2015 vendor/thread_local-1.0.1/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern lazy_static lazy_static
-crate regex regex 2015 vendor/regex-1.4.3/src/lib.rs
-cfg feature=aho-corasick
-cfg feature=default
-cfg feature=memchr
-cfg feature=perf
-cfg feature=perf-cache
-cfg feature=perf-dfa
-cfg feature=perf-inline
-cfg feature=perf-literal
-cfg feature=std
-cfg feature=thread_local
-cfg feature=unicode
-cfg feature=unicode-age
-cfg feature=unicode-bool
-cfg feature=unicode-case
-cfg feature=unicode-gencat
-cfg feature=unicode-perl
-cfg feature=unicode-script
-cfg feature=unicode-segment
-extern core core
-extern alloc alloc
-extern std std
-extern aho_corasick aho_corasick
-extern memchr memchr
-extern regex_syntax regex_syntax
-extern thread_local thread_local
-crate termcolor termcolor 2018 vendor/termcolor-1.1.0/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate env_logger env_logger 2018 vendor/env_logger-0.8.1/src/lib.rs
-cfg feature=atty
-cfg feature=default
-cfg feature=humantime
-cfg feature=regex
-cfg feature=termcolor
-extern core core
-extern alloc alloc
-extern std std
-extern atty atty
-extern humantime humantime
-extern log log
-extern regex regex
-extern termcolor termcolor
-crate crc32fast crc32fast 2015 vendor/crc32fast-1.2.0/src/lib.rs
-cfg feature=default
-cfg feature=std
-cfg crc32fast_stdarchx86
-extern core core
-extern alloc alloc
-extern std std
-extern cfg_if cfg_if
-crate adler adler 2015 vendor/adler-0.2.3/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate miniz_oxide miniz_oxide 2018 vendor/miniz_oxide-0.4.0/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern adler adler
-crate flate2 flate2 2018 vendor/flate2-1.0.16/src/lib.rs
-cfg feature=default
-cfg feature=miniz_oxide
-cfg feature=rust_backend
-extern miniz_oxide miniz_oxide
-extern core core
-extern alloc alloc
-extern std std
-extern cfg_if cfg_if
-extern crc32fast crc32fast
-extern libc libc_0_2_93
-crate libgit2_sys libgit2_sys 2018 vendor/libgit2-sys/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern libc libc_0_2_93
-extern libz_sys libz_sys
-crate git2 git2 2018 vendor/git2/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern bitflags bitflags
-extern libc libc_0_2_93
-extern libgit2_sys libgit2_sys
-extern log log
-extern url url
-crate git2_curl git2_curl 2018 network/none.rs
-extern core core
-crate glob glob 2015 vendor/glob/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate home home 2018 vendor/home/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate bstr bstr 2015 vendor/bstr/src/lib.rs
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-extern memchr memchr
-crate fnv fnv 2015 vendor/fnv/lib.rs
-cfg feature=default
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-crate globset globset 2015 vendor/globset/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern aho_corasick aho_corasick
-extern bstr bstr
-extern fnv fnv
-extern log log
-extern regex regex
-crate ignore ignore 2015 vendor/ignore/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern crossbeam_utils crossbeam_utils
-extern globset globset
-extern lazy_static lazy_static
-extern log log
-extern memchr memchr
-extern regex regex
-extern same_file same_file
-extern thread_local thread_local
-extern walkdir walkdir
-crate bitmaps bitmaps 2018 vendor/bitmaps/src/lib.rs
-cfg feature=default
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-extern typenum typenum
-crate rand_core_0_5_1 rand_core 2018 vendor/rand_core-0.5.1/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate rand_xoshiro rand_xoshiro 2018 vendor/rand_xoshiro/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern rand_core rand_core_0_5_1
-crate sized_chunks sized_chunks 2018 vendor/sized-chunks/src/lib.rs
-cfg feature=default
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-extern bitmaps bitmaps
-extern typenum typenum
-crate im_rc im_rc 2018 vendor/im-rc/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern bitmaps bitmaps
-extern rand_core rand_core_0_5_1
-extern rand_xoshiro rand_xoshiro
-extern sized_chunks sized_chunks
-extern typenum typenum
-crate either either 2015 vendor/either-1.6.0/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate itertools itertools 2018 vendor/itertools/src/lib.rs
-cfg feature=default
-cfg feature=use_alloc
-cfg feature=use_std
-extern core core
-extern alloc alloc
-extern std std
-extern either either
-crate lazycell lazycell 2015 vendor/lazycell/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate num_cpus num_cpus 2015 vendor/num_cpus/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern libc libc_0_2_93
-crate opener opener 2018 vendor/opener/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate rustc_workspace_hack rustc_workspace_hack 2018 src/tools/rustc-workspace-hack/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate rustfix rustfix 2018 vendor/rustfix/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern anyhow anyhow
-extern log log
-extern serde serde
-extern serde_json serde_json
-crate semver semver 2018 vendor/semver/src/lib.rs
-cfg feature=default
-cfg feature=serde
-cfg feature=std
-extern core core
-extern alloc alloc
-extern std std
-extern serde serde
-crate serde_ignored serde_ignored 2018 vendor/serde_ignored/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern serde serde
-crate utf8parse utf8parse 2015 vendor/utf8parse/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-crate vte vte 2015 vendor/vte/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern utf8parse utf8parse
-crate strip_ansi_escapes strip_ansi_escapes 2015 vendor/strip-ansi-escapes/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern vte vte
-crate tar tar 2018 vendor/tar/src/lib.rs
-extern core core
-extern alloc alloc
-extern std std
-extern filetime filetime
-extern libc libc_0_2_93
-crate toml toml 2018 vendor/toml/src/lib.rs
-cfg feature=default
-extern core core
-extern alloc alloc
-extern std std
-extern serde serde
-crate unicode_xid unicode_xid 2015 vendor/unicode-xid-0.2.1/src/lib.rs
-cfg feature=default
-extern core core
-extern alloc alloc
-extern std std
-crate cargo cargo 2018 src/tools/cargo/src/cargo/lib.rs
+uses typenum zeroize
+crate rand_core 2018 vendor/rand_core-0.6.4
+crate subtle 2018 vendor/subtle-2.6.1
+with i128
+crate crypto_bigint 2021 vendor/crypto-bigint-0.5.5
+with generic-array rand_core zeroize
+uses generic_array rand_core subtle zeroize
+crate ed25519_compact 2018 vendor/ed25519-compact-2.1.1
+with x25519
+crate block_buffer 2018 vendor/block-buffer-0.10.4
+uses generic_array
+crate const_oid 2021 vendor/const-oid-0.9.6
+crate crypto_common 2018 vendor/crypto-common-0.1.7
+with std
+uses generic_array typenum
+crate digest 2018 vendor/digest-0.10.7
+with alloc block-buffer const-oid core-api default mac oid std subtle
+uses block_buffer const_oid crypto_common subtle
+crate hmac 2018 vendor/hmac-0.12.1
+with reset
+uses digest
+crate fiat_crypto 2018 vendor/fiat-crypto-0.2.9
+crate orion 2021 vendor/orion-0.17.8
+uses fiat_crypto subtle zeroize
+crate der 2021 vendor/der-0.7.10
+with oid zeroize
+uses const_oid zeroize
+crate base16ct 2021 vendor/base16ct-0.2.0
+crate ff 2021 vendor/ff-0.13.0
+uses rand_core subtle
+crate group 2021 vendor/group-0.13.0
+uses ff rand_core subtle
+crate sec1 2021 vendor/sec1-0.7.3
+with default der point subtle zeroize
+uses base16ct der generic_array subtle zeroize
+crate elliptic_curve 2021 vendor/elliptic-curve-0.13.8
+with arithmetic digest ff group hazmat sec1
+uses base16ct crypto_bigint digest ff generic_array group rand_core sec1 subtle zeroize
+crate rfc6979 2021 vendor/rfc6979-0.4.0
+uses hmac subtle
+crate signature 2021 vendor/signature-2.2.0
+with digest rand_core
+uses digest rand_core
+crate ecdsa 2021 vendor/ecdsa-0.16.9
+with arithmetic der digest hazmat rfc6979 signing verifying
+uses der digest elliptic_curve rfc6979 signature
+crate primeorder 2021 vendor/primeorder-0.13.6
+uses elliptic_curve
+crate cfg_if 2018 vendor/cfg-if-1.0.4
+crate cpufeatures 2018 vendor/cpufeatures-0.2.17
+crate sha2 2018 vendor/sha2-0.10.9
+with default std
+uses cfg_if cpufeatures digest
+crate p256 2021 build/p256-0.13.2
+with arithmetic digest ecdsa ecdsa-core sha2 sha256
+uses ecdsa_core=ecdsa elliptic_curve primeorder sha2
+crate p384 2021 vendor/p384-0.13.1
+with arithmetic digest ecdsa ecdsa-core sha2 sha384
+uses ecdsa_core=ecdsa elliptic_curve primeorder sha2
+crate once_cell 2021 vendor/once_cell-1.21.4
+with alloc race std
+crate rustls_pki_types 2021 vendor/rustls-pki-types-1.15.0
+with alloc default std
+uses zeroize
+crate untrusted 2018 vendor/untrusted-0.9.0
+crate webpki 2021 vendor/rustls-webpki-0.103.13
+with alloc std
+uses pki_types=rustls_pki_types untrusted
+crate rustls 2021 vendor/rustls-0.23.41
+with std
+uses once_cell pki_types=rustls_pki_types webpki subtle zeroize
+crate network 2021 network/lib.rs
+uses crypto_bigint ed25519_compact hmac orion p256 p384 rustls sha2
+crate absent 2021 network/absent.rs
+crate unicode_ident 2021 vendor/unicode-ident-1.0.24
+crate proc_macro2 2021 vendor/proc-macro2-1.0.106
+with default proc-macro
+cfg wrap_proc_macro proc_macro_span_location proc_macro_span_file
+uses unicode_ident proc_macro
+crate quote 2021 vendor/quote-1.0.46
+with default proc-macro
+uses proc_macro2 proc_macro
+crate syn 2021 vendor/syn-2.0.118
+with clone-impls default derive extra-traits fold full parsing printing proc-macro visit visit-mut
+uses proc_macro2 quote unicode_ident proc_macro
+crate async_trait 2021 vendor/async-trait-0.1.89
+uses proc_macro2 quote syn proc_macro
+macros
+crate serde_derive 2021 vendor/serde_derive-1.0.228
+with default
+uses proc_macro2 quote syn proc_macro
+macros
+crate thiserror_impl 2021 vendor/thiserror-impl-2.0.18
+uses proc_macro2 quote syn proc_macro
+macros
+crate tracing_attributes 2018 vendor/tracing-attributes-0.1.31
+uses proc_macro2 quote syn proc_macro
+macros
+crate displaydoc 2021 vendor/displaydoc-0.2.6
+uses proc_macro2 quote syn proc_macro
+macros
+crate synstructure 2018 vendor/synstructure-0.13.2
+with default proc-macro
+uses proc_macro2 quote syn proc_macro
+crate yoke_derive 2021 vendor/yoke-derive-0.8.2
+uses proc_macro2 quote syn synstructure proc_macro
+macros
+crate zerofrom_derive 2021 vendor/zerofrom-derive-0.1.7
+uses proc_macro2 quote syn synstructure proc_macro
+macros
+crate zerovec_derive 2021 vendor/zerovec-derive-0.11.3
+uses proc_macro2 quote syn proc_macro
+macros
+crate memchr 2021 vendor/memchr-2.8.2
+with alloc std
+crate minimal_lexical 2018 vendor/minimal-lexical-0.2.1
+with std
+crate nom 2018 vendor/nom-7.1.3
+with alloc default std
+uses memchr minimal_lexical
+crate color_print_proc_macro 2018 vendor/color-print-proc-macro-0.3.7
+uses nom proc_macro2 quote syn proc_macro
+macros
+crate futures_macro 2018 vendor/futures-macro-0.3.32
+uses proc_macro2 quote syn proc_macro
+macros
+crate rustversion 2018 vendor/rustversion-1.0.22
+env OUT_DIR /out/rustversion
+macros
+crate maybe_async 2021 vendor/maybe-async-0.2.11
+with default is_sync
+uses proc_macro2 quote syn proc_macro
+macros
+# cargo itself
+crate rustc_literal_escaper 2021 vendor/rustc-literal-escaper-0.0.8
+crate proc_macro 2024 library/proc_macro
+uses rustc_literal_escaper
+crate anstyle 2021 vendor/anstyle-1.0.14
+with default std
+crate utf8parse 2018 vendor/utf8parse-0.2.2
+with default
+crate anstyle_parse 2021 vendor/anstyle-parse-1.0.0
+with default utf8
+uses utf8parse
+crate anstyle_query 2021 vendor/anstyle-query-1.1.5
+crate colorchoice 2021 vendor/colorchoice-1.0.5
+crate is_terminal_polyfill 2021 vendor/is_terminal_polyfill-1.70.2
+with default
+crate anstream 2021 vendor/anstream-1.0.0
+with auto default wincon
+uses anstyle anstyle_parse anstyle_query colorchoice is_terminal_polyfill utf8parse
+crate anstyle_progress 2021 vendor/anstyle-progress-0.1.0
+with default std
+crate anyhow 2021 vendor/anyhow-1.0.103
+with default std
+crate base64=base64_1 2021 vendor/base64-0.23.1
+with alloc default simd-unsafe std
+crate arrayref 2015 vendor/arrayref-0.3.9
+crate arrayvec 2018 vendor/arrayvec-0.7.7
+crate cfg_if 2018 vendor/cfg-if-1.0.4
+crate constant_time_eq 2024 vendor/constant_time_eq-0.4.2
+with std
+crate cpufeatures=cpufeatures_1 2024 vendor/cpufeatures-0.3.0
+crate blake3 2024 vendor/blake3-1.8.5
+with default std no_sse2 no_sse41 no_avx2 no_avx512
+cfg blake3_sse2_rust blake3_sse41_rust blake3_avx2_rust
+uses arrayref arrayvec cfg_if constant_time_eq cpufeatures=cpufeatures_1
+crate libc 2021 vendor/libc-0.2.186
+with default extra_traits std
+cfg freebsd12
+crate serde_core 2021 vendor/serde_core-1.0.228
+with alloc default result std
+env OUT_DIR /out/serde_core
+crate serde 2021 vendor/serde-1.0.228
+with default derive serde_derive std
+cfg if_docsrs_then_no_serde_core
+env OUT_DIR /out/serde
+uses serde_core serde_derive
+crate itoa 2021 vendor/itoa-1.0.18
+crate memchr 2021 vendor/memchr-2.8.2
+with alloc default std
+crate zmij 2021 vendor/zmij-1.0.21
+crate serde_json 2021 vendor/serde_json-1.0.150
+with default raw_value std
+cfg fast_arithmetic=64
+uses itoa memchr serde_core zmij
+crate thiserror 2021 vendor/thiserror-2.0.18
+with default std
+env OUT_DIR /out/thiserror_18
+uses thiserror_impl
+crate deranged 2021 vendor/deranged-0.5.8
+with default serde
+uses serde_core
+crate num_conv 2021 vendor/num-conv-0.2.2
+crate powerfmt 2021 vendor/powerfmt-0.2.0
+crate time_core 2024 vendor/time-core-0.1.9
+crate time 2024 vendor/time-0.3.52
+with alloc default formatting parsing serde std
+uses deranged num_conv powerfmt serde_core time_core
+crate cargo_credential 2024 src/tools/cargo/credential/cargo-credential
+env CARGO_PKG_VERSION 0.4.11
+uses anyhow libc serde serde_json thiserror time
+crate libloading 2021 vendor/libloading-0.9.0
+with default std
+uses cfg_if
+crate cargo_credential_libsecret 2024 src/tools/cargo/credential/cargo-credential-libsecret
+env CARGO_PKG_VERSION 0.5.11
+uses anyhow cargo_credential libloading
+crate cargo_platform 2024 src/tools/cargo/crates/cargo-platform
+env CARGO_PKG_VERSION 0.3.3
+uses serde_core
+crate filetime 2018 vendor/filetime-0.2.29
+uses cfg_if libc
+crate hex 2018 vendor/hex-0.4.3
+with alloc default std
+crate crossbeam_utils 2021 vendor/crossbeam-utils-0.8.21
+with default std
+crate crossbeam_epoch 2021 vendor/crossbeam-epoch-0.9.21
+with alloc std
+uses crossbeam_utils
+crate crossbeam_deque 2021 vendor/crossbeam-deque-0.8.6
+with default std
+uses crossbeam_epoch crossbeam_utils
+crate aho_corasick 2021 vendor/aho-corasick-1.1.4
+with default perf-literal std
+uses memchr
+crate regex_syntax 2021 vendor/regex-syntax-0.8.11
+with default std unicode unicode-age unicode-bool unicode-case unicode-gencat unicode-perl unicode-script unicode-segment
+uses proc_macro
+crate regex_automata 2021 vendor/regex-automata-0.4.14
+with alloc dfa-build dfa-onepass dfa-search hybrid meta nfa nfa-backtrack nfa-pikevm nfa-thompson perf perf-inline perf-literal
+with perf-literal-multisubstring perf-literal-substring std syntax unicode unicode-age unicode-bool unicode-case unicode-gencat unicode-perl
+with unicode-script unicode-segment unicode-word-boundary
+uses aho_corasick memchr regex_syntax
+crate bstr 2021 vendor/bstr-1.12.3
+with alloc default std unicode
+uses memchr regex_automata
+crate log 2021 vendor/log-0.4.33
+with std
+crate globset 2024 vendor/globset-0.4.18
+with default log
+uses aho_corasick bstr log regex_automata regex_syntax
+crate same_file 2018 vendor/same-file-1.0.6
+crate walkdir 2018 vendor/walkdir-2.5.0
+uses same_file
+crate ignore 2024 vendor/ignore-0.4.26
+uses crossbeam_deque globset log memchr regex_automata same_file walkdir
+crate jobserver 2021 vendor/jobserver-0.1.34
+uses libc
+crate portable_atomic 2018 vendor/portable-atomic-1.13.1
+with default fallback
+crate typenum 2018 vendor/typenum-1.20.1
+with const-generics
+crate hybrid_array 2024 vendor/hybrid-array-0.4.13
+uses typenum
+crate block_buffer=block_buffer_1 2024 vendor/block-buffer-0.12.1
+uses hybrid_array
+crate const_oid 2024 vendor/const-oid-0.10.2
+crate crypto_common=crypto_common_1 2024 vendor/crypto-common-0.2.2
+uses hybrid_array
+crate cmov 2024 vendor/cmov-0.5.4
+crate ctutils 2024 vendor/ctutils-0.4.2
+uses cmov
+crate digest=digest_1 2024 vendor/digest-0.11.3
+with alloc block-api default mac oid
+uses block_buffer=block_buffer_1 const_oid common=crypto_common_1 ctutils
+crate sha2 2024 vendor/sha2-0.11.0
+with alloc default oid
+uses cfg_if cpufeatures=cpufeatures_1 digest=digest_1
+crate shell_escape 2015 vendor/shell-escape-0.1.5
+crate fastrand 2018 vendor/fastrand-2.4.1
+with alloc default std
+crate rand_core=rand_core_1 2024 vendor/rand_core-0.10.1
+crate getrandom 2024 vendor/getrandom-0.4.3
+with std sys_rng
+uses cfg_if libc rand_core=rand_core_1
+crate once_cell 2021 vendor/once_cell-1.21.4
+with alloc default race std
+crate bitflags 2021 vendor/bitflags-2.13.0
+with std
+crate linux_raw_sys 2021 vendor/linux-raw-sys-0.12.1
+with auxvec elf errno general ioctl no_std
+crate rustix 2021 vendor/rustix-1.1.4
+with alloc default fs std termios
+cfg static_assertions lower_upper_exp_for_non_zero rustc_diagnostics linux_raw_dep linux_raw linux_like linux_kernel
+uses bitflags linux_raw_sys
+crate tempfile 2021 vendor/tempfile-3.27.0
+with default getrandom
+uses fastrand getrandom once_cell rustix
+crate pin_project_lite 2018 vendor/pin-project-lite-0.2.17
+crate tracing_core 2018 vendor/tracing-core-0.1.36
+with default once_cell std
+uses once_cell
+crate tracing 2018 vendor/tracing-0.1.44
+with attributes std tracing-attributes
+uses pin_project_lite tracing_attributes tracing_core
+crate cargo_util 2024 src/tools/cargo/crates/cargo-util
+env CARGO_PKG_VERSION 0.2.33
+uses anyhow filetime hex ignore jobserver libc portable_atomic same_file sha2 shell_escape tempfile tracing walkdir
+crate jiff 2021 vendor/jiff-0.2.31
+with alloc default perf-inline serde std tz-fat tz-system tzdb-bundle-platform tzdb-concatenated tzdb-zoneinfo
+uses serde_core
+crate semver 2021 vendor/semver-1.0.28
+with default serde std
+uses serde=serde_core
+crate typeid 2018 vendor/typeid-1.0.3
+crate erased_serde 2021 vendor/erased-serde-0.4.10
+with alloc
+uses serde_core typeid
+crate serde_untagged 2021 vendor/serde-untagged-0.1.9
+uses erased_serde serde_core typeid
+crate num_traits 2021 vendor/num-traits-0.2.19
+with std
+cfg has_total_cmp
+crate ordered_float 2018 vendor/ordered-float-2.10.1
+with default std
+uses num_traits
+crate serde_value 2018 vendor/serde-value-0.7.0
+uses ordered_float serde
+crate equivalent 2015 vendor/equivalent-1.0.2
+crate allocator_api2 2018 vendor/allocator-api2-0.2.21
+with alloc
+crate foldhash 2021 vendor/foldhash-0.2.0
+crate hashbrown=hashbrown_1 2024 vendor/hashbrown-0.17.1
+with allocator-api2 default default-hasher equivalent inline-more raw-entry
+uses allocator_api2 equivalent foldhash
+crate indexmap 2024 vendor/indexmap-2.14.0
+with default std
+uses equivalent hashbrown=hashbrown_1
+crate serde_spanned 2024 vendor/serde_spanned-1.1.1
+with alloc default serde std
+uses serde_core
+crate toml_datetime 2024 vendor/toml_datetime-1.1.1+spec-1.1.0
+with alloc default serde std
+uses serde_core
+crate winnow 2021 vendor/winnow-1.0.3
+with alloc ascii binary default parser std
+crate toml_parser 2024 vendor/toml_parser-1.1.3+spec-1.1.0
+with alloc default std
+uses winnow
+crate toml_writer 2024 vendor/toml_writer-1.1.2+spec-1.1.0
+with alloc default std
+crate toml 2024 vendor/toml-1.1.5+spec-1.1.0
+with display parse preserve_order serde std
+uses indexmap serde_core serde_spanned toml_datetime toml_parser toml_writer winnow
+crate unicode_ident 2021 vendor/unicode-ident-1.0.24
+crate percent_encoding 2018 vendor/percent-encoding-2.3.2
+with alloc default std
+crate form_urlencoded 2018 vendor/form_urlencoded-1.2.2
+with alloc std
+uses percent_encoding
+crate stable_deref_trait 2015 vendor/stable_deref_trait-1.2.1
+crate zerofrom 2021 vendor/zerofrom-0.1.8
+with derive
+uses zerofrom_derive
+crate yoke 2021 vendor/yoke-0.8.3
+with derive zerofrom
+uses stable_deref_trait yoke_derive zerofrom
+crate zerovec 2021 vendor/zerovec-0.11.6
+with derive yoke
+uses yoke zerofrom zerovec_derive
+crate potential_utf 2021 vendor/potential_utf-0.1.5
+with zerovec
+uses zerovec
+crate utf8_iter 2021 vendor/utf8_iter-1.0.4
+crate icu_collections 2021 vendor/icu_collections-2.2.0
+uses displaydoc potential_utf utf8_iter yoke zerofrom zerovec
+crate icu_normalizer_data 2021 vendor/icu_normalizer_data-2.2.0
+crate litemap 2021 vendor/litemap-0.8.2
+crate tinystr 2021 vendor/tinystr-0.8.3
+with zerovec
+uses displaydoc zerovec
+crate writeable 2021 vendor/writeable-0.6.3
+crate icu_locale_core 2021 vendor/icu_locale_core-2.2.0
+with zerovec
+uses displaydoc litemap tinystr writeable zerovec
+crate zerotrie 2021 vendor/zerotrie-0.2.4
+with yoke zerofrom
+uses displaydoc yoke zerofrom
+crate icu_provider 2021 vendor/icu_provider-2.2.0
+with baked
+uses displaydoc icu_locale_core writeable yoke zerofrom zerotrie zerovec
+crate smallvec 2018 vendor/smallvec-1.15.2
+with const_generics write
+crate icu_normalizer 2021 vendor/icu_normalizer-2.2.0
+with compiled_data
+uses icu_collections icu_normalizer_data icu_provider smallvec zerovec
+crate icu_properties_data 2021 vendor/icu_properties_data-2.2.0
+crate icu_properties 2021 vendor/icu_properties-2.2.0
+with compiled_data
+uses icu_collections icu_locale_core icu_properties_data icu_provider zerotrie zerovec
+crate idna_adapter 2024 vendor/idna_adapter-1.2.2
+with compiled_data
+uses icu_normalizer icu_properties
+crate idna 2018 vendor/idna-1.1.0
+with alloc compiled_data std
+uses idna_adapter smallvec utf8_iter
+crate url 2018 vendor/url-2.5.8
+with default std
+uses form_urlencoded idna percent_encoding
+crate cargo_util_schemas 2024 src/tools/cargo/crates/cargo-util-schemas
+env CARGO_PKG_VERSION 0.15.0
+uses jiff semver serde serde_untagged serde_value thiserror toml unicode_ident url
+crate unicode_width 2021 vendor/unicode-width-0.2.2
+with cjk default
+crate annotate_snippets 2024 vendor/annotate-snippets-0.12.16
+with default simd std
+uses anstyle memchr unicode_width
+crate anstyle_hyperlink 2021 vendor/anstyle-hyperlink-1.0.2
+with default file std
+uses libc percent_encoding
+crate supports_hyperlinks 2021 vendor/supports-hyperlinks-3.2.0
+crate supports_unicode 2018 vendor/supports-unicode-3.0.0
+crate cargo_util_terminal 2024 src/tools/cargo/crates/cargo-util-terminal
+env CARGO_PKG_VERSION 0.1.3
+uses annotate_snippets anstream anstyle anstyle_hyperlink anstyle_progress anyhow cargo_util libc serde serde_json supports_hyperlinks
+uses supports_unicode
+crate clap_lex 2024 vendor/clap_lex-1.1.0
+crate strsim 2015 vendor/strsim-0.11.1
+crate terminal_size 2021 vendor/terminal_size-0.4.4
+uses rustix
+crate clap_builder 2024 vendor/clap_builder-4.6.0
+with color error-context help std suggestions unstable-ext usage wrap_help
+uses anstream anstyle clap_lex strsim terminal_size
+crate clap 2024 vendor/clap-4.6.1
+with color default error-context help std suggestions unstable-ext usage wrap_help
+uses clap_builder
+crate is_executable 2021 vendor/is_executable-1.0.6
+crate shlex 2015 vendor/shlex-1.3.0
+with default std
+crate clap_complete 2024 vendor/clap_complete-4.6.6
+with default unstable-dynamic
+uses clap clap_lex is_executable shlex
+crate color_print 2018 vendor/color-print-0.3.7
+uses color_print_proc_macro
+crate bytes 2021 vendor/bytes-1.12.0
+with default std
+crate http 2021 vendor/http-1.4.2
+with default std
+uses bytes itoa
+crate crates_io 2024 src/tools/cargo/crates/crates-io/lib.rs
+env CARGO_PKG_VERSION 0.41.3
+uses http percent_encoding serde serde_json thiserror url
+crate libnghttp2_sys 2015 vendor/libnghttp2-sys-0.1.13+1.68.1
+uses libc
+crate libz_sys 2018 vendor/libz-sys-1.1.29
+with libc
+uses libc
+crate openssl_sys 2021 vendor/openssl-sys-0.9.117
+cfg osslconf=OPENSSL_NO_ENGINE openssl ossl101 ossl102 ossl102f ossl102h ossl110 ossl110f ossl110g ossl110h ossl111 ossl111b ossl111c ossl111d ossl300
+cfg ossl320 ossl330 ossl340 ossl350 ossl400
+uses libc
+crate curl_sys 2018 vendor/curl-sys-0.4.90+curl-8.21.0/lib.rs
+with default http2 libnghttp2-sys openssl-sys ssl
+uses libc libnghttp2_sys libz_sys openssl_sys
+crate openssl_probe 2021 vendor/openssl-probe-0.1.6
+crate socket2 2021 vendor/socket2-0.6.4
+uses libc
+crate curl 2018 vendor/curl-0.4.50
+with default http2 openssl-probe openssl-sys ssl
+uses curl_sys libc openssl_probe openssl_sys socket2
+crate zlib_rs 2021 vendor/zlib-rs-0.6.4
+with c-allocator default rust-allocator std
+crate flate2 2018 vendor/flate2-1.1.9
+with any_impl any_zlib zlib-rs
+uses zlib_rs
+crate futures_core 2018 vendor/futures-core-0.3.32
+with alloc std
+crate futures_sink 2018 vendor/futures-sink-0.3.32
+with alloc std
+crate futures_channel 2018 vendor/futures-channel-0.3.32
+with alloc futures-sink sink std
+uses futures_core futures_sink
+crate futures_task 2018 vendor/futures-task-0.3.32
+with alloc std
+crate futures_io 2018 vendor/futures-io-0.3.32
+with std
+crate slab 2018 vendor/slab-0.4.12
+with std
+crate futures_util 2018 vendor/futures-util-0.3.32
+with alloc async-await async-await-macro channel futures-channel futures-io futures-macro futures-sink io memchr sink slab std
+uses futures_channel futures_core futures_io futures_macro futures_sink futures_task memchr pin_project_lite slab
+crate futures_executor 2018 vendor/futures-executor-0.3.32
+with std
+uses futures_core futures_task futures_util
+crate futures 2018 vendor/futures-0.3.32
+with alloc async-await executor futures-executor std
+uses futures_channel futures_core futures_executor futures_io futures_sink futures_task futures_util
+crate futures_timer 2018 vendor/futures-timer-3.0.4
+crate libssh2_sys 2015 vendor/libssh2-sys-0.3.4/lib.rs
+uses libc libz_sys openssl_sys
+crate libgit2_sys 2021 vendor/libgit2-sys-0.18.7+1.9.6/lib.rs
+with https libssh2-sys openssl-sys ssh
+uses libc libssh2_sys libz_sys openssl_sys
+crate git2 2021 vendor/git2-0.21.0
+with cred default https openssl-probe openssl-sys ssh
+uses bitflags libc libgit2_sys log openssl_probe openssl_sys url
+crate git2_curl 2021 vendor/git2-curl-0.22.0
+uses curl git2 log url
+crate gix_error 2024 vendor/gix-error-0.2.4
+uses bstr
+crate gix_date 2024 vendor/gix-date-0.15.5
+uses bstr gix_error itoa jiff
+crate gix_actor 2024 vendor/gix-actor-0.41.1
+uses bstr gix_date gix_error
+crate crc32fast 2021 vendor/crc32fast-1.5.0
+with default std
+cfg stable_arm_crc32_intrinsics
+uses cfg_if
+crate crossbeam_channel 2021 vendor/crossbeam-channel-0.5.15
+with default std
+uses crossbeam_utils
+crate gix_trace 2024 vendor/gix-trace-0.1.20
+with default
+crate gix_validate 2024 vendor/gix-validate-0.11.2
+uses bstr
+crate gix_path 2024 vendor/gix-path-0.12.1
+uses bstr gix_trace gix_validate thiserror
+crate tinyvec_macros 2018 vendor/tinyvec_macros-0.1.1
+uses proc_macro
+crate tinyvec 2018 vendor/tinyvec-1.11.0
+with alloc default tinyvec_macros
+uses tinyvec_macros
+crate unicode_normalization 2018 vendor/unicode-normalization-0.1.25
+uses tinyvec
+crate gix_utils 2024 vendor/gix-utils-0.3.3
+with bstr
+uses bstr fastrand unicode_normalization
+crate scopeguard 2015 vendor/scopeguard-1.2.0
+crate lock_api 2021 vendor/lock_api-0.4.14
+with atomic_usize default
+uses scopeguard
+crate parking_lot_core 2021 vendor/parking_lot_core-0.9.12
+uses cfg_if libc smallvec
+crate parking_lot 2021 vendor/parking_lot-0.12.5
+with default
+uses lock_api parking_lot_core
+crate prodash 2021 vendor/prodash-31.0.0
+with default parking_lot progress-tree
+uses parking_lot
+crate gix_features 2024 vendor/gix-features-0.48.1
+with crc32 default fs-read-dir io-pipe once_cell parallel prodash progress walkdir zlib
+uses bytes crc32fast crossbeam_channel gix_path gix_trace gix_utils libc once_cell parking_lot prodash thiserror walkdir zlib_rs
+crate gix_glob 2024 vendor/gix-glob-0.26.1
+uses bitflags bstr gix_features gix_path
+crate gix_quote 2024 vendor/gix-quote-0.7.2
+uses bstr gix_error gix_utils
+crate static_assertions 2015 vendor/static_assertions-1.1.0
+crate kstring 2021 vendor/kstring-2.0.2
+with default std unsafe
+uses static_assertions
+crate unicode_bom 2018 vendor/unicode-bom-2.0.3
+crate gix_attributes 2024 vendor/gix-attributes-0.33.2
+uses bstr gix_glob gix_path gix_quote gix_trace kstring smallvec thiserror unicode_bom proc_macro
+crate shell_words 2015 vendor/shell-words-1.1.1
+with default std
+crate gix_command 2024 vendor/gix-command-0.9.1
+uses bstr gix_path gix_quote gix_trace shell_words
+crate gix_chunk 2024 vendor/gix-chunk-0.7.2
+uses gix_error
+crate byteorder 2021 vendor/byteorder-1.5.0
+crate hash32 2015 vendor/hash32-0.3.1
+uses byteorder
+crate heapless 2021 vendor/heapless-0.8.0
+uses hash32 stable_deref_trait
+crate faster_hex 2018 vendor/faster-hex-0.10.0
+with alloc std
+uses heapless
+crate generic_array 2015 vendor/generic-array-0.14.9
+with more_lengths
+cfg relaxed_coherence ga_is_deprecated
+uses typenum
+crate block_buffer=block_buffer_2 2018 vendor/block-buffer-0.10.4
+uses generic_array
+crate crypto_common=crypto_common_2 2018 vendor/crypto-common-0.1.6
+uses generic_array typenum
+crate digest=digest_2 2018 vendor/digest-0.10.7
+with block-buffer core-api default
+uses block_buffer=block_buffer_2 crypto_common=crypto_common_2
+crate cpufeatures=cpufeatures_2 2018 vendor/cpufeatures-0.2.17
+crate sha1=sha1_1 2018 vendor/sha1-0.10.6
+with compress
+uses cfg_if cpufeatures=cpufeatures_2 digest=digest_2
+crate sha1_checked 2021 vendor/sha1-checked-0.10.0
+uses digest=digest_2 sha1=sha1_1
+crate gix_hash 2024 vendor/gix-hash-0.25.1
+with default sha1
+uses faster_hex gix_features sha1_checked thiserror
+crate memmap2 2021 vendor/memmap2-0.9.11
+uses libc
+crate nonempty 2021 vendor/nonempty-0.12.0
+with default std
+crate gix_commitgraph 2024 vendor/gix-commitgraph-0.37.1
+uses bstr gix_chunk gix_error gix_hash memmap2 nonempty
+crate gix_config_value 2024 vendor/gix-config-value-0.18.1
+uses bitflags bstr gix_path libc thiserror
+crate gix_fs 2024 vendor/gix-fs-0.21.2
+uses bstr fastrand gix_features gix_path gix_utils thiserror
+crate hashbrown=hashbrown_2 2021 vendor/hashbrown-0.14.5
+with raw
+crate dashmap 2018 vendor/dashmap-6.2.1
+uses cfg_if crossbeam_utils hashbrown=hashbrown_2 lock_api once_cell parking_lot_core
+crate gix_tempfile 2024 vendor/gix-tempfile-23.0.2
+with default hp-hashmap
+uses dashmap gix_fs libc parking_lot tempfile
+crate gix_lock 2024 vendor/gix-lock-23.0.1
+uses gix_tempfile gix_utils thiserror
+crate gix_hashtable 2024 vendor/gix-hashtable-0.15.2
+uses gix_hash hashbrown=hashbrown_1 parking_lot
+crate gix_object 2024 vendor/gix-object-0.62.0
+uses bstr gix_actor gix_date gix_features gix_hash gix_hashtable gix_utils gix_validate itoa smallvec thiserror
+crate gix_ref 2024 vendor/gix-ref-0.65.0
+uses gix_actor gix_features gix_fs gix_hash gix_lock gix_object gix_path gix_tempfile gix_utils gix_validate memmap2 thiserror
+crate gix_sec 2024 vendor/gix-sec-0.14.1
+uses bitflags libc
+crate gix_config 2024 vendor/gix-config-0.58.0
+uses bstr gix_config_value gix_features gix_glob gix_path gix_ref gix_sec smallvec thiserror unicode_bom
+crate gix_prompt 2024 vendor/gix-prompt-0.15.1
+uses gix_command gix_config_value parking_lot rustix thiserror
+crate gix_url 2024 vendor/gix-url-0.36.1
+uses bstr gix_path percent_encoding thiserror
+crate gix_credentials 2024 vendor/gix-credentials-0.38.1
+uses bstr gix_command gix_config_value gix_date gix_path gix_prompt gix_sec gix_trace gix_url thiserror
+crate encoding_rs 2018 vendor/encoding_rs-0.8.35
+with alloc default
+uses cfg_if
+crate gix_packetline 2024 vendor/gix-packetline-0.21.5
+with blocking-io default
+uses bstr faster_hex gix_trace thiserror
+crate gix_filter 2024 vendor/gix-filter-0.32.0
+uses bstr encoding_rs gix_attributes gix_command gix_hash gix_object gix_packetline gix_path gix_quote gix_trace gix_utils smallvec thiserror
+crate gix_imara_diff 2024 vendor/gix-imara-diff-0.2.3
+with default
+uses bstr hashbrown=hashbrown_1
+crate fnv 2015 vendor/fnv-1.0.7/lib.rs
+with default std
+crate gix_bitmap 2024 vendor/gix-bitmap-0.3.2
+uses gix_error
+crate gix_revwalk 2024 vendor/gix-revwalk-0.33.0
+uses gix_commitgraph gix_date gix_error gix_hash gix_hashtable gix_object smallvec thiserror
+crate gix_traverse 2024 vendor/gix-traverse-0.59.0
+uses bitflags gix_commitgraph gix_date gix_hash gix_hashtable gix_object gix_revwalk smallvec thiserror
+crate gix_index 2024 vendor/gix-index-0.53.0
+uses bitflags bstr filetime fnv gix_bitmap gix_features gix_fs gix_hash gix_lock gix_object gix_traverse gix_utils gix_validate hashbrown=hashbrown_1
+uses itoa libc memmap2 rustix smallvec thiserror
+crate gix_pathspec 2024 vendor/gix-pathspec-0.18.1
+uses bitflags bstr gix_attributes gix_config_value gix_glob gix_path thiserror
+crate gix_ignore 2024 vendor/gix-ignore-0.21.1
+uses bstr gix_glob gix_path gix_trace unicode_bom
+crate gix_worktree 2024 vendor/gix-worktree-0.54.0
+with attributes
+uses bstr gix_attributes gix_fs gix_glob gix_hash gix_ignore gix_index gix_object gix_path gix_validate
+crate gix_diff 2024 vendor/gix-diff-0.65.0
+with blob index
+uses bstr gix_attributes gix_command gix_filter gix_fs gix_hash imara_diff=gix_imara_diff gix_index gix_object gix_path gix_pathspec gix_tempfile
+uses gix_trace gix_traverse gix_worktree thiserror
+crate gix_discover 2024 vendor/gix-discover-0.53.0
+uses bstr gix_fs gix_path gix_ref gix_sec thiserror
+crate gix_dir 2024 vendor/gix-dir-0.27.0
+uses bstr gix_discover gix_fs gix_ignore gix_index gix_object gix_path gix_pathspec gix_trace gix_utils gix_worktree thiserror
+crate gix_negotiate 2024 vendor/gix-negotiate-0.33.0
+uses bitflags gix_commitgraph gix_date gix_hash gix_object gix_revwalk
+crate arc_swap 2018 vendor/arc-swap-1.9.2
+uses rustversion
+crate hashbrown=hashbrown_3 2021 vendor/hashbrown-0.16.1
+with allocator-api2 default default-hasher equivalent inline-more raw-entry
+uses allocator_api2 equivalent foldhash
+crate clru 2024 vendor/clru-0.6.3
+uses hashbrown=hashbrown_3
+crate gix_pack 2024 vendor/gix-pack-0.72.0
+with object-cache-dynamic sha1 streaming-input
+uses clru gix_chunk gix_error gix_features gix_hash gix_hashtable gix_object gix_path gix_tempfile memmap2 parking_lot smallvec thiserror
+crate gix_odb 2024 vendor/gix-odb-0.82.0
+uses arc_swap gix_features gix_fs gix_hash gix_hashtable gix_object gix_pack gix_path gix_quote memmap2 parking_lot tempfile thiserror
+crate gix_revision 2024 vendor/gix-revision-0.47.0
+uses bstr gix_commitgraph gix_date gix_error gix_hash gix_object gix_revwalk nonempty
+crate gix_refspec 2024 vendor/gix-refspec-0.43.0
+uses bstr gix_error gix_glob gix_hash gix_revision gix_validate smallvec thiserror
+crate gix_shallow 2024 vendor/gix-shallow-0.12.1
+uses bstr gix_hash gix_lock nonempty thiserror
+crate base64=base64_2 2018 vendor/base64-0.22.1
+with alloc default std
+crate gix_transport 2024 vendor/gix-transport-0.57.2
+with base64 blocking-client curl default gix-credentials http-client http-client-curl
+uses base64=base64_2 bstr curl gix_command gix_credentials gix_features gix_packetline gix_quote gix_sec gix_url thiserror
+crate gix_protocol 2024 vendor/gix-protocol-0.63.0
+with blocking-client fetch handshake
+uses bstr gix_credentials gix_date gix_features gix_hash gix_lock gix_negotiate gix_object gix_ref gix_refspec gix_revwalk gix_shallow gix_trace
+uses gix_transport gix_utils maybe_async nonempty thiserror
+crate gix_status 2024 vendor/gix-status-0.32.0
+with worktree-rewrites
+uses bstr filetime gix_diff gix_dir gix_features gix_filter gix_fs gix_hash gix_index gix_object gix_path gix_pathspec gix_worktree thiserror
+crate gix_submodule 2024 vendor/gix-submodule-0.32.0
+uses bstr gix_config gix_path gix_pathspec gix_refspec gix_url thiserror
+crate gix 2024 vendor/gix-0.85.0
+with attributes blob-diff blocking-http-transport-curl blocking-network-client command credentials dirwalk excludes gix-status index parallel prodash
+with progress-tree sha1 status
+uses gix_actor gix_attributes gix_command gix_commitgraph gix_config gix_credentials gix_date gix_diff gix_dir gix_discover gix_error gix_features
+uses gix_filter gix_fs gix_glob gix_hash gix_hashtable gix_ignore gix_index gix_lock gix_negotiate gix_object gix_odb gix_pack gix_path gix_pathspec
+uses gix_prompt gix_protocol gix_ref gix_refspec gix_revision gix_revwalk gix_sec gix_shallow gix_status gix_submodule gix_tempfile gix_trace
+uses gix_transport gix_traverse gix_url gix_utils gix_validate gix_worktree nonempty prodash smallvec thiserror
+crate glob 2015 vendor/glob-0.3.3
+crate heck 2021 vendor/heck-0.5.0
+crate hmac 2024 vendor/hmac-0.13.0
+uses digest=digest_1
+crate home 2024 vendor/home-0.5.12
+crate http_auth 2018 vendor/http-auth-0.1.10
+uses memchr
+crate bitmaps 2018 vendor/bitmaps-2.1.0
+with default std
+uses typenum
+crate rand_core=rand_core_2 2018 vendor/rand_core-0.6.4
+crate rand_xoshiro 2018 vendor/rand_xoshiro-0.6.0
+uses rand_core=rand_core_2
+crate sized_chunks 2018 vendor/sized-chunks-0.6.5
+with default std
+uses bitmaps typenum
+crate im_rc 2018 vendor/im-rc-15.1.0
+uses bitmaps rand_core=rand_core_2 rand_xoshiro sized_chunks typenum
+crate either 2021 vendor/either-1.16.0
+with std use_std
+crate itertools 2018 vendor/itertools-0.15.0
+with default use_alloc use_std
+uses either
+crate opener 2021 vendor/opener-0.8.5
+uses bstr
+crate nix 2021 vendor/nix-0.31.3
+with default feature
+cfg linux linux_android
+uses bitflags cfg_if libc
+crate os_info 2018 vendor/os_info-3.15.0
+uses log nix
+crate pathdiff 2018 vendor/pathdiff-0.2.3
+crate chacha20 2024 vendor/chacha20-0.10.1
+with rng
+uses cfg_if cpufeatures=cpufeatures_1 rand_core=rand_core_1
+crate rand 2024 vendor/rand-0.10.1
+with alloc default std std_rng sys_rng thread_rng
+uses chacha20 getrandom rand_core=rand_core_1
+crate regex 2021 vendor/regex-1.12.4
+with default perf perf-backtrack perf-cache perf-dfa perf-inline perf-literal perf-onepass std unicode unicode-age unicode-bool unicode-case
+with unicode-gencat unicode-perl unicode-script unicode-segment
+uses aho_corasick memchr regex_automata regex_syntax
+crate fallible_iterator 2018 vendor/fallible-iterator-0.3.0
+with alloc default
+crate fallible_streaming_iterator 2015 vendor/fallible-streaming-iterator-0.1.9
+crate hashlink 2024 vendor/hashlink-0.12.0
+uses hashbrown=hashbrown_1
+crate libsqlite3_sys 2021 vendor/libsqlite3-sys-0.38.1
+with bundled bundled_bindings cc default min_sqlite_version_3_34_1 pkg-config vcpkg
+env OUT_DIR /out/libsqlite3_sys
+crate rusqlite 2021 vendor/rusqlite-0.40.1
+with bundled cache default fallible_uint ffi-sqlite-wasm-rs hashlink modern_sqlite
+uses bitflags fallible_iterator fallible_streaming_iterator hashlink libsqlite3_sys smallvec
+crate rustc_hash 2021 vendor/rustc-hash-2.1.2
+with default std
+crate rustc_stable_hash 2021 vendor/rustc-stable-hash-0.1.2
+crate rustfix 2024 src/tools/cargo/crates/rustfix
+env CARGO_PKG_VERSION 0.9.8
+uses serde serde_json thiserror
+crate serde_ignored 2018 vendor/serde_ignored-0.1.14
+uses serde_core
+crate sha1=sha1_2 2024 vendor/sha1-0.11.0
+with alloc default oid
+uses cfg_if cpufeatures=cpufeatures_1 digest=digest_1
+crate tar 2021 vendor/tar-0.4.46
+uses filetime libc
+crate toml_edit 2024 vendor/toml_edit-0.25.12+spec-1.1.0
+with default display parse serde
+uses indexmap serde_core serde_spanned toml_datetime toml_parser toml_writer winnow
+crate matchers 2018 vendor/matchers-0.2.0
+uses regex_automata
+crate nu_ansi_term 2021 vendor/nu-ansi-term-0.50.3
+with default std
+crate lazy_static 2015 vendor/lazy_static-1.5.0
+crate sharded_slab 2018 vendor/sharded-slab-0.1.7
+uses lazy_static
+crate thread_local 2021 vendor/thread_local-1.1.9
+uses cfg_if
+crate tracing_log 2018 vendor/tracing-log-0.2.0
+with log-tracer std
+uses log once_cell tracing_core
+crate tracing_subscriber 2018 vendor/tracing-subscriber-0.3.23
+with alloc ansi default env-filter fmt matchers nu-ansi-term once_cell registry sharded-slab smallvec std thread_local tracing tracing-log
+uses matchers nu_ansi_term once_cell regex_automata sharded_slab smallvec thread_local tracing tracing_core tracing_log
+crate tracing_chrome 2018 vendor/tracing-chrome-0.7.2
+uses serde_json tracing_core tracing_subscriber
+crate unicase 2018 vendor/unicase-2.9.0
+crate cargo 2024 src/tools/cargo
+with default http-transport-curl
+env RUST_HOST_TARGET x86_64-unknown-linux-gnu
+env CARGO_PKG_VERSION 0.101.0
 env OUT_DIR /out/cargo
-env CARGO_PKG_VERSION_MAJOR 0
-env CARGO_PKG_VERSION_MINOR 55
-env CARGO_PKG_VERSION_PATCH 0
-env CARGO_PKG_VERSION_PRE 
-extern core core
-extern alloc alloc
-extern std std
-extern anyhow anyhow
-extern atty atty
-extern bytesize bytesize
-extern cargo_platform cargo_platform
-extern cargo_util cargo_util
-extern clap clap
-extern crates_io crates_io
-extern crossbeam_utils crossbeam_utils
-extern curl curl
-extern curl_sys curl_sys
-extern env_logger env_logger
-extern filetime filetime
-extern flate2 flate2
-extern git2 git2
-extern git2_curl git2_curl
-extern glob glob
-extern hex hex
-extern home home
-extern humantime humantime
-extern ignore ignore
-extern im_rc im_rc
-extern itertools itertools
-extern jobserver jobserver
-extern lazy_static lazy_static
-extern lazycell lazycell
-extern libc libc_0_2_93
-extern libgit2_sys libgit2_sys
-extern log log
-extern memchr memchr
-extern num_cpus num_cpus
-extern opener opener
-extern percent_encoding percent_encoding
-extern rand rand
-extern rustc_workspace_hack rustc_workspace_hack
-extern rustfix rustfix
-extern semver semver
-extern serde serde
-extern serde_ignored serde_ignored
-extern serde_json serde_json
-extern shell_escape shell_escape
-extern strip_ansi_escapes strip_ansi_escapes
-extern tar tar
-extern tempfile tempfile
-extern termcolor termcolor
-extern toml toml
-extern unicode_width unicode_width
-extern unicode_xid unicode_xid
-extern url url
-extern walkdir walkdir
-env CARGO_PKG_VERSION 0.55.0
-env CARGO_PKG_NAME cargo
-crate main main 2018 src/tools/cargo/src/bin/cargo/main.rs
-extern core core
-extern alloc alloc
-extern std std
-extern anyhow anyhow
-extern atty atty
-extern bytesize bytesize
-extern cargo cargo
-extern cargo_platform cargo_platform
-extern cargo_util cargo_util
-extern clap clap
-extern crates_io crates_io
-extern crossbeam_utils crossbeam_utils
-extern curl curl
-extern curl_sys curl_sys
-extern env_logger env_logger
-extern filetime filetime
-extern flate2 flate2
-extern git2 git2
-extern git2_curl git2_curl
-extern glob glob
-extern hex hex
-extern home home
-extern humantime humantime
-extern ignore ignore
-extern im_rc im_rc
-extern itertools itertools
-extern jobserver jobserver
-extern lazy_static lazy_static
-extern lazycell lazycell
-extern libc libc_0_2_93
-extern libgit2_sys libgit2_sys
-extern log log
-extern memchr memchr
-extern num_cpus num_cpus
-extern opener opener
-extern percent_encoding percent_encoding
-extern rand rand
-extern rustc_workspace_hack rustc_workspace_hack
-extern rustfix rustfix
-extern semver semver
-extern serde serde
-extern serde_ignored serde_ignored
-extern serde_json serde_json
-extern shell_escape shell_escape
-extern strip_ansi_escapes strip_ansi_escapes
-extern tar tar
-extern tempfile tempfile
-extern termcolor termcolor
-extern toml toml
-extern unicode_width unicode_width
-extern unicode_xid unicode_xid
-extern url url
-extern walkdir walkdir
+uses anstream anstyle anstyle_progress anyhow async_trait base64=base64_1 blake3 cargo_credential cargo_credential_libsecret cargo_platform cargo_util
+uses cargo_util_schemas cargo_util_terminal clap clap_complete color_print crates_io curl curl_sys filetime flate2 futures futures_timer git2
+uses git2_curl gix glob heck hex hmac home http http_auth ignore im_rc indexmap itertools jiff jobserver libc libgit2_sys memchr opener os_info
+uses pathdiff portable_atomic rand regex rusqlite rustc_hash rustc_stable_hash rustfix same_file semver serde serde_untagged serde_ignored serde_json
+uses sha1=sha1_2 shell_escape tar tempfile thiserror time toml toml_edit toml_parser toml_writer tracing tracing_chrome tracing_subscriber unicase
+uses unicode_ident unicode_width url walkdir winnow
+crate main 2024 src/tools/cargo/src/bin/cargo/main.rs
+with default http-transport-curl
+env RUST_HOST_TARGET x86_64-unknown-linux-gnu
+env CARGO_PKG_VERSION 0.101.0
 env OUT_DIR /out/cargo
+uses anstream anstyle anstyle_progress anyhow async_trait base64=base64_1 blake3 cargo cargo_credential cargo_credential_libsecret
+uses cargo_platform cargo_util cargo_util_schemas cargo_util_terminal clap clap_complete color_print crates_io curl curl_sys filetime flate2 futures
+uses futures_timer git2 git2_curl gix glob heck hex hmac home http http_auth ignore im_rc indexmap itertools jiff jobserver libc libgit2_sys memchr
+uses opener os_info pathdiff portable_atomic rand regex rusqlite rustc_hash rustc_stable_hash rustfix same_file semver serde serde_untagged
+uses serde_ignored serde_json sha1=sha1_2 shell_escape tar tempfile thiserror time toml toml_edit toml_parser toml_writer tracing tracing_chrome
+uses tracing_subscriber unicase unicode_ident unicode_width url walkdir winnow
+links network absent

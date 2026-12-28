@@ -1,0 +1,7 @@
+name=/tmp/some/long/folder/for/this/test/libtwo_with_a_longer_name-1.so
+name=/tmp/some/long/folder/for/this/test/libtwo_with_a_longer_name-1.so
+["name=/tmp/some/long/folder/for/this/test/libone-0.rlib", "none", "name=/tmp/some/long/folder/for/this/test/libtwo_with_a_longer_name-1.so"]
+/tmp/some/long/folder/for/this/test/libone-0.rlib
+"/bin/echo" "--extern" "name=/tmp/some/long/folder/for/this/test/libone-0.rlib"
+"/bin/echo" "--extern" "x"
+"/bin/echo" "--extern" "name=/tmp/some/long/folder/for/this/test/libtwo_with_a_longer_name-1.so"

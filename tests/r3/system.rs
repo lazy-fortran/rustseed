@@ -101,7 +101,7 @@ fn files() -> std::io::Result<()> {
 }
 
 fn programs() -> std::io::Result<()> {
-    env::set_var("R3_TEST", "set");
+    unsafe { env::set_var("R3_TEST", "set") };
     let out = process::Command::new("sh").arg("-c").arg("echo $R3_TEST $OTHER; cat; exit 3").env("OTHER", "too").stdin(process::Stdio::piped()).stdout(process::Stdio::piped()).spawn().and_then(|mut child| {
         child.stdin.take().unwrap().write_all(b"from the parent")?;
         child.wait_with_output()
@@ -130,18 +130,12 @@ fn long_numbers() {
     println!("{} {} {}", -5.5f64 as u128, f64::NAN as i128, a as u64 as i8);
 }
 
-// The method max of 1.54 gives another result for NaN with Cranelift, a mistake that later versions do not have
-extern "C" {
-    fn fmax(a: f64, b: f64) -> f64;
-    fn fmin(a: f64, b: f64) -> f64;
-}
-
 fn real_numbers() {
     let numbers = [0.0f64, -0.0, 0.5, 1.5, 2.5, -2.5, 3.7, -3.7, 1e10, 1e300, 255.9, 256.0, 65536.5, 4294967296.5, 9.3e18, 1.9e19, -1e40, f64::NAN, f64::INFINITY];
     for x in numbers.iter() {
         println!("{:e} {:e} {:e} {:e} {:e}", x.floor(), x.ceil(), x.round(), x.trunc(), x % 1.7);
         println!("{} {} {} {} {} {} {} {}", *x as u8, *x as i8, *x as u16, *x as i16, *x as u32, *x as i32, *x as u64, *x as i64);
-        println!("{} {:e} {:e} {:e}", *x as f32, x.abs().sqrt(), unsafe { fmax(*x, 1.0) }, unsafe { fmin(*x, 1.0) });
+        println!("{} {:e} {:e} {:e}", *x as f32, x.abs().sqrt(), x.max(1.0), x.min(1.0));
         println!("{} {} {} {} {}", *x < 1.5, *x <= 1.5, *x > 1.5, *x == 2.5, *x != *x);
     }
     println!("{} {} {}", 2f64.max(3.0), 2f64.min(3.0), 7f32.max(-7.0));
@@ -209,7 +203,7 @@ fn blocks() {
 
 // Parts of a date in the order of C, from the second to the day of the year
 fn dates() {
-    extern "C" {
+    unsafe extern "C" {
         fn gmtime_r(time: *const i64, to: *mut [i32; 14]) -> *mut [i32; 14];
         fn timegm(date: *mut [i32; 14]) -> i64;
     }

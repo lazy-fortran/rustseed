@@ -1,5 +1,2 @@
-crate main main 2018 vendor/target-lexicon/build.rs
-cfg feature=default
-extern core core
-extern alloc alloc
-extern std std
+crate main 2018 vendor/target-lexicon-0.13.5/build.rs
+with default

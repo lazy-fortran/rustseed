@@ -1,0 +1,8 @@
+# What rustc itself says about the computer, and r3, with which the crate system leaves some functions to the assembly of the processor
+cfg unix target_os=linux target_family=unix target_arch=x86_64 target_endian=little target_pointer_width=64 target_env=gnu target_vendor=unknown
+cfg target_has_atomic target_has_atomic=8 target_has_atomic=16 target_has_atomic=32 target_has_atomic=64 target_has_atomic=ptr
+cfg target_has_atomic_load_store=8 target_has_atomic_load_store=16 target_has_atomic_load_store=32 target_has_atomic_load_store=64
+cfg target_has_atomic_load_store=ptr target_has_atomic_load_store target_has_threads target_object_format=elf target_abi=
+cfg target_has_atomic_primitive_alignment=8 target_has_atomic_primitive_alignment=16 target_has_atomic_primitive_alignment=32
+cfg target_has_atomic_primitive_alignment=64 target_has_atomic_primitive_alignment=ptr panic=abort
+cfg r3

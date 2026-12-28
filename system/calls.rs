@@ -56,6 +56,8 @@ pub fn common(number: usize, [a, b, c, d, e, f]: [usize; 6], time: &mut [usize; 
         79 => 17,   // getcwd
         80 => 49,   // chdir
         91 => 52,   // fchmod
+        93 => 55,   // fchown
+        95 => 166,  // umask
         137 => 43,  // statfs
         138 => 44,  // fstatfs
         161 => 51,  // chroot

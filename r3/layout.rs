@@ -420,17 +420,6 @@ fn repr_number(d: usize, word: &[u8]) -> usize {
     most
 }
 
-// The number in an attribute as name(5), or none
-fn attribute_number(d: usize, name: &[u8]) -> usize {
-    let t = attribute(d, name);
-    if t == 0 {
-        return NO_NUMBER;
-    }
-    L_LOW.at(K_VALUE.at(t + 1))
-}
-
-const NO_NUMBER: usize = 1 << 63;
-
 fn lay_out_struct(t: usize) {
     let d = first_of(t);
     let types = field_types(t, 0);
@@ -452,38 +441,6 @@ fn lay_out_struct(t: usize) {
     }
     let last_stays = D_LAST.at(d) != 0 && !has_size(type_of(D_LAST.at(d)));
     lay_out_fields(t, types, way, last_stays, most, least);
-    if attribute_word(d, b"repr", b"no_niche") != 0 {
-        Z_FREE_COUNT.put(t, 0);
-    }
-    // #[rustc_layout_scalar_valid_range_...]
-    let start = attribute_number(d, b"rustc_layout_scalar_valid_range_start");
-    let end = attribute_number(d, b"rustc_layout_scalar_valid_range_end");
-    if start != NO_NUMBER || end != NO_NUMBER {
-        let mut i = 0;
-        while size_of(list_at(types, i)) == 0 {
-            i += 1;
-        }
-        let mut width = size_of(list_at(types, i));
-        if width > 8 {
-            width = 8;
-        }
-        Z_FREE_AT.put(t, field_place(t, 0, i));
-        Z_FREE_WIDTH.put(t, width as u8);
-        if end == NO_NUMBER || end == greatest(width) {
-            Z_FREE_FIRST.put(t, 0);
-            Z_FREE_COUNT.put(t, start);
-        } else {
-            let mut free = greatest(width) - end;
-            if start != NO_NUMBER {
-                free += start;
-            }
-            Z_FREE_FIRST.put(t, end + 1);
-            Z_FREE_COUNT.put(t, free);
-        }
-        if size_of(list_at(types, i)) > 8 && kind_of(list_at(types, i)) != Y_POINTER {
-            Z_FREE_COUNT.put(t, 0);
-        }
-    }
 }
 
 pub fn greatest(width: usize) -> usize {

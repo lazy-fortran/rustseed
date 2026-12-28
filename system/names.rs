@@ -18,10 +18,10 @@ names! {
         __res_init freeaddrinfo gai_strerror getaddrinfo
     }
     files {
-        access chdir chmod chown close closedir dirfd dup dup2 fchmod fchmodat fcntl fdatasync fdopendir flock fstat fstat64 fstatat64 fstatfs
-        fsync ftruncate ftruncate64 futimes getcwd ioctl isatty lchown link linkat lseek lseek64 lstat64 lutimes mkdir mkdirat mkfifo open open64 openat openat64 opendir
+        access chdir chmod chown close closedir dirfd dup dup2 fchmod fchmodat fchown fcntl fdatasync fdopendir flock fstat fstat64 fstatat64 fstatfs
+        fsync ftruncate ftruncate64 futimens futimes getcwd ioctl isatty lchown link linkat lseek lseek64 lstat64 lutimes mkdir mkdirat mkfifo open open64 openat openat64 opendir
         pipe pipe2 poll pread pread64 puts pwrite pwrite64 read readdir64 readdir64_r readlink readv realpath rename renameat rmdir sendfile sendfile64 splice stat64
-        statfs statx symlink unlink unlinkat utimensat utimes write writev
+        statfs statx symlink umask unlink unlinkat utimensat utimes write writev
     }
     loading {
         __tls_get_addr dl_iterate_phdr dladdr dlclose dlerror dlopen dlsym
@@ -39,7 +39,7 @@ names! {
     }
     process {
         _exit atexit chroot clock_gettime clock_nanosleep execve execvp exit fork getauxval getegid getenv geteuid getgid getpid getppid getpwuid_r getrandom
-        getrlimit getrusage gettimeofday getuid gnu_get_libc_version nanosleep posix_spawn_file_actions_adddup2 posix_spawn_file_actions_destroy
+        getrlimit getrusage gethostname getpwnam gettimeofday getuid gnu_get_libc_version nanosleep posix_spawn_file_actions_adddup2 posix_spawn_file_actions_destroy
         posix_spawn_file_actions_init posix_spawnattr_destroy posix_spawnattr_init posix_spawnattr_setflags posix_spawnattr_setpgroup
         posix_spawnattr_setsigdefault posix_spawnattr_setsigmask posix_spawnp prctl sched_getaffinity sched_setaffinity setenv
         setgid setgroups setpgid setpriority setrlimit setsid setuid sleep syscall sysconf uname unsetenv usleep waitid waitpid
@@ -65,6 +65,7 @@ names! {
         pthread_mutex_init pthread_mutex_lock pthread_mutex_trylock pthread_mutex_unlock pthread_mutexattr_destroy
         pthread_mutexattr_init pthread_mutexattr_settype pthread_rwlock_destroy pthread_rwlock_init pthread_rwlock_rdlock
         pthread_rwlock_tryrdlock pthread_rwlock_trywrlock pthread_rwlock_unlock pthread_rwlock_wrlock pthread_self
+        sem_init sem_post sem_wait
         pthread_setname_np pthread_setspecific sched_yield
     }
     time {

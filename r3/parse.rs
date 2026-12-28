@@ -639,7 +639,6 @@ fn field_patterns() -> usize {
                 next();
                 pattern = read_pattern();
             } else {
-                let boxed = take_word(W_BOX);
                 let mut mode = 0;
                 if take_word(W_REF) {
                     mode = 1;
@@ -649,9 +648,6 @@ fn field_patterns() -> usize {
                 }
                 name = take_name();
                 pattern = new_node(P_BIND, name, mode, 0, name);
-                if boxed {
-                    pattern = new_node(P_BOX, pattern, 0, 0, name);
-                }
             }
             if attributes_allow(wanted) {
                 list = join(list, new_node(P_FIELD, name, pattern, 0, t));
@@ -713,10 +709,6 @@ pub fn read_pattern_part() -> usize {
             return range_pattern(from, t);
         }
         return new_node(P_LITERAL, from, 0, 0, t);
-    }
-    if take_word(W_BOX) {
-        let of = read_pattern_part();
-        return new_node(P_BOX, of, 0, 0, t);
     }
     if take_word(W_CONST) {
         let block = read_block();
@@ -1014,10 +1006,6 @@ pub fn unary() -> usize {
         let of = unary();
         return new_node(E_REFER, of, mutable, raw, t);
     }
-    if take_word(W_BOX) {
-        let of = unary();
-        return new_node(E_BOX, of, 0, 0, t);
-    }
     if is(HASH) {
         skip_attributes();
         return unary();
@@ -1026,10 +1014,22 @@ pub fn unary() -> usize {
     postfix(first)
 }
 
+// The attributes of an expression in a list. In what a macro makes of its $x:expr they are inside of a group
+fn element_attributes() -> usize {
+    let at = P.get();
+    if kind() == OPEN_GROUP && K_CONTEXT.at(at) == EXPRESSION_GROUP && K_KIND.at(at + 1) as usize == HASH {
+        P.set(at + 1);
+        let wanted = read_attributes(0);
+        P.set(at);
+        return wanted;
+    }
+    read_attributes(0)
+}
+
 pub fn expression_list(end: usize) -> usize {
     let mut list = 0;
     while !is(end) {
-        let wanted = read_attributes(0);
+        let wanted = element_attributes();
         let part = expression();
         if attributes_allow(wanted) {
             list = join(list, part);
@@ -1385,7 +1385,7 @@ pub fn primary() -> usize {
         let mut list = 0;
         let mut comma = false;
         while !is(CLOSE) {
-            let wanted = read_attributes(0);
+            let wanted = element_attributes();
             let part = expression();
             if attributes_allow(wanted) {
                 list = join(list, part);
@@ -1408,7 +1408,7 @@ pub fn primary() -> usize {
             next();
             return new_node(E_ARRAY, 0, 0, 0, t);
         }
-        let wanted = read_attributes(0);
+        let wanted = element_attributes();
         let first = expression();
         if take(SEMICOLON) {
             let times = expression();

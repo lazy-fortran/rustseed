@@ -120,7 +120,7 @@ fn main() {
     println!("{} {:?} {}", total::<Tri, Sq>(), TABLE, NAMES.join("-"));
     unsafe {
         COUNT += 3;
-        println!("{}", COUNT);
+        println!("{}", { COUNT });
     }
     let mut sum = 0;
     println!(
