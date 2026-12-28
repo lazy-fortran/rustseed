@@ -144,7 +144,9 @@ fn translate(all: &[Crate], n: usize, settings: &Settings) -> bool {
     command.arg(&own.path).args(&["--crate-name", &own.name, "--edition", &own.edition, "--cap-lints", "allow", "-o"]).arg(&output);
     command.args(&["--crate-type", if program { "bin" } else if own.macros { "proc-macro" } else { "rlib" }]);
     command.arg(format!("-Cmetadata={}", n)).arg("-L").arg(&settings.to).args(&settings.options);
-    command.arg(format!("--remap-path-prefix={}=.", settings.source.display())).arg(format!("--remap-path-prefix={}=out", settings.made));
+    // The last one that fits counts. So the results are the same in every folder
+    let here = std::env::current_dir().unwrap_or_else(|e| fail(&format!("the folder: {}", e)));
+    command.arg(format!("--remap-path-prefix={}=.", here.display())).arg(format!("--remap-path-prefix={}=.", settings.source.display())).arg(format!("--remap-path-prefix={}=out", settings.made));
     if !program {
         command.arg(format!("-Cextra-filename=-{}", n));
     }
