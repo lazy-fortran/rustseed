@@ -97,6 +97,7 @@ pub fn common(number: usize, [a, b, c, d, e, f]: [usize; 6], time: &mut [usize; 
         59 => 221,  // execve
         60 => 93,   // exit
         61 => 260,  // wait4
+        247 => 95,  // waitid
         62 => 129,  // kill
         109 => 154, // setpgid
         110 => 173, // getppid
@@ -113,6 +114,7 @@ pub fn common(number: usize, [a, b, c, d, e, f]: [usize; 6], time: &mut [usize; 
         234 => 131, // tgkill
         // The rest
         35 => 101,  // nanosleep
+        230 => 115, // clock_nanosleep
         63 => 160,  // uname
         96 => 169,  // gettimeofday
         98 => 165,  // getrusage

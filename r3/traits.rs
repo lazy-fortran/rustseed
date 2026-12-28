@@ -26,6 +26,11 @@ static T_DISCRIMINANT: Number = Number::new();
 static T_GENERATOR: Number = Number::new();
 static T_UNSIZE: Number = Number::new();
 static T_COERCE: Number = Number::new();
+static T_ANY_SIZE: Number = Number::new();
+static T_SIZE_AT_WORK: Number = Number::new();
+static T_ENDS: Number = Number::new();
+static T_AS_TUPLE: Number = Number::new();
+static T_FUNCTION_POINTER: Number = Number::new();
 
 pub fn start_traits() {
     T_SIZED.set(language(b"sized"));
@@ -39,6 +44,11 @@ pub fn start_traits() {
     T_GENERATOR.set(language(b"generator"));
     T_UNSIZE.set(language(b"unsize"));
     T_COERCE.set(language(b"coerce_unsized"));
+    T_ANY_SIZE.set(language(b"pointee_sized"));
+    T_SIZE_AT_WORK.set(language(b"meta_sized"));
+    T_ENDS.set(language(b"destruct"));
+    T_AS_TUPLE.set(language(b"tuple_trait"));
+    T_FUNCTION_POINTER.set(language(b"fn_ptr_trait"));
 }
 
 pub fn is_fn_trait(d: usize) -> bool {
@@ -309,7 +319,7 @@ pub fn holds_for(t: usize, of_trait: usize) -> usize {
 pub fn is_copy(t: usize) -> bool {
     let of = resolved(t);
     let k = kind_of(of);
-    if k <= LAST_SIMPLE && k != Y_STR || k == Y_POINTER || k == Y_ITEM || k == Y_FUNCTION || k == Y_REFER && second_of(of) == 0 {
+    if k <= LAST_SIMPLE && k != Y_STR || k == Y_POINTER || k == Y_LIMITED || k == Y_ITEM || k == Y_FUNCTION || k == Y_REFER && second_of(of) == 0 {
         return true;
     }
     if k == Y_REFER {
@@ -352,6 +362,13 @@ fn choose_by_language(of_trait: usize, of: usize, arguments: usize) -> usize {
         }
         return NOTHING;
     }
+    if of_trait == T_AS_TUPLE.get() || of_trait == T_FUNCTION_POINTER.get() {
+        let k = kind_of(of);
+        if of_trait == T_AS_TUPLE.get() && k == Y_TUPLE || of_trait == T_FUNCTION_POINTER.get() && k == Y_FUNCTION {
+            return BY_LANGUAGE;
+        }
+        return NOTHING;
+    }
     if is_auto(of_trait) || of_trait == T_POINTEE.get() || of_trait == T_DISCRIMINANT.get() {
         return BY_LANGUAGE;
     }
@@ -380,6 +397,28 @@ fn choose_by_language(of_trait: usize, of: usize, arguments: usize) -> usize {
     NOTHING
 }
 
+// dyn A to dyn B with a trait B above A
+fn goes_up(a: usize, b: usize) -> bool {
+    if first_of(a) == 0 {
+        return false;
+    }
+    let mut q = bounds_above(first_of(a));
+    while q > 1 {
+        if Q_TRAIT.at(q) == first_of(b) && Q_ITEM.at(q) == 0 {
+            let own = normal_list(put_in_list(Q_LIST.at(q), object_arguments(a, a)));
+            if !unify_lists(own, object_arguments(b, a)) {
+                return false;
+            }
+            for i in 0..object_items(b) {
+                require_item(object_item(b, i), item_arguments(b, i, a), object_value(b, i));
+            }
+            return true;
+        }
+        q = Q_NEXT.at(q);
+    }
+    false
+}
+
 // T: Unsize<U>
 pub fn can_unsize(from: usize, to: usize) -> bool {
     let a = shallow(from);
@@ -391,8 +430,11 @@ pub fn can_unsize(from: usize, to: usize) -> bool {
     }
     if l == Y_OBJECT {
         if k == Y_OBJECT {
+            if first_of(b) == 0 {
+                return true; // only auto traits, which are not checked
+            }
             if first_of(a) != first_of(b) {
-                return false;
+                return goes_up(a, b);
             }
             return unify_lists(second_of(a), second_of(b));
         }
@@ -441,7 +483,7 @@ fn uses_parameter(t: usize, index: usize) -> bool {
     if k == Y_PARAMETER {
         return first_of(t) == index;
     }
-    if k == Y_REFER || k == Y_POINTER || k == Y_SLICE {
+    if k == Y_REFER || k == Y_POINTER || k == Y_SLICE || k == Y_LIMITED {
         return uses_parameter(first_of(t), index);
     }
     if k == Y_ARRAY {
@@ -662,8 +704,9 @@ fn choose_impl(of_trait: usize, of: usize, arguments: usize) -> usize {
                 try_impls(of_trait, head, arguments);
             }
         } else {
-            try_impls(of_trait, Y_F32, arguments);
-            try_impls(of_trait, Y_F64, arguments);
+            for head in Y_F16..Y_F128 + 1 {
+                try_impls(of_trait, head, arguments);
+            }
         }
     } else {
         let head = head_of(of);
@@ -741,6 +784,9 @@ pub fn choose(of_trait: usize, given: usize) -> usize {
         if r != NOTHING {
             return r;
         }
+    }
+    if of_trait == T_ANY_SIZE.get() || of_trait == T_SIZE_AT_WORK.get() || of_trait == T_ENDS.get() {
+        return BY_LANGUAGE; // every type
     }
     if k != Y_OPEN || of_trait == T_UNSIZE.get() || of_trait == T_DISCRIMINANT.get() || of_trait == T_POINTEE.get() {
         let mark = mark_trail();
@@ -1097,25 +1143,41 @@ pub fn normal(t: usize) -> usize {
     rebuild(t, 0, NORMAL)
 }
 
+// 0 also when it depends on what is still open, as with Shl<i32> and Shl<u32>
 fn value_in_bounds(list: usize, inside: usize, item: usize, arguments: usize) -> usize {
+    let mut found = 0;
+    let mut found_list = 0;
     let mut q = list;
     while q > 1 {
         if Q_ITEM.at(q) == item {
             let given = placed_list(Q_LIST.at(q), inside);
             let mark = mark_trail();
             let waits = WAITING.get();
-            if unify_bounds(given, arguments, inside != 0) {
-                if inside == 0 {
-                    return Q_VALUE.at(q);
-                }
-                return put_in(Q_VALUE.at(q), inside);
-            }
+            let same = unify_bounds(given, arguments, inside != 0);
             WAITING.set(waits);
             forget(mark);
+            if same {
+                if found == 0 {
+                    found = q;
+                    found_list = given;
+                } else if resolved_list(found_list) != resolved_list(given) {
+                    return 0;
+                }
+                if given == arguments {
+                    q = 0;
+                }
+            }
         }
         q = Q_NEXT.at(q);
     }
-    0
+    if found == 0 {
+        return 0;
+    }
+    unify_bounds(found_list, arguments, inside != 0);
+    if inside == 0 {
+        return Q_VALUE.at(found);
+    }
+    put_in(Q_VALUE.at(found), inside)
 }
 
 fn value_by_language(of_trait: usize, of: usize, item: usize) -> usize {

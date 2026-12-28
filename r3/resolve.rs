@@ -34,8 +34,10 @@ fn lies_in(module: usize, outer: usize) -> bool {
     false
 }
 
+const COMPILER: usize = 0; // as the module that asks: sees everything
+
 pub fn is_visible(d: usize, module: usize) -> bool {
-    D_VISIBLE.at(d) == 0 || lies_in(module, D_VISIBLE.at(d))
+    D_VISIBLE.at(d) == 0 || module == COMPILER || lies_in(module, D_VISIBLE.at(d))
 }
 
 const RESOLVING: usize = 1048576; // flag shifted by the name space: guards against circles
@@ -91,6 +93,10 @@ pub fn import_target(d: usize, space: usize) -> usize {
     let mut target = resolve_from(D_NODE.at(d), D_PARENT.at(d), space, true);
     if REST.get() != 0 {
         target = 0;
+    }
+    if target == 0 && space == MACRO_NAMES && N_NEXT.at(N_A.at(D_NODE.at(d))) == 0 {
+        // macro_rules above it in the file, which belongs to the crate if it is exported
+        target = macro_above(D_MACROS.at(d), segment_name(N_A.at(D_NODE.at(d))));
     }
     REST.set(rest);
     CRATE.set(crate_);
@@ -211,6 +217,8 @@ pub fn prelude_of(crate_: usize) -> usize {
     let mut one = 0;
     if C_EDITION.at(crate_) == 2021 {
         one = named_module(all, b"rust_2021");
+    } else if C_EDITION.at(crate_) == 2024 {
+        one = named_module(all, b"rust_2024");
     }
     if one == 0 {
         one = named_module(all, b"v1");
@@ -219,7 +227,7 @@ pub fn prelude_of(crate_: usize) -> usize {
     one
 }
 
-const PRIMITIVES: &[u8] = b"bool char str u8 u16 u32 u64 u128 usize i8 i16 i32 i64 i128 isize f32 f64 ";
+const PRIMITIVES: &[u8] = b"bool char str u8 u16 u32 u64 u128 usize i8 i16 i32 i64 i128 isize f16 f32 f64 f128 ";
 static FIRST_PRIMITIVE: Number = Number::new();
 
 pub fn start_primitives() {
@@ -235,7 +243,7 @@ pub fn start_primitives() {
 }
 
 pub fn primitive(name: usize) -> usize {
-    for d in FIRST_PRIMITIVE.get()..FIRST_PRIMITIVE.get() + 17 {
+    for d in FIRST_PRIMITIVE.get()..FIRST_PRIMITIVE.get() + 19 {
         if D_NAME.at(d) == name {
             return d;
         }
@@ -301,7 +309,8 @@ pub fn segment_name(s: usize) -> usize {
     K_VALUE.at(N_A.at(s))
 }
 
-fn resolve_from(path: usize, module: usize, space: usize, is_import: bool) -> usize {
+fn resolve_from(path: usize, from: usize, space: usize, is_import: bool) -> usize {
+    let mut module = from;
     let mut s = N_A.at(path);
     let name = segment_name(s);
     let mut own = space;
@@ -312,6 +321,10 @@ fn resolve_from(path: usize, module: usize, space: usize, is_import: bool) -> us
     REST.set(0);
     if K_KIND.at(N_A.at(s)) as usize == DOLLAR_CRATE {
         d = C_ROOT.at(name);
+        let context = K_CONTEXT.at(N_A.at(s));
+        if context != 0 && D_BODY.at(macro_of_context(context)) == 0 {
+            module = COMPILER;
+        }
     } else if name == W_CRATE {
         d = crate_module();
     } else if name == W_SELF {

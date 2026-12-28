@@ -1064,6 +1064,9 @@ fn check_literal(e: usize, hint: usize) -> usize {
     if k == BYTE {
         return Y_U8;
     }
+    if k == C_TEXT {
+        return refer(defined(language(b"CStr"), 0), 0);
+    }
     if k == BYTE_TEXT {
         return refer(new_type(Y_ARRAY, Y_U8, value_constant(NAME_LENGTH.at(v), Y_USIZE), 0), 0);
     }
@@ -1089,6 +1092,12 @@ fn check_literal(e: usize, hint: usize) -> usize {
     }
     if ends_with(v, b"f32") {
         return Y_F32;
+    }
+    if ends_with(v, b"f16") {
+        return Y_F16;
+    }
+    if ends_with(v, b"f128") {
+        return Y_F128;
     }
     if ends_with(v, b"f64") {
         return Y_F64;
@@ -1230,6 +1239,11 @@ fn check_let(s: usize) {
         t = open_type(ANY);
     }
     set_type(s, t);
+    if N_D.at(s) > SUPER_LET {
+        let diverges = DIVERGES.get();
+        check_to(N_D.at(s), Y_NEVER);
+        DIVERGES.set(diverges);
+    }
     check_new_pattern(p, t);
 }
 
@@ -1977,10 +1991,54 @@ fn check_struct(e: usize, hint: usize, mode: usize) -> usize {
         check_to(N_B.at(one), field_type(f, N_B.at(u)));
         one = N_NEXT.at(one);
     }
+    if N_C.at(e) != 0 && node(N_C.at(e)) == P_REST {
+        N_C.put(e, 0);
+        add_usual_values(e, d, N_B.at(u));
+    }
     if N_C.at(e) != 0 {
         check_to(N_C.at(e), t);
     }
     t
+}
+
+// The constant in x: T = value of a struct
+fn usual_value(f: usize) -> usize {
+    if D_OTHER.at(f) == 0 {
+        let c = new_definition(CONSTANT, 0, 0);
+        let owner = D_PARENT.at(f);
+        D_PARENT.put(c, owner);
+        D_MODULE.put(c, D_MODULE.at(f));
+        D_CRATE.put(c, D_CRATE.at(owner));
+        D_MACROS.put(c, D_MACROS.at(f));
+        D_TOKEN.put(c, D_TOKEN.at(f));
+        D_NODE.put(c, D_NODE.at(f));
+        D_BODY.put(c, D_BODY.at(f));
+        D_OTHER.put(f, c);
+    }
+    D_OTHER.at(f)
+}
+
+// S { a: b, .. }: what is not given has the value in the struct
+fn add_usual_values(e: usize, d: usize, arguments: usize) {
+    let mut f = D_FIRST.at(d);
+    while f != 0 {
+        let mut one = N_B.at(e);
+        while one != 0 && N_INFO.at(one) != D_INDEX.at(f) + 1 {
+            one = N_NEXT.at(one);
+        }
+        if one == 0 {
+            if D_BODY.at(f) == 0 {
+                fail_name(b"field without a value", D_NAME.at(f));
+            }
+            let token = D_TOKEN.at(f);
+            let value = new_node(E_PATH, path_of_token(token), 0, 0, token);
+            set_type(value, finish_use(value, usual_value(f), arguments));
+            let given = new_node(E_INITIAL, token, value, 0, token);
+            N_INFO.put(given, D_INDEX.at(f) + 1);
+            N_B.put(e, join(N_B.at(e), given));
+        }
+        f = D_NEXT.at(f);
+    }
 }
 
 fn range_type(e: usize, of: usize) -> usize {
@@ -2513,6 +2571,10 @@ fn check_kind(e: usize, hint: usize, mode: usize) -> usize {
         let of = check(N_A.at(e), inner, own_mode);
         return defined(language(b"owned_box"), list_of_two(of, default_type(language(b"owned_box"), D_NEXT.at(own_parameters(language(b"owned_box"))))));
     }
+    if k == E_BUILTIN && is_name(K_VALUE.at(N_A.at(e)), b"offset_of") {
+        set_type(N_C.at(e), lower_type(N_B.at(e)));
+        return Y_USIZE;
+    }
     fail_at(N_TOKEN.at(e), b"expression not supported")
 }
 
@@ -2564,13 +2626,21 @@ fn use_defaults(first_open: usize) {
     for v in first_open..OPENS.get() {
         let t = new_type(Y_OPEN, v, 0, 0);
         if shallow(t) == t && diverges(t) {
-            unify(t, unit());
+            if EDITION.get() < 2024 {
+                unify(t, unit());
+            } else {
+                unify(t, Y_NEVER);
+            }
         }
     }
 }
 
 fn read_tree(d: usize) {
     if D_TREE.at(d) == 0 {
+        if D_BODY.at(d) == 0 {
+            say_definition(d);
+            fail(b" has no body");
+        }
         P.set(D_BODY.at(d));
         SPLIT.set(0);
         if definition(d) == FUNCTION {
@@ -2637,8 +2707,13 @@ pub fn check_body(d: usize) {
         RESULT.set(open_result(d, list_at(l, last)));
         let mut a = N_A.at(D_NODE.at(d));
         let mut i = 0;
+        let defines = attribute(d, b"define_opaque") != 0;
         while a != 0 {
-            check_new_pattern(N_A.at(a), list_at(l, i));
+            let mut t = list_at(l, i);
+            if defines {
+                t = open_result(d, t);
+            }
+            check_new_pattern(N_A.at(a), t);
             i += 1;
             a = N_NEXT.at(a);
         }
@@ -2702,6 +2777,7 @@ static HIDDEN: Number = Number::new();
 static HIDDEN_AT: Table<MAX_HIDDEN> = Table::new();
 static HIDDEN_OPEN: Table<MAX_HIDDEN> = Table::new();
 static HIDDEN_OF: Table<MAX_HIDDEN> = Table::new();
+static HIDDEN_LIST: Table<MAX_HIDDEN> = Table::new(); // the arguments it has in the function
 static D_HIDDEN: Table<MAX_DEFINITIONS> = Table::new();
 
 fn opaque_owner(d: usize) -> usize {
@@ -2709,7 +2785,55 @@ fn opaque_owner(d: usize) -> usize {
     while definition(owner) == OPAQUE {
         owner = D_PARENT.at(owner);
     }
+    if definition(owner) == ALIAS {
+        // the first function of its module with define_opaque(name)
+        let mut f = D_FIRST.at(D_MODULE.at(owner));
+        while f != 0 && !defines(f, owner) {
+            f = D_NEXT.at(f);
+        }
+        return f;
+    }
     owner
+}
+
+fn defines(f: usize, alias: usize) -> bool {
+    let t = attribute(f, b"define_opaque");
+    if t == 0 || D_MODULE.at(f) != D_MODULE.at(alias) {
+        return false;
+    }
+    for i in t..K_VALUE.at(t) {
+        if K_KIND.at(i) as usize == NAME && K_VALUE.at(i) == D_NAME.at(alias) {
+            return true;
+        }
+    }
+    false
+}
+
+fn hides(f: usize, d: usize) -> bool {
+    let owner = D_PARENT.at(d);
+    opaque_owner(d) == f || definition(owner) == ALIAS && defines(f, owner)
+}
+
+// A type of the function in the parameters of the opaque type
+fn from_inside(t: usize, h: usize) -> usize {
+    let own = identity(HIDDEN_AT.at(h));
+    let given = HIDDEN_LIST.at(h);
+    if given == own {
+        return t;
+    }
+    let all = identity(HIDDEN_OF.at(h));
+    let m = mark_list();
+    for i in 0..list_count(all) {
+        let mut one = list_at(all, i);
+        for j in 0..list_count(given) {
+            if resolved(list_at(given, j)) == one {
+                one = list_at(own, j);
+                break;
+            }
+        }
+        push(one);
+    }
+    put_in(t, new_list(m))
 }
 
 fn open_result(d: usize, t: usize) -> usize {
@@ -2717,7 +2841,7 @@ fn open_result(d: usize, t: usize) -> usize {
         return t;
     }
     let k = kind_of(t);
-    if k == Y_OPAQUE && opaque_owner(first_of(t)) == d {
+    if k == Y_OPAQUE && hides(d, first_of(t)) {
         for i in 0..HIDDEN.get() {
             if HIDDEN_AT.at(i) == first_of(t) && HIDDEN_OF.at(i) == d {
                 return HIDDEN_OPEN.at(i);
@@ -2728,18 +2852,20 @@ fn open_result(d: usize, t: usize) -> usize {
         HIDDEN_AT.put(h, first_of(t));
         HIDDEN_OPEN.put(h, open);
         HIDDEN_OF.put(h, d);
+        HIDDEN_LIST.put(h, second_of(t));
         let mut q = traits_above(first_of(t));
         while q > 1 {
             // Self is the open type
+            let bound = put_in_list(Q_LIST.at(q), second_of(t));
             let m = mark_list();
-            for i in 0..list_count(Q_LIST.at(q)) {
-                push(open_result(d, list_at(Q_LIST.at(q), i)));
+            for i in 0..list_count(bound) {
+                push(open_result(d, list_at(bound, i)));
             }
             let l = new_list(m);
             if Q_ITEM.at(q) == 0 {
                 require(Q_TRAIT.at(q), l);
             } else {
-                require_item(Q_ITEM.at(q), l, open_result(d, Q_VALUE.at(q)));
+                require_item(Q_ITEM.at(q), l, open_result(d, put_in(Q_VALUE.at(q), second_of(t))));
             }
             q = Q_NEXT.at(q);
         }
@@ -2753,7 +2879,7 @@ fn open_result(d: usize, t: usize) -> usize {
         }
         return normalize(new_type(k, first_of(t), new_list(m), 0));
     }
-    if k == Y_REFER || k == Y_POINTER || k == Y_SLICE || k == Y_ARRAY {
+    if k == Y_REFER || k == Y_POINTER || k == Y_SLICE || k == Y_ARRAY || k == Y_LIMITED {
         return new_type(k, open_result(d, first_of(t)), second_of(t), 0);
     }
     if k == Y_DEFINED || k == Y_TUPLE || k == Y_FUNCTION || k == Y_OBJECT {
@@ -2770,7 +2896,7 @@ fn open_result(d: usize, t: usize) -> usize {
 fn keep_hidden_types(d: usize, _result: usize) {
     while HIDDEN.get() > 0 && HIDDEN_OF.at(HIDDEN.get() - 1) == d {
         let h = HIDDEN.get() - 1;
-        D_HIDDEN.put(HIDDEN_AT.at(h), normalize(resolved(HIDDEN_OPEN.at(h))));
+        D_HIDDEN.put(HIDDEN_AT.at(h), from_inside(normalize(resolved(HIDDEN_OPEN.at(h))), h));
         HIDDEN.set(h);
     }
 }

@@ -113,6 +113,11 @@ pub unsafe extern "C" fn abort() -> ! {
     process::_exit(127)
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn pause() -> i32 {
+    call(7, &[0, 0, usize::MAX]) as i32
+}
+
 // ------ The way back through the callers. Our compilers write no tables for that, so it is always at its end
 
 const END_OF_STACK: i32 = 5;

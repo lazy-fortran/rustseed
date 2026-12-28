@@ -219,6 +219,42 @@ fn fails(text: usize) -> ! {
     fail(b"the program demands this error")
 }
 
+// cfg_select! { condition => tokens }: those of the first condition that holds
+fn select(open: usize, call: usize) -> usize {
+    let mut t = open + 1;
+    while t < K_VALUE.at(open) {
+        let mut wanted = true;
+        if K_KIND.at(t) as usize == NAME && K_VALUE.at(t) == W_UNDERSCORE {
+            t += 1;
+        } else {
+            wanted = condition_holds(t);
+            t = behind_condition();
+        }
+        t += 1; // =>
+        let first = t;
+        if K_KIND.at(t) as usize == OPEN_BRACE {
+            t = K_VALUE.at(t) + 1;
+        } else {
+            P.set(t);
+            skip_expression();
+            t = P.get();
+        }
+        if wanted {
+            let start = TOKENS.get();
+            if K_KIND.at(first) as usize == OPEN_BRACE {
+                emit_copy(first + 1, t - 1);
+            } else {
+                emit_copy(first, t);
+            }
+            return finish_tokens(start);
+        }
+        if K_KIND.at(t) as usize == COMMA {
+            t += 1;
+        }
+    }
+    fail_at(call, b"no condition holds")
+}
+
 pub fn expand_builtin(d: usize, open: usize, context: usize, call: usize) -> usize {
     let name = attribute_of_macro(d);
     let close = K_VALUE.at(open);
@@ -226,6 +262,9 @@ pub fn expand_builtin(d: usize, open: usize, context: usize, call: usize) -> usi
     SPLIT.set(0);
     if is_name(name, b"format_args") || is_name(name, b"format_args_nl") || is_name(name, b"const_format_args") {
         return format(close, is_name(name, b"format_args_nl"), context);
+    }
+    if is_name(name, b"cfg_select") {
+        return select(open, call);
     }
     if is_name(name, b"include") {
         let file = find_file(join_folder(folder_of(F_NAME.at(file_at(place_of(call)))), text_argument()));
@@ -356,10 +395,21 @@ fn expand_code(name: usize, open: usize, context: usize) -> usize {
         }
         let start = TOKENS.get();
         give(DOLLAR_CRATE, from);
-        if EDITION.get() == 2021 {
+        if EDITION.get() >= 2021 {
             emit(b"::panic::panic_2021!(", context);
         } else {
             emit(b"::panic::panic_2015!(", context);
+        }
+        emit_copy(open + 1, close);
+        emit(b")", context);
+        return finish_tokens(start);
+    }
+    if is_name(name, b"unreachable") {
+        let start = TOKENS.get();
+        if EDITION.get() >= 2021 {
+            emit(b"_core::panic::unreachable_2021!(", context);
+        } else {
+            emit(b"_core::panic::unreachable_2015!(", context);
         }
         emit_copy(open + 1, close);
         emit(b")", context);
@@ -735,6 +785,11 @@ fn format(close: usize, line: bool, context: usize) -> usize {
         list = join(list, new_node(LAST_PIECE, last, 0, 0, 0));
     }
     let start = TOKENS.get();
+    if C_EDITION.at(CORE.get()) == 2024 {
+        write_format(list, context);
+        NODES.set(pieces);
+        return finish_tokens(start);
+    }
     if plain {
         emit(b"_core::fmt::Arguments::new_v1(&[", context);
     } else {
@@ -747,13 +802,7 @@ fn format(close: usize, line: bool, context: usize) -> usize {
     }
     NODES.set(pieces);
     emit(b"], &match (", context);
-    for i in 0..GIVEN.get() {
-        emit(b"&", context);
-        give(OPEN_GROUP, 0);
-        K_CONTEXT.put(TOKENS.get() - 1, EXPRESSION_GROUP);
-        emit_copy(G_START.at(i), G_END.at(i));
-        emit_group_end();
-    }
+    emit_references(context);
     emit(b") { arguments => [", context);
     for i in 0..USES.get() {
         if U_TRAIT.at(i) == AS_COUNT {
@@ -805,6 +854,153 @@ fn format(close: usize, line: bool, context: usize) -> usize {
 }
 
 const LAST_PIECE: usize = 113;
+
+fn name_number_of(n: usize, width: usize) {
+    for i in 0..width {
+        name_byte((n >> (8 * i)) as u8);
+    }
+}
+
+// fmt::Arguments holds one text of bytes for the pieces and the { }. How it is written stands in library/core/src/fmt/mod.rs.
+// The bytes behind { } are written first, since their own first byte says which ones there are
+fn hole_bytes(h: usize, expected: usize) -> usize {
+    let mut first = 192;
+    let mut flags = H_FILL.at(h) | (H_ALIGN.at(h) + 3) % 4 << 29;
+    let given = H_FLAGS.at(h);
+    flags |= (given & 15) << 21 | (given >> 4) << 25;
+    if H_WIDTH.at(h) != 0 {
+        flags |= 1 << 27;
+    }
+    if H_PRECISION.at(h) != 0 {
+        flags |= 1 << 28;
+    }
+    if flags != 32 + (3 << 29) {
+        first += 1;
+        name_number_of(flags, 4);
+        for i in 0..2 {
+            let mut size = H_WIDTH.at(h);
+            if i == 1 {
+                size = H_PRECISION.at(h);
+            }
+            if size > 1 {
+                first += 2 << i;
+                if size % 2 == 0 {
+                    first += 16 << i;
+                }
+                name_number_of((size - 1) / 2, 2);
+            }
+        }
+    }
+    if H_USE.at(h) != expected {
+        first += 8;
+        name_number_of(H_USE.at(h), 2);
+    }
+    let rest = name_done();
+    name_byte(first as u8);
+    name_name(rest);
+    name_done()
+}
+
+fn write_format(pieces: usize, context: usize) {
+    if HOLES.get() == 0 {
+        let mut text = W_NOTHING;
+        if pieces != 0 {
+            text = N_A.at(pieces);
+        }
+        emit(b"_core::fmt::Arguments::from_str(", context);
+        give(TEXT, text);
+        emit(b")", context);
+        return;
+    }
+    let mut code = W_NOTHING;
+    let mut list = pieces;
+    let mut h = 0;
+    while list != 0 || h < HOLES.get() {
+        let mut hole = W_NOTHING;
+        if h < HOLES.get() {
+            let mut expected = 0;
+            if h > 0 {
+                expected = H_USE.at(h - 1) + 1;
+            }
+            hole = hole_bytes(h, expected);
+        }
+        name_name(code);
+        if list != 0 {
+            let piece = N_A.at(list);
+            let length = NAME_LENGTH.at(piece);
+            if length > 65535 {
+                fail(b"text of the format is too long");
+            }
+            if length > 127 {
+                name_byte(128);
+                name_number_of(length, 2);
+            } else if length > 0 {
+                name_byte(length as u8);
+            }
+            name_name(piece);
+            list = N_NEXT.at(list);
+        }
+        name_name(hole);
+        code = name_done();
+        h += 1;
+    }
+    name_name(code);
+    name_byte(0);
+    code = name_done();
+    emit(b"unsafe { _core::fmt::Arguments::new(", context);
+    give(BYTE_TEXT, code);
+    emit(b", &match (", context);
+    emit_references(context);
+    emit(b") { arguments => [", context);
+    for i in 0..USES.get() {
+        emit(b"_core::fmt::rt::Argument::", context);
+        emit_new_argument(U_TRAIT.at(i), context);
+        emit(b"(arguments.", context);
+        emit_integer(U_ARGUMENT.at(i));
+        emit(b"), ", context);
+        if U_ARGUMENT.at(i) >= GIVEN.get() {
+            fail(b"argument of the format is missing");
+        }
+    }
+    emit(b"] }) }", context);
+}
+
+fn emit_new_argument(how: usize, context: usize) {
+    if how == AS_COUNT {
+        emit(b"from_usize", context);
+    } else if how == 0 {
+        emit(b"new_display", context);
+    } else if how == b'?' as usize {
+        emit(b"new_debug", context);
+    } else if how == b'x' as usize {
+        emit(b"new_lower_hex", context);
+    } else if how == b'X' as usize {
+        emit(b"new_upper_hex", context);
+    } else if how == b'o' as usize {
+        emit(b"new_octal", context);
+    } else if how == b'b' as usize {
+        emit(b"new_binary", context);
+    } else if how == b'e' as usize {
+        emit(b"new_lower_exp", context);
+    } else if how == b'E' as usize {
+        emit(b"new_upper_exp", context);
+    } else if how == b'p' as usize {
+        emit(b"new_pointer", context);
+    } else {
+        fail(b"unknown letter in the format");
+    }
+}
+
+// &(a), &(b), ...
+fn emit_references(context: usize) {
+    for i in 0..GIVEN.get() {
+        emit(b"&", context);
+        give(OPEN_GROUP, 0);
+        K_CONTEXT.put(TOKENS.get() - 1, EXPRESSION_GROUP);
+        emit_copy(G_START.at(i), G_END.at(i));
+        emit_group_end();
+    }
+}
 
 fn emit_group_end() {
     give(CLOSE_GROUP, 0);
@@ -1125,12 +1321,31 @@ fn derive_hash(d: usize) {
 }
 
 fn derive_default(d: usize) {
-    emit(b"{ fn default() -> Self { Self {", 0);
-    let mut f = D_FIRST.at(d);
+    let mut of = d;
+    if definition(d) == ENUM {
+        of = D_FIRST.at(d);
+        while attribute(of, b"default") == 0 {
+            of = D_NEXT.at(of);
+        }
+        emit(b"{ fn default() -> Self { Self::", 0);
+        emit_name(D_NAME.at(of), 0);
+        emit(b"{", 0);
+    } else {
+        emit(b"{ fn default() -> Self { Self {", 0);
+    }
+    let mut f = D_FIRST.at(of);
+    let mut rest = false;
     while f != 0 {
-        emit_field_name(f);
-        emit(b": _core::default::Default::default(),", 0);
+        if D_BODY.at(f) != 0 {
+            rest = true;
+        } else {
+            emit_field_name(f);
+            emit(b": _core::default::Default::default(),", 0);
+        }
         f = D_NEXT.at(f);
+    }
+    if rest {
+        emit(b"..", 0);
     }
     emit(b"} } }", 0);
 }
@@ -1256,6 +1471,9 @@ fn derive_one(d: usize, name: usize) -> bool {
     } else if is_name(name, b"Eq") {
         new_impl(d, b"_core::cmp::Eq");
         return true;
+    } else if is_name(name, b"ConstParamTy") {
+        new_impl(d, b"_core::marker::ConstParamTy_");
+        return true;
     } else if is_name(name, b"Clone") {
         i = new_impl(d, b"_core::clone::Clone");
         derive_clone(d);
@@ -1295,7 +1513,7 @@ pub fn derive(d: usize, first: usize) {
     let mut a = D_ATTRIBUTES.at(d);
     while a != 0 {
         let t = N_A.at(a);
-        if K_KIND.at(t) as usize == NAME && is_name(K_VALUE.at(t), b"derive") {
+        if K_KIND.at(t) as usize == NAME && (is_name(K_VALUE.at(t), b"derive") || is_name(K_VALUE.at(t), b"derive_const")) {
             let mut i = t + 2;
             while i < K_VALUE.at(t + 1) {
                 while K_KIND.at(i) as usize == NAME && K_KIND.at(i + 1) as usize == COLONS || K_KIND.at(i) as usize == COLONS {

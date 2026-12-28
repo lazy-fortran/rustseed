@@ -5,6 +5,25 @@ use core::ptr::null_mut;
 #[no_mangle]
 pub static mut environ: *mut Address = null_mut();
 
+// What the kernel says about the computer: pairs of kind and value behind the environment of the start
+#[no_mangle]
+pub unsafe extern "C" fn getauxval(kind: usize) -> usize {
+    let (count, arguments) = loading::ARGUMENTS;
+    let mut at = (arguments as *const usize).add(count + 1);
+    while *at != 0 {
+        at = at.add(1);
+    }
+    at = at.add(1);
+    while *at != 0 {
+        if *at == kind {
+            return *at.add(1);
+        }
+        at = at.add(2);
+    }
+    *threads::__errno_location() = 2;
+    0
+}
+
 // ------ Environment: a list of texts NAME=VALUE
 
 unsafe fn place_of(name: &[u8]) -> *mut Address {
@@ -175,6 +194,12 @@ pub unsafe extern "C" fn waitpid(process: i32, status: *mut i32, way: i32) -> i3
     call(61, &[process as usize, status as usize, way as usize]) as i32
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn waitid(kind: u32, process: u32, information: usize, way: i32) -> i32 {
+    call(247, &[kind as usize, process as usize, information, way as usize, 0]) as i32
+}
+
+const SET_GROUP: i16 = 2;
 const SET_DEFAULT: i16 = 4;
 const SET_MASK: i16 = 8;
 
@@ -183,6 +208,7 @@ pub struct SpawnAttributes {
     flags: i16,
     default: [usize; 16],
     mask: [usize; 16],
+    group: i32,
 }
 #[repr(C)]
 pub struct SpawnActions {
@@ -192,7 +218,7 @@ pub struct SpawnActions {
 
 #[no_mangle]
 pub unsafe extern "C" fn posix_spawnattr_init(attributes: *mut SpawnAttributes) -> i32 {
-    attributes.write(SpawnAttributes { flags: 0, default: [0; 16], mask: [0; 16] });
+    attributes.write(SpawnAttributes { flags: 0, default: [0; 16], mask: [0; 16], group: 0 });
     0
 }
 #[no_mangle]
@@ -202,6 +228,11 @@ pub unsafe extern "C" fn posix_spawnattr_destroy(_attributes: *mut SpawnAttribut
 #[no_mangle]
 pub unsafe extern "C" fn posix_spawnattr_setflags(attributes: *mut SpawnAttributes, flags: i16) -> i32 {
     (*attributes).flags = flags;
+    0
+}
+#[no_mangle]
+pub unsafe extern "C" fn posix_spawnattr_setpgroup(attributes: *mut SpawnAttributes, group: i32) -> i32 {
+    (*attributes).group = group;
     0
 }
 #[no_mangle]
@@ -283,6 +314,9 @@ unsafe fn start_child(name: *const u8, actions: *const SpawnActions, attributes:
                 }
             }
         }
+        if (*attributes).flags & SET_GROUP != 0 {
+            setpgid(0, (*attributes).group as usize);
+        }
         if (*attributes).flags & SET_MASK != 0 {
             signals::sigprocmask(2, &(*attributes).mask as *const _ as usize, 0);
         }
@@ -310,6 +344,12 @@ unsafe fn start_child(name: *const u8, actions: *const SpawnActions, attributes:
 #[no_mangle]
 pub unsafe extern "C" fn syscall(number: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> isize {
     or_error(processor::system_call(number, a, b, c, d, e, f)) // the caller knows the numbers of its processor
+}
+
+// Programs ask the C library of Linux what it is able to do
+#[no_mangle]
+pub extern "C" fn gnu_get_libc_version() -> *const u8 {
+    b"2.30\0".as_ptr()
 }
 
 macro_rules! plain {
@@ -367,6 +407,11 @@ pub unsafe extern "C" fn sysconf(what: i32) -> isize {
     }
 }
 
+// Gives the error as its result
+#[no_mangle]
+pub unsafe extern "C" fn clock_nanosleep(clock: i32, way: i32, time: usize, rest: usize) -> i32 {
+    -kernel(230, &[clock as usize, way as usize, time, rest]) as i32
+}
 #[no_mangle]
 pub unsafe extern "C" fn sleep(seconds: u32) -> u32 {
     let time = [seconds as usize, 0];

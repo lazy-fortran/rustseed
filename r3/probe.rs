@@ -224,8 +224,15 @@ fn open_item(f: usize) -> usize {
 fn takes(f: usize, of: usize) -> usize {
     let d = FOUND_ITEM.at(f);
     let owner = D_PARENT.at(d);
-    if definition(owner) == TRAIT && attribute(owner, b"rustc_skip_array_during_method_dispatch") != 0 && kind_of(of) == Y_ARRAY && EDITION.get() != 2021 {
-        return NOTHING;
+    if definition(owner) == TRAIT {
+        // [T; n] and Box<[T]> became iterators with an edition each
+        let skips = attribute(owner, b"rustc_skip_during_method_dispatch") != 0;
+        if (skips || attribute(owner, b"rustc_skip_array_during_method_dispatch") != 0) && kind_of(of) == Y_ARRAY && EDITION.get() < 2021 {
+            return NOTHING;
+        }
+        if skips && EDITION.get() < 2024 && is_box(of) && kind_of(shallow(list_at(second_of(of), 0))) == Y_SLICE {
+            return NOTHING;
+        }
     }
     let arguments = open_item(f);
     TRIED_LIST.set(arguments);
@@ -252,6 +259,35 @@ fn takes(f: usize, of: usize) -> usize {
 
 static PICKED: Number = Number::new();
 
+// Whether the item belongs to a feature that the crate at work has not switched on
+fn is_off(d: usize) -> bool {
+    let t = attribute(d, b"unstable");
+    if t == 0 || D_CRATE.at(d) == CRATE.get() {
+        return false;
+    }
+    let mut feature = 0;
+    for i in t..K_VALUE.at(t) {
+        if K_KIND.at(i) as usize == NAME && is_name(K_VALUE.at(i), b"feature") {
+            feature = K_VALUE.at(i + 2);
+        }
+    }
+    let mut a = D_ATTRIBUTES.at(C_ROOT.at(CRATE.get()));
+    while a != 0 {
+        let list = N_A.at(a);
+        if K_KIND.at(list) as usize == NAME && is_name(K_VALUE.at(list), b"feature") {
+            for i in list + 2..K_VALUE.at(list + 1) {
+                if K_VALUE.at(i) == feature {
+                    return false;
+                }
+            }
+        }
+        a = N_NEXT.at(a);
+    }
+    true
+}
+
+static WITH_OFF: Number = Number::new(); // 1 when nothing else was found
+
 fn pick_among(inherent: usize, of: usize) -> bool {
     let mut best = MAX_FOUND;
     let mut best_result = NOTHING;
@@ -264,7 +300,7 @@ fn pick_among(inherent: usize, of: usize) -> bool {
             WAITING.set(waits);
             forget(mark);
             OPENS.set(opens);
-            if r > UNCLEAR && best_result <= UNCLEAR || r == UNCLEAR && best_result == NOTHING {
+            if (r > UNCLEAR && best_result <= UNCLEAR || r == UNCLEAR && best_result == NOTHING) && (WITH_OFF.get() == 1 || !is_off(FOUND_ITEM.at(f))) {
                 best = f;
                 best_result = r;
             }
@@ -320,16 +356,20 @@ pub fn probe_method(t: usize, name: usize) -> bool {
     add_extensions(name);
     let mut found = false;
     let mut i = 0;
-    while i < steps + 1 && !found {
+    while i < 2 * (steps + 1) && !found {
+        // the second time also what is not switched on
+        let n = i % (steps + 1);
+        WITH_OFF.set(i / (steps + 1));
         let mut step = unsized_step;
-        if i < steps {
-            step = STEP.at(first_step + i);
+        if n < steps {
+            step = STEP.at(first_step + n);
         }
         if step != 0 {
-            found = try_step(t, step, i, i == steps);
+            found = try_step(t, step, n, n == steps);
         }
         i += 1;
     }
+    WITH_OFF.set(1);
     LOOKED_AT.set(first_step);
     FOUND_COUNT.set(PROBE_START.get());
     PROBE_START.set(before);
@@ -393,6 +433,7 @@ pub fn probe_item(t: usize, name: usize) -> bool {
     let before = PROBE_START.get();
     PROBE_START.set(FOUND_COUNT.get());
     METHOD_ONLY.set(0);
+    WITH_OFF.set(1);
     let of = shallow(t);
     add_inherent(of, name);
     METHOD_ONLY.set(0);

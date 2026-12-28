@@ -415,6 +415,10 @@ fn run_help(r: usize) {
     if what == H_BARRIER {
         return;
     }
+    if what == H_IN_COMPILER {
+        write(address_of_operand(R_TO.at(r)), 1, 0, M_1, false);
+        return;
+    }
     if list == 0 || what > H_MANY_SIGNED && what != H_PLUS && what != H_SIGN_OF {
         fail(b"constant: this operation is not possible in a constant");
     }
@@ -646,6 +650,19 @@ pub fn compute(t: usize) -> usize {
         return t;
     }
     let own = type_of(d);
-    let n = data_number(constant_place(constant_function(d, exact_list(list))), form_of(own));
+    let place = constant_place(constant_function(d, exact_list(list)));
+    if kind_of(own) == Y_DEFINED {
+        // an enum or a small struct: its bytes
+        if size_of(own) > 8 || size_of(own) == 0 {
+            say_type(own);
+            fail(b": constant argument of more than 8 bytes");
+        }
+        let mut n = 0;
+        for i in 0..size_of(own) {
+            n |= load(place + i, 1) << (8 * i);
+        }
+        return value_constant(n, own);
+    }
+    let n = data_number(place, form_of(own));
     value_constant(n, own)
 }

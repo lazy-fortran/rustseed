@@ -178,6 +178,21 @@ pub fn reserve_holds(n: usize) {
     }
 }
 
+// What was held since start is out of the way until show_held
+pub fn hide_held(start: usize) {
+    for i in start..HOLDS.get() {
+        keep(HELD.at(i));
+    }
+    HOLDS.set(start);
+}
+
+pub fn show_held(start: usize, end: usize) {
+    HOLDS.set(end);
+    for i in start..end {
+        HELD.put(start + end - 1 - i, take_kept());
+    }
+}
+
 pub fn hold_at(place: usize, v: usize) {
     if needs_drop(VAR_TYPE.at(v)) {
         HELD.put(place, v);
@@ -388,8 +403,15 @@ pub fn box_content(x: usize, t: usize, own: usize) -> usize {
 
 // Gives back the memory of a Box whose content is gone
 pub fn free_box(x: usize, t: usize) {
-    let f = function(F_BODY, language(b"box_free"), second_of(t));
     let types = field_types(t, 0);
+    if language(b"box_free") == 0 {
+        // Drop for Box, then the allocator
+        let method = member_with_kind(language(b"drop"), intern(b"drop"), FUNCTION);
+        call_definition(variable(new_variable(unit())), method, list_of(t), new_argument(address(x), refer(t, 1), 0), unit());
+        drop_at(behind_by(x, field_place(t, 0, 1)), list_at(types, 1));
+        return;
+    }
+    let f = function(F_BODY, language(b"box_free"), second_of(t));
     let first = kept(behind_by(x, field_place(t, 0, 0)), list_at(types, 0));
     let second = kept(behind_by(x, field_place(t, 0, 1)), list_at(types, 1));
     let list = new_argument(first, list_at(types, 0), new_argument(second, list_at(types, 1), 0));

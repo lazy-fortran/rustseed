@@ -38,8 +38,10 @@ pub const E_YIELD: usize = 29; // value
 pub const E_INITIAL: usize = 30; // name, value: a field in E_STRUCT
 pub const E_ARM: usize = 31; // pattern, condition, value
 pub const E_BOX: usize = 32; // value
+pub const E_BUILTIN: usize = 33; // name token, type or value, fields or type
 
-pub const S_LET: usize = 40; // pattern, type, value
+pub const S_LET: usize = 40; // pattern, type, value, block behind else or SUPER_LET
+pub const SUPER_LET: usize = 1; // super let: lives as long as the block's value
 pub const S_VALUE: usize = 41; // expression without semicolon
 pub const S_DONE: usize = 42; // expression with semicolon
 pub const S_MACRO: usize = 43; // definition of a macro
@@ -59,6 +61,9 @@ pub const P_OR: usize = 61; // patterns
 pub const P_BOX: usize = 62; // pattern
 pub const P_FIELD: usize = 63; // name, pattern
 
+pub const P_NOT: usize = 64; // pattern: !null of a type
+pub const P_DEREF: usize = 65; // pattern of what a smart pointer refers to
+
 pub const T_PATH: usize = 70; // path
 pub const T_REFER: usize = 71; // type, mutable
 pub const T_POINTER: usize = 72; // type, mutable
@@ -70,7 +75,9 @@ pub const T_NEVER: usize = 77;
 pub const T_OPEN: usize = 78; // _
 pub const T_OBJECT: usize = 79; // bounds
 pub const T_IMPL: usize = 80; // bounds, its parameter or definition
-pub const T_BINDING: usize = 81; // name token, type, bounds: Item = T among the arguments of a trait
+pub const T_BINDING: usize = 81; // name token, type, bounds, arguments: Item<A> = T among the arguments of a trait
+
+pub const T_LIMITED: usize = 82; // type, pattern of its values
 
 pub const A_PATH: usize = 90; // segments, type behind <, segments of the trait behind as, 1 for :: at the start
 pub const A_SEGMENT: usize = 91; // name token, arguments, 1 with brackets or 2 for Fn(A) -> B, result

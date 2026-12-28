@@ -165,7 +165,7 @@ fn find_leaving(e: usize) -> bool {
         return leaves(b) || leaves(c);
     }
     if k == S_LET {
-        return leaves(c);
+        return leaves(c) || N_D.at(e) > SUPER_LET && leaves(N_D.at(e));
     }
     false
 }
@@ -365,6 +365,38 @@ pub fn text_operand(name: usize) -> usize {
     new_operand(X_DATA, 0, text_place(name))
 }
 
+// Of the field at the end of a path a.b.c or Variant.a
+fn offset_of(first: usize, path: usize) -> usize {
+    let mut t = first;
+    let mut s = path;
+    let mut at = 0;
+    while s != 0 {
+        let mut variant = 0;
+        if kind_of(t) == Y_DEFINED && definition(first_of(t)) == ENUM {
+            variant = first_named(first_of(t), token_name(N_A.at(s)));
+            s = N_NEXT.at(s);
+        }
+        let name = token_name(N_A.at(s));
+        let mut i = 0;
+        if kind_of(t) == Y_DEFINED {
+            let mut f = field_named(first_of(t), name);
+            if variant != 0 {
+                f = field_named(variant, name);
+            }
+            if f == 0 {
+                fail_name(b"unknown field", name);
+            }
+            i = D_INDEX.at(f);
+        } else {
+            i = L_LOW.at(K_VALUE.at(N_A.at(s)));
+        }
+        at += field_place(t, variant, i);
+        t = list_at(field_types(t, variant), i);
+        s = N_NEXT.at(s);
+    }
+    at
+}
+
 fn literal(e: usize, t: usize) -> usize {
     let token = N_A.at(e);
     let k = K_KIND.at(token) as usize;
@@ -376,7 +408,7 @@ fn literal(e: usize, t: usize) -> usize {
         }
         return number(n);
     }
-    if k == TEXT {
+    if k == TEXT || k == C_TEXT {
         return text_operand(v);
     }
     if k == BYTE_TEXT {
@@ -729,7 +761,9 @@ fn into_raw(e: usize, to: usize) {
     let t = type_at(e);
     let a = N_A.at(e);
     let b = N_B.at(e);
-    if k == E_LITERAL {
+    if k == E_BUILTIN {
+        move_value(to, number(offset_of(type_at(N_C.at(e)), N_C.at(e))), t);
+    } else if k == E_LITERAL {
         move_value(to, literal(e, t), t);
     } else if k == E_PATH {
         into_path(e, to, t);
@@ -806,10 +840,24 @@ fn into_raw(e: usize, to: usize) {
     }
 }
 
+// The number type with this many bytes
+fn whole_type(width: usize) -> usize {
+    for t in Y_U8..Y_U128 {
+        if size_of(t) == width {
+            return t;
+        }
+    }
+    fail(b"constant argument with an odd size")
+}
+
 fn into_path(e: usize, to: usize, t: usize) {
     let u = N_INFO.at(e);
     if N_C.at(u) == A_CONSTANT_PARAMETER {
-        move_value(to, number(constant_value(compute(of_type(first_part(N_B.at(u)))))), t);
+        let mut own = t;
+        if kind_of(t) == Y_DEFINED {
+            own = whole_type(size_of(t));
+        }
+        move_value(to, number(constant_value(compute(of_type(first_part(N_B.at(u)))))), own);
         return;
     }
     let d = N_A.at(u);
@@ -976,7 +1024,7 @@ fn compute_numbers(operator: usize, to: usize, t: usize, x: usize, y: usize, oth
     step(operator_step(operator, t), form, to, x, right, 0);
 }
 
-fn masked_distance(y: usize, t: usize, bits: usize) -> usize {
+pub fn masked_distance(y: usize, t: usize, bits: usize) -> usize {
     if operand(y) == X_NUMBER {
         return number(X_LOW.at(y) & (bits - 1));
     }
@@ -1509,12 +1557,30 @@ fn unsize(to: usize, t: usize, x: usize, from: usize) {
     if k == Y_REFER || k == Y_POINTER || k == Y_FUNCTION {
         let a = first_of(from);
         let b = first_of(t);
-        if k == Y_FUNCTION || is_wide(a) {
+        if k == Y_FUNCTION {
             move_value(to, x, t);
+            return;
+        }
+        if is_wide(a) {
+            let mut up = 0;
+            if kind_of(open_end(a)) == Y_OBJECT {
+                up = way_up(open_end(a), open_end(b));
+            }
+            if up == 0 {
+                move_value(to, x, t);
+            } else {
+                let from_table = kept(behind_by(x, 8), Y_USIZE);
+                move_value(to, x, Y_USIZE);
+                move_value(behind_by(to, 8), new_operand(X_MEMORY, X_OF.at(from_table), minus(8 * up)), Y_USIZE);
+            }
             return;
         }
         move_value(to, x, Y_USIZE);
         move_value(behind_by(to, 8), length_for(a, b), Y_USIZE);
+        return;
+    }
+    if k == Y_LIMITED {
+        unsize(to, first_of(t), x, first_of(from));
         return;
     }
     // a struct around the pointer
@@ -1596,10 +1662,42 @@ fn mark_long(e: usize) -> usize {
             s = N_NEXT.at(s);
         }
         if node(s) == S_VALUE {
-            return mark_long(N_A.at(s));
+            return mark_supers(e) + mark_long(N_A.at(s));
         }
     }
+    if k == E_CALL && node(N_A.at(e)) == E_PATH && is_constructor(N_INFO.at(N_A.at(e))) {
+        // Some(&value)
+        let mut n = 0;
+        let mut one = N_B.at(e);
+        while one != 0 {
+            n += mark_long(one);
+            one = N_NEXT.at(one);
+        }
+        return n;
+    }
     0
+}
+
+fn is_constructor(u: usize) -> bool {
+    if N_C.at(u) != A_DEFINITION {
+        return false;
+    }
+    let k = definition(N_A.at(u));
+    k == VARIANT || k == STRUCT
+}
+
+// The super lets of a block that are not marked yet
+fn mark_supers(e: usize) -> usize {
+    let mut n = 0;
+    let mut s = N_A.at(e);
+    while s != 0 {
+        if node(s) == S_LET && N_D.at(s) == SUPER_LET && N_LONG.at(s) == 0 {
+            N_LONG.put(s, 1);
+            n += 1;
+        }
+        s = N_NEXT.at(s);
+    }
+    n
 }
 
 fn mark_borrowed(e: usize) -> usize {
@@ -1612,6 +1710,12 @@ fn mark_borrowed(e: usize) -> usize {
 }
 
 fn into_block(e: usize, to: usize) {
+    let long_before = LONG_NEXT.get();
+    let supers = mark_supers(e);
+    if supers != 0 {
+        LONG_NEXT.set(HOLDS.get());
+        reserve_holds(supers);
+    }
     let mark = HOLDS.get();
     let labelled = N_B.at(e) != 0;
     let end = new_label();
@@ -1633,6 +1737,9 @@ fn into_block(e: usize, to: usize) {
         } else if k == S_LET {
             lower_let(s);
         } else if k == S_VALUE && N_NEXT.at(s) == 0 {
+            if supers != 0 {
+                LONG_NEXT.set(long_before);
+            }
             rest = HOLDS.get();
             has_value = true;
             if is_try {
@@ -1641,6 +1748,9 @@ fn into_block(e: usize, to: usize) {
                 into_output(e, v, of, to);
             } else {
                 into(N_A.at(s), to);
+            }
+            if NEW_ENDS.get() != 0 {
+                end_scope(rest);
             }
         } else {
             let a = N_A.at(s);
@@ -1711,6 +1821,10 @@ fn lower_let(s: usize) {
     }
     let before = LONG_NEXT.get();
     let mut long = mark_long(e);
+    if N_D.at(s) == SUPER_LET {
+        lower_super_let(s, t);
+        return;
+    }
     let simple = node(p) == P_BIND && N_C.at(p) == 0 && N_B.at(p) == 0;
     let own_place = is_place_after(e, change_count(e));
     if !simple && !own_place && binds_reference(p) {
@@ -1727,11 +1841,42 @@ fn lower_let(s: usize) {
         add_bound(v);
     } else {
         let x = value_place(e, needs_mutable(p));
-        bind(p, x, type_behind(e));
+        let of = type_behind(e);
+        if N_D.at(s) != 0 {
+            let fits = new_label();
+            let other = new_label();
+            test(p, x, of, other);
+            jump(fits);
+            put_label(other);
+            into_without_held(N_D.at(s), own);
+            put_label(fits);
+        }
+        bind(p, x, of);
     }
     end_scope(own);
     LONG_NEXT.set(before);
     hold_bound(mark);
+}
+
+fn lower_super_let(s: usize, t: usize) {
+    let p = N_A.at(s);
+    let place = LONG_NEXT.next();
+    let own = HOLDS.get();
+    let v = new_variable(t);
+    into(N_C.at(s), variable(v));
+    full(v);
+    put_local(N_INFO.at(p), variable(v));
+    hold_at(place, v);
+    end_scope(own);
+}
+
+// The block behind else: what the statement has held so far ends before it
+fn into_without_held(e: usize, own: usize) {
+    let end = HOLDS.get();
+    drop_to(own);
+    hide_held(own);
+    into(e, variable(new_variable(unit())));
+    show_held(own, end);
 }
 
 const MAX_BOUND: usize = 1000000;
@@ -1775,21 +1920,44 @@ fn into_part(e: usize, to: usize) {
 
 // Goes to a label if the condition is false. The variables of if let are held afterwards
 fn condition(e: usize, other: usize) {
+    condition_since(e, other, HOLDS.get(), NEW_ENDS.get() != 0 || node(e) == E_BINARY)
+}
+
+fn has_let(e: usize) -> bool {
+    node(e) == E_LET || node(e) == E_BINARY && N_C.at(e) == AND_AND && (has_let(N_A.at(e)) || has_let(N_B.at(e)))
+}
+
+// ends: what is held since start is dropped before the label, else it is still held there
+fn condition_since(e: usize, other: usize, start: usize, ends: bool) {
     if node(e) == E_LET {
         let of = N_B.at(e);
         let p = N_A.at(e);
         let x = value_place(of, needs_mutable(p));
         let t = type_behind(of);
-        test(p, x, t, other);
+        if ends && HOLDS.get() != start {
+            let fits = new_label();
+            let not = new_label();
+            test(p, x, t, not);
+            jump(fits);
+            put_label(not);
+            drop_to(start);
+            jump(other);
+            put_label(fits);
+        } else {
+            test(p, x, t, other);
+        }
         CONDITION_HOLDS.set(HOLDS.get());
+        if ends {
+            CONDITION_HOLDS.set(start);
+        }
         let mark = BOUND.get();
         bind(p, x, t);
         hold_bound(mark);
         return;
     }
     if node(e) == E_BINARY && N_C.at(e) == AND_AND && N_CHANGE.at(e) == 0 {
-        condition(N_A.at(e), other);
-        condition(N_B.at(e), other);
+        condition_since(N_A.at(e), other, start, ends);
+        condition_since(N_B.at(e), other, start, ends);
         return;
     }
     let mark = HOLDS.get();
@@ -1799,9 +1967,17 @@ fn condition(e: usize, other: usize) {
         v = kept(x, Y_BOOL);
     }
     end_scope(mark);
-    CONDITION_HOLDS.set(mark);
+    CONDITION_HOLDS.set(start);
     if type_behind(e) != Y_NEVER {
-        jump_unless(v, other);
+        if mark != start {
+            let holds = new_label();
+            jump_if(v, holds);
+            drop_to(start);
+            jump(other);
+            put_label(holds);
+        } else {
+            jump_unless(v, other);
+        }
     }
 }
 
@@ -1883,6 +2059,17 @@ fn into_cases(arm: usize, x: usize, t: usize, to: usize, end: usize) {
         WITHOUT_MOVES.set(0);
         BOUND.set(bound);
         condition(N_B.at(arm), next);
+        if has_let(N_B.at(arm)) {
+            // the variables of the condition differ: the arm once more for each case
+            bind(p, x, t);
+            hold_bound(bound);
+            into_part(N_C.at(arm), to);
+            end_scope(mark);
+            jump(end);
+            put_label(next);
+            goes_on = next_choice(p);
+            continue;
+        }
         end_scope(CONDITION_HOLDS.get());
         bind(p, x, t);
         goes_on = next_choice(p);
@@ -1894,6 +2081,11 @@ fn into_cases(arm: usize, x: usize, t: usize, to: usize, end: usize) {
     }
     jump(other);
     put_label(fits);
+    if has_let(N_B.at(arm)) {
+        step(R_NEVER, 0, 0, 0, 0, 0);
+        put_label(other);
+        return;
+    }
     hold_bound(bound);
     into_part(N_C.at(arm), to);
     end_scope(mark);
@@ -2025,6 +2217,15 @@ fn lower_inputs(first: usize, skip: usize) {
     }
 }
 
+static NEW_ENDS: Number = Number::new(); // 1: values end as in edition 2024
+
+fn set_ends(d: usize) {
+    NEW_ENDS.set(0);
+    if C_EDITION.at(D_CRATE.at(d)) >= 2024 {
+        NEW_ENDS.set(1);
+    }
+}
+
 pub fn lower_function(f: usize) {
     let k = FUN_KIND.at(f) as usize;
     let of = FUN_OF.at(f);
@@ -2039,6 +2240,7 @@ pub fn lower_function(f: usize) {
     keep(PANIC_PLACE.get());
     keep(WITHOUT_MOVES.get());
     keep(CONDITION_HOLDS.get());
+    keep(NEW_ENDS.get());
     WITHOUT_MOVES.set(0);
     LIST.set(list);
     CLOSURE_AT_WORK.set(0);
@@ -2055,6 +2257,7 @@ pub fn lower_function(f: usize) {
         step(R_RETURN, 0, 0, 0, 0, 0);
         finish_drops();
     } else if k == F_CONSTANT {
+        set_ends(of);
         work = work_on(of);
         check_body(of);
         let t = of_type(type_of(of));
@@ -2069,6 +2272,7 @@ pub fn lower_function(f: usize) {
         finish_function();
         work_on(work);
     } else if k == F_CLOSURE {
+        set_ends(body_owner(of));
         work = work_on(body_owner(of));
         check_body(body_owner(of));
         let t = new_type(Y_CLOSURE, of, list, 0);
@@ -2095,6 +2299,7 @@ pub fn lower_function(f: usize) {
         finish_function();
         work_on(work);
     } else {
+        set_ends(of);
         work = work_on(of);
         check_body(of);
         new_inputs(signature_types(f));
@@ -2109,6 +2314,7 @@ pub fn lower_function(f: usize) {
         finish_function();
         work_on(work);
     }
+    NEW_ENDS.set(take_kept());
     CONDITION_HOLDS.set(take_kept());
     WITHOUT_MOVES.set(take_kept());
     PANIC_PLACE.set(take_kept());

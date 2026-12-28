@@ -558,7 +558,7 @@ fn put_variants(starts: usize, first: usize, start: usize, way: usize) -> usize 
     size
 }
 
-fn larger(a: usize, b: usize) -> usize {
+pub fn larger(a: usize, b: usize) -> usize {
     if a > b {
         return a;
     }
@@ -810,8 +810,42 @@ pub fn is_wide(t: usize) -> bool {
     end != 0 && kind_of(end) != Y_DEFINED
 }
 
+// Types with only some of the values of another one: from low to high, where low may be greater than high
+static LIMITS: Number = Number::new();
+static LIMIT_LOW: Wide<10000> = Wide::new();
+static LIMIT_HIGH: Wide<10000> = Wide::new();
+
+pub fn new_limits(low: usize, high: usize) -> usize {
+    for i in 0..LIMITS.get() {
+        if LIMIT_LOW.at(i) == low && LIMIT_HIGH.at(i) == high {
+            return i;
+        }
+    }
+    let i = LIMITS.next();
+    LIMIT_LOW.put(i, low);
+    LIMIT_HIGH.put(i, high);
+    i
+}
+
+fn lay_out_limited(t: usize) {
+    let of = first_of(t);
+    let size = size_of(of);
+    let low = LIMIT_LOW.at(second_of(t));
+    let high = LIMIT_HIGH.at(second_of(t));
+    FREE_COUNT.set(0);
+    if kind_of(of) == Y_POINTER {
+        keep_free(0, 8, 0, 1);
+    } else if size == 16 {
+        // everything but 0
+        keep_free(0, 16, 0, (low == 1 && high == !0) as usize);
+    } else {
+        keep_free(0, size, high.wrapping_add(1) & greatest(size), low.wrapping_sub(high).wrapping_sub(1) & greatest(size));
+    }
+    keep_layout(t, size, align_of(of), form_of(of));
+}
+
 fn lay_out_simple(t: usize) {
-    let sizes: [usize; 19] = [0, 1, 4, 0, 1, 2, 4, 8, 16, 8, 1, 2, 4, 8, 16, 8, 4, 8, 0];
+    let sizes: [usize; 21] = [0, 1, 4, 0, 1, 2, 4, 8, 16, 8, 1, 2, 4, 8, 16, 8, 2, 4, 8, 16, 0];
     let size = sizes[t];
     FREE_COUNT.set(0);
     if t == Y_NEVER {
@@ -864,6 +898,8 @@ pub fn lay_out(t: usize) {
         } else {
             keep_layout(t, 8, 8, M_8);
         }
+    } else if k == Y_LIMITED {
+        lay_out_limited(t);
     } else if k == Y_ITEM {
         FREE_COUNT.set(0);
         keep_layout(t, 0, 1, EMPTY);

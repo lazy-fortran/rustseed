@@ -90,6 +90,17 @@ fn macro_of_used_crates(crate_: usize, name: usize) -> usize {
     0
 }
 
+pub fn macro_above(list: usize, name: usize) -> usize {
+    let mut r = list;
+    while r != 0 {
+        if D_NAME.at(R_MACRO.at(r)) == name {
+            return R_MACRO.at(r);
+        }
+        r = RULE_NEXT.at(r);
+    }
+    0
+}
+
 pub fn find_macro(path: usize) -> usize {
     let first = N_A.at(path);
     let mut name = K_VALUE.at(N_A.at(first));
@@ -97,12 +108,9 @@ pub fn find_macro(path: usize) -> usize {
         name = intern(b"r#try");
     }
     if N_NEXT.at(first) == 0 && N_D.at(path) == 0 {
-        let mut r = MACROS.get();
-        while r != 0 {
-            if D_NAME.at(R_MACRO.at(r)) == name {
-                return R_MACRO.at(r);
-            }
-            r = RULE_NEXT.at(r);
+        let d = macro_above(MACROS.get(), name);
+        if d != 0 {
+            return d;
         }
     }
     let d = resolve_macro(path, HERE.get());
@@ -154,6 +162,9 @@ fn fragment(name: usize) -> usize {
     }
     if is_name(name, words[13]) {
         return F_PATTERN;
+    }
+    if is_name(name, b"expr_2021") {
+        return FRAGMENT_EXPRESSION;
     }
     0
 }
@@ -255,12 +266,12 @@ fn skip_fragment(of: usize) -> usize {
         return P.get();
     }
     if of == FRAGMENT_EXPRESSION {
-        if !starts_expression() || is_word(W_UNDERSCORE) || is_word(W_LET) {
+        if !starts_expression() || is_word(W_UNDERSCORE) && C_EDITION.at(D_CRATE.at(WRITER.get())) < 2024 || is_word(W_LET) {
             return NO;
         }
         expression();
     } else if of == F_TYPE {
-        if closes(k) || k == COMMA || k == SEMICOLON || k == FAT_ARROW || k == ASSIGN || k >= INTEGER && k <= BYTE {
+        if !is_path_start() && !starts(AND) && k != NAME && k != MUL && k != NOT && k != OPEN && k != OPEN_SQUARE && k != QUESTION && k != LIFETIME {
             return NO;
         }
         read_type_without_plus();
@@ -287,6 +298,9 @@ fn skip_fragment(of: usize) -> usize {
             }
             if take(ASSIGN) {
                 expression();
+            }
+            if take_word(W_ELSE) {
+                read_block();
             }
         } else if is_item_start() {
             skip_item();
@@ -546,25 +560,131 @@ fn add_driver(first: usize, name: usize) {
     }
 }
 
+const MAX_REPEATS: usize = 1000;
+static REPEATS: Number = Number::new();
+static REPEAT: Table<MAX_REPEATS> = Table::new(); // which time it is, for each $( ) around
+
+// How many of this parameter are in the list
+fn count_leaves(list: usize, name: usize) -> usize {
+    let mut n = 0;
+    let mut one = list;
+    while one != 0 {
+        if N_KIND.at(one) as usize == LEAF {
+            if N_A.at(one) == name {
+                n += 1;
+            }
+        } else if declares(N_A.at(one), name) {
+            let mut frame = N_B.at(one);
+            while frame != 0 {
+                n += count_leaves(N_A.at(frame), name);
+                frame = N_NEXT.at(frame);
+            }
+        }
+        one = N_NEXT.at(one);
+    }
+    n
+}
+
+fn count_parameter(name: usize) -> usize {
+    let mut i = FRAMES.get();
+    while i > 0 {
+        i -= 1;
+        let n = count_leaves(FRAME_AT.at(i), name);
+        if n > 0 {
+            return n;
+        }
+    }
+    0
+}
+
+// The parts of concat(...) between open and its end as one name
+fn concat_name(open: usize) -> usize {
+    let mut t = open + 1;
+    let mut text = W_NOTHING;
+    while t < K_VALUE.at(open) {
+        let mut part = t;
+        let k = K_KIND.at(t) as usize;
+        if k == DOLLAR {
+            let leaf = find_leaf(K_VALUE.at(t + 1));
+            if leaf == 0 {
+                fail_at(t, b"parameter expected");
+            }
+            part = N_B.at(leaf);
+            while K_KIND.at(part) as usize == OPEN_GROUP {
+                part += 1;
+            }
+            t += 1;
+        }
+        if K_KIND.at(part) as usize != COMMA {
+            let more = token_name(part);
+            name_name(text);
+            name_name(more);
+            text = name_done();
+        }
+        t += 1;
+    }
+    text
+}
+
+// ${name(...)} with the brace at open
+fn write_operation(open: usize) {
+    let name = K_VALUE.at(open + 1);
+    let bracket = open + 2;
+    let mut n = 0;
+    if is_name(name, b"ignore") {
+        return;
+    }
+    if is_name(name, b"concat") {
+        let text = concat_name(bracket);
+        new_token(NAME, text, context_of(K_CONTEXT.at(open + 1)), K_PLACE.at(open));
+        return;
+    }
+    if is_name(name, b"count") {
+        let mut t = bracket + 1;
+        if K_KIND.at(t) as usize == DOLLAR {
+            t += 1;
+        }
+        n = count_parameter(K_VALUE.at(t));
+    } else if is_name(name, b"index") {
+        let mut outer = 1;
+        if K_KIND.at(bracket + 1) as usize == INTEGER {
+            outer += L_LOW.at(K_VALUE.at(bracket + 1));
+        }
+        n = REPEAT.at(REPEATS.get() - outer);
+    } else {
+        fail_at(open, b"unknown operation of macros");
+    }
+    name_number(n);
+    let text = name_done();
+    new_token(INTEGER, new_integer(n, 0, W_NOTHING, text), 0, K_PLACE.at(open));
+}
+
 fn write_times(open: usize, separator: usize) {
     let close = K_VALUE.at(open);
     let first = DRIVERS.get();
     let frames = FRAMES.get();
-    for b in open + 1..close {
+    let mut b = open + 1;
+    while b < close {
         if K_KIND.at(b) as usize == DOLLAR && K_KIND.at(b + 1) as usize == NAME {
             add_driver(first, K_VALUE.at(b + 1));
+        } else if K_KIND.at(b) as usize == DOLLAR && K_KIND.at(b + 1) as usize == OPEN_BRACE && is_name(K_VALUE.at(b + 2), b"count") {
+            b = K_VALUE.at(b + 1);
         }
+        b += 1;
     }
     let last = DRIVERS.get();
     if last == first {
         fail_at(open, b"nothing to repeat in macro");
     }
     limit(frames + last - first, MAX_FRAMES);
+    let depth = REPEATS.next();
     let mut n = 0;
     loop {
+        REPEAT.put(depth, n);
         for i in first..last {
             let frame = DRIVER.at(i);
             if frame == 0 {
+                REPEATS.set(depth);
                 FRAMES.set(frames);
                 DRIVERS.set(first);
                 return;
@@ -611,6 +731,11 @@ fn write_tokens(first: usize, end: usize) {
                 b = times + 1;
                 continue;
             }
+            if after == OPEN_BRACE {
+                write_operation(b + 1);
+                b = K_VALUE.at(b + 1) + 1;
+                continue;
+            }
             if after == NAME && K_VALUE.at(b + 1) == W_CRATE {
                 new_token(DOLLAR_CRATE, D_CRATE.at(WRITER.get()), context_of(K_CONTEXT.at(b + 1)), K_PLACE.at(b));
                 b += 2;
@@ -638,6 +763,7 @@ fn write_body(d: usize, list: usize, first: usize, end: usize, call: usize) -> u
     FIRST_CONTEXT.set(CONTEXTS.get() + 1);
     FRAME_AT.put(0, list);
     FRAMES.set(1);
+    REPEATS.set(0);
     write_tokens(first, end);
     let last = new_token(END, 0, context_of(0), K_PLACE.at(call));
     pair_brackets(start);

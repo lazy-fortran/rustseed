@@ -117,7 +117,7 @@ fn find_impl_types(d: usize, list: usize) {
             }
         } else if k == T_BINDING {
             find_impl_types(d, N_B.at(n));
-        } else if k == T_REFER || k == T_POINTER || k == T_SLICE || k == T_ARRAY {
+        } else if k == T_REFER || k == T_POINTER || k == T_SLICE || k == T_ARRAY || k == T_LIMITED {
             find_impl_types(d, N_A.at(n));
         } else if k == T_TUPLE {
             find_impl_types(d, N_A.at(n));
@@ -592,6 +592,38 @@ fn lower_signature(signature: usize) -> usize {
     new_list(m)
 }
 
+// The number at one end of a range, or of all numbers of the type
+fn limit_at(n: usize, of: usize, usual: usize) -> usize {
+    if n == 0 {
+        return usual;
+    }
+    constant_value(compute(lower_constant(n, of)))
+}
+
+// pattern_type!(T is pattern): !null, a range or a | b, which ends at the end of a and goes on where b starts
+fn lower_limits(pattern: usize, of: usize) -> usize {
+    if node(pattern) == P_NOT {
+        return new_limits(1, 0);
+    }
+    let mut first = pattern;
+    let mut last = pattern;
+    if node(pattern) == P_OR {
+        last = N_A.at(pattern);
+        first = N_NEXT.at(last);
+    }
+    let width = size_of(of);
+    let mut least = 0;
+    if is_signed(of) && width < 16 {
+        least = 1 << (width * 8 - 1);
+    }
+    let low = limit_at(N_A.at(first), of, least);
+    let mut high = limit_at(N_B.at(last), of, least.wrapping_sub(1));
+    if N_B.at(last) != 0 && N_C.at(last) == 0 {
+        high = high.wrapping_sub(1);
+    }
+    new_limits(low & greatest(width), high & greatest(width))
+}
+
 pub fn lower_type(n: usize) -> usize {
     let k = node(n);
     work_at(n);
@@ -611,6 +643,10 @@ pub fn lower_type(n: usize) -> usize {
     if k == T_ARRAY {
         let of = lower_type(N_A.at(n));
         return new_type(Y_ARRAY, of, lower_constant(N_B.at(n), Y_USIZE), 0);
+    }
+    if k == T_LIMITED {
+        let of = lower_type(N_A.at(n));
+        return new_type(Y_LIMITED, of, lower_limits(N_B.at(n), of), 0);
     }
     if k == T_TUPLE {
         return tuple(lower_list(N_A.at(n)));
@@ -852,7 +888,8 @@ fn lower_bindings(d: usize, arguments: usize, written: usize, after: usize) -> u
 fn has_maybe(bounds: usize) -> bool {
     let mut b = bounds;
     while b != 0 {
-        if N_B.at(b) != 0 {
+        let name = segment_name(last_segment(N_A.at(b)));
+        if N_B.at(b) != 0 || is_name(name, b"PointeeSized") || is_name(name, b"MetaSized") {
             return true;
         }
         b = N_NEXT.at(b);
@@ -1272,6 +1309,13 @@ pub fn object_value(t: usize, i: usize) -> usize {
     list_at(second_of(t), list_count(second_of(t)) - object_items(t) + i)
 }
 
+// A dyn type for the table of a trait with these arguments, of which the first one is Self. Tables do not name associated types
+pub fn object_of(of_trait: usize, arguments: usize) -> usize {
+    let forms = mark_forms();
+    push_form(0);
+    new_type(Y_OBJECT, of_trait, list_behind(arguments, 1), form_list(forms))
+}
+
 // The same type without its auto traits
 pub fn plain_object(t: usize) -> usize {
     let forms = mark_forms();
@@ -1323,6 +1367,13 @@ pub fn head_of(t: usize) -> usize {
     }
     if k == Y_REFER || k == Y_POINTER {
         return k * 2 + second_of(t);
+    }
+    if k == Y_LIMITED {
+        let head = head_of(first_of(t));
+        if head == 0 {
+            return 0;
+        }
+        return 500 + head;
     }
     if k == Y_TUPLE {
         return 100 + list_count(second_of(t));

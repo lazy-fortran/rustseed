@@ -65,6 +65,10 @@ fn holds(t: usize) -> bool {
         let end = K_VALUE.at(t + 1);
         let mut i = t + 2;
         let all = is_name(name, b"all");
+        if is_name(name, b"version") {
+            CONDITION_END.set(end + 1);
+            return true;
+        }
         let mut result = all;
         while i < end {
             let one = holds(i);
@@ -91,11 +95,18 @@ fn holds(t: usize) -> bool {
         return setting(CRATE.get(), b'c', name_done()) != 0;
     }
     CONDITION_END.set(t + 1);
+    if name == W_TRUE || name == W_FALSE {
+        return name == W_TRUE;
+    }
     setting(CRATE.get(), b'c', name) != 0
 }
 
 pub fn condition_holds(t: usize) -> bool {
     holds(t)
+}
+
+pub fn behind_condition() -> usize {
+    CONDITION_END.get()
 }
 
 fn add_attribute(list: usize, start: usize, end: usize) -> usize {
@@ -114,6 +125,18 @@ fn add_attribute(list: usize, start: usize, end: usize) -> usize {
             }
         }
         return result;
+    }
+    if K_KIND.at(start) as usize == NAME && K_VALUE.at(start) == W_UNSAFE {
+        // unsafe(no_mangle)
+        return add_attribute(list, start + 2, end - 1);
+    }
+    if K_KIND.at(start) as usize == COLONS {
+        // ::core::prelude::v1::derive(...)
+        let mut last = start + 1;
+        while K_KIND.at(last + 1) as usize == COLONS {
+            last += 2;
+        }
+        return add_attribute(list, last, end);
     }
     join(list, new_node(A_ATTRIBUTE, start, end, 0, start))
 }
@@ -228,6 +251,11 @@ fn read_visibility() -> usize {
         return real_module(HERE.get());
     }
     IS_PUBLIC.set(1);
+    read_limits()
+}
+
+// Behind pub
+fn read_limits() -> usize {
     if is(OPEN) && ahead(1) == NAME {
         let v = K_VALUE.at(P.get() + 1);
         let close = value();
@@ -256,7 +284,10 @@ pub fn is_item_start() -> bool {
     let k = ahead(1);
     let w = K_VALUE.at(P.get() + 1);
     if v == W_CONST {
-        return k == NAME && w != W_MOVE;
+        return k == NAME && w != W_MOVE && w != W_FOR && w != W_STATIC;
+    }
+    if v == W_SAFE || v == W_FINAL {
+        return k == NAME && is_reserved(w) && w != W_AS;
     }
     if v == W_UNSAFE {
         return k == NAME;
@@ -285,8 +316,10 @@ pub fn is_item_start() -> bool {
 // Without reading it: to its semicolon or brace
 pub fn skip_item() {
     read_visibility();
+    take_word(W_SAFE);
+    take_word(W_FINAL);
     let mut to_semicolon = is_word(W_USE) || is_word(W_STATIC) || is_word(W_TYPE);
-    if is_word(W_CONST) && !(ahead(1) == NAME && (K_VALUE.at(P.get() + 1) == W_FN || K_VALUE.at(P.get() + 1) == W_UNSAFE || K_VALUE.at(P.get() + 1) == W_EXTERN)) {
+    if is_word(W_CONST) && !(ahead(1) == NAME && is_function_word(K_VALUE.at(P.get() + 1))) {
         to_semicolon = true;
     }
     loop {
@@ -327,7 +360,7 @@ fn read_generics() -> usize {
             let of = read_type();
             let mut usual = 0;
             if take(ASSIGN) {
-                usual = unary();
+                usual = read_type_or_constant();
             }
             let one = new_node(A_PARAMETER, place, 0, usual, place);
             N_D.put(one, of);
@@ -356,22 +389,13 @@ fn read_generics() -> usize {
     generics
 }
 
-fn skip_lifetimes() {
-    if is_word(W_FOR) && ahead(1) == LESS {
-        next();
-        next();
-        while !take_start(GREATER) {
-            next();
-        }
-    }
-}
-
 fn read_conditions(generics: usize) {
     if !take_word(W_WHERE) {
         return;
     }
     let mut list = N_B.at(generics);
     while !is(OPEN_BRACE) && !is(SEMICOLON) && !is(ASSIGN) && !is(END) {
+        let wanted = attributes_allow(read_attributes(0));
         let t = P.get();
         if take_lifetime() {
             expect(COLON);
@@ -379,11 +403,13 @@ fn read_conditions(generics: usize) {
                 next();
             }
         } else {
-            skip_lifetimes();
+            skip_for();
             let of = read_type();
             expect(COLON);
             let bounds = read_bounds();
-            list = join(list, new_node(A_CONDITION, of, bounds, 0, t));
+            if wanted {
+                list = join(list, new_node(A_CONDITION, of, bounds, 0, t));
+            }
         }
         if !take(COMMA) {
             break;
@@ -560,6 +586,15 @@ fn read_tuple_fields(d: usize) {
     next();
 }
 
+pub fn skip_expression() {
+    let skim = SKIM.get();
+    let nodes = NODES.get();
+    SKIM.set(1);
+    expression();
+    SKIM.set(skim);
+    NODES.set(nodes);
+}
+
 fn read_named_fields(d: usize) {
     next();
     let mut index = 0;
@@ -570,8 +605,15 @@ fn read_named_fields(d: usize) {
         next();
         expect(COLON);
         let of = read_type();
+        let mut usual = 0;
+        if take(ASSIGN) {
+            usual = P.get();
+            skip_expression();
+        }
         if attributes_allow(attributes) {
             let f = new_definition(FIELD, K_VALUE.at(t), d);
+            D_BODY.put(f, usual);
+            D_MACROS.put(f, MACROS.get());
             D_NODE.put(f, of);
             D_INDEX.put(f, index);
             D_VISIBLE.put(f, visible);
@@ -632,12 +674,7 @@ fn read_enum(d: usize) {
         if take(ASSIGN) {
             D_BODY.put(v, P.get());
             D_MACROS.put(v, MACROS.get());
-            let skim = SKIM.get();
-            let nodes = NODES.get();
-            SKIM.set(1);
-            expression();
-            SKIM.set(skim);
-            NODES.set(nodes);
+            skip_expression();
         }
         let mut f = D_FIRST.at(v);
         while f != 0 {
@@ -687,7 +724,8 @@ fn read_impl(d: usize) {
     }
     D_GENERICS.put(d, generics);
     take_word(W_CONST);
-    if take(NOT) {
+    if is(NOT) && ahead(1) != OPEN_BRACE {
+        next();
         set_flag(d, NEGATIVE);
     }
     let first = read_type();
@@ -1022,6 +1060,10 @@ fn read_foreign(abi: usize, attributes: usize) {
             continue;
         }
         let visible = read_visibility();
+        let safe = take_word(W_SAFE);
+        if !safe {
+            take_word(W_UNSAFE);
+        }
         if take_word(W_STATIC) {
             take_word(W_MUT);
             let t = take_name();
@@ -1060,6 +1102,7 @@ fn read_foreign_item(abi: usize, _attributes: usize) {
 }
 
 fn read_foreign_function(abi: usize, own: usize, visible: usize) {
+    take_word(W_SAFE);
     take_word(W_UNSAFE);
     expect_word(W_FN);
     let t = take_name();
@@ -1163,7 +1206,15 @@ pub fn read_item(module: usize, owner: usize) {
     if owner != 0 && (definition(owner) == TRAIT || D_NODE.at(owner) != 0) {
         visible = 0;
     }
+    if is_word(W_IMPL) && ahead(1) == OPEN && K_KIND.at(K_VALUE.at(P.get() + 1) + 1) as usize == NAME && ahead(2) == NAME {
+        // impl(crate) trait: who may implement it is not checked
+        next();
+        P.set(value() + 1);
+    }
     let mut flags = 0;
+    if is_word(W_FINAL) && ahead(1) == NAME {
+        next();
+    }
     if is_word(W_DEFAULT) && ahead(1) == NAME {
         next();
         flags |= DEFAULT;
@@ -1175,8 +1226,10 @@ pub fn read_item(module: usize, owner: usize) {
         next();
         flags |= CONST;
     }
-    if take_word(W_ASYNC) {
-        wrong(b"async is not supported");
+    if is_word(W_ASYNC) {
+        // not supported: what uses the function does not find it
+        skip_item();
+        return;
     }
     if is_word(W_UNSAFE) {
         next();
@@ -1291,8 +1344,9 @@ pub fn read_item(module: usize, owner: usize) {
     }
 }
 
+// Behind const
 fn is_function_word(w: usize) -> bool {
-    w == W_FN || w == W_UNSAFE || w == W_EXTERN || w == W_ASYNC
+    w == W_FN || w == W_UNSAFE || w == W_EXTERN || w == W_ASYNC || w == W_TRAIT || w == W_IMPL || w == W_AUTO
 }
 
 fn read_extern_crate(attributes: usize, visible: usize) {

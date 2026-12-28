@@ -718,6 +718,10 @@ fn pass_step(r: usize, next: usize) -> bool {
     if k == R_JUMP {
         return next == 0 || R_KIND.at(next) as usize != R_LABEL || R_A.at(next) != R_A.at(r);
     }
+    if k == R_HELP && R_A.at(r) == H_IN_COMPILER {
+        becomes_move(r, number(0), Y_BOOL);
+        return !note_value(R_TO.at(r), R_A.at(r), R_B.at(r));
+    }
     if k == R_CALL || k == R_HELP {
         if k == R_CALL {
             R_A.put(r, passed(R_A.at(r)));

@@ -112,7 +112,7 @@ fn contains(t: usize, v: usize) -> bool {
     if k == Y_OPEN {
         return first_of(t) == v;
     }
-    if k == Y_REFER || k == Y_POINTER || k == Y_SLICE {
+    if k == Y_REFER || k == Y_POINTER || k == Y_SLICE || k == Y_LIMITED {
         return contains(first_of(t), v);
     }
     if k == Y_ARRAY {
@@ -240,7 +240,7 @@ pub fn unify(first: usize, second: usize) -> bool {
     if k <= LAST_SIMPLE || k == Y_VALUE || k == Y_PARAMETER || k == Y_ERROR {
         return false;
     }
-    if k == Y_REFER || k == Y_POINTER || k == Y_SLICE {
+    if k == Y_REFER || k == Y_POINTER || k == Y_SLICE || k == Y_LIMITED {
         return second_of(a) == second_of(b) && unify(first_of(a), first_of(b));
     }
     if k == Y_ARRAY {

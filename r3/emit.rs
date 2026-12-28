@@ -88,7 +88,7 @@ fn want_data(piece: usize) {
     }
     AL_STATE.put(piece, 1);
     let d = AL_STATIC.at(piece);
-    if d != 0 && has(d, FOREIGN) {
+    if d != 0 && has(d, FOREIGN) && !is_weak(d) {
         fail_name(b"the program needs the static", symbol_name(d));
     }
     let size = AL_SIZE.at(piece);
@@ -286,12 +286,12 @@ fn name_root(name: &[u8]) {
 pub fn emit_program(main: usize) {
     let result = list_at(exact_list(signature_of(main)), 0);
     let start = function(F_BODY, language(b"start"), list_of(result));
-    // main(count, arguments) calls start(own main, count, arguments)
-    put_text(b":main\nreserve 8\nstack_to t2\nstore64 t1 t2 0\ncopy t1 t0\n");
+    // main(count, arguments) calls start(own main, count, arguments, 0: the usual way with closed pipes)
+    put_text(b":main\nreserve 10\nstack_to t2\nstore64 t1 t2 0\nset t1 0\nstore64 t1 t2 8\ncopy t1 t0\n");
     function_into(function(F_BODY, main, 0), 0);
     put_text(b"call ");
     put_target(start);
-    put_text(b"\ndrop 8\nreturn\n");
+    put_text(b"\ndrop 10\nreturn\n");
     name_root(b"start_program");
     emit_initializers();
     let mut i = 0;

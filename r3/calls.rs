@@ -69,11 +69,16 @@ pub const INTRINSIC: usize = 2; // the compiler knows it: the result is its defi
 
 fn foreign_target(d: usize) -> usize {
     let abi = N_D.at(D_NODE.at(d));
-    if abi != 0 && (is_name(abi, b"rust-intrinsic") || is_name(abi, b"platform-intrinsic")) {
+    if abi != 0 && (is_name(abi, b"rust-intrinsic") || is_name(abi, b"platform-intrinsic") || is_name(abi, b"llvm-intrinsic")) {
         WAY.set(INTRINSIC);
         return d;
     }
     let name = symbol_name(d);
+    if starts_with(name, b"__rust_no_alloc_shim") {
+        // only a mark for linkers
+        WAY.set(INTRINSIC);
+        return d;
+    }
     let mut own = find_symbol(name);
     if is_name(name, b"__rust_alloc_error_handler") {
         own = find_symbol(intern(b"__rdl_oom"));
@@ -147,7 +152,11 @@ fn find_target(d: usize, list: usize) -> usize {
     if has(d, FOREIGN) {
         return foreign_target(d);
     }
-    if d == language(b"drop_in_place") {
+    if attribute(d, b"rustc_intrinsic") != 0 && (D_BODY.at(d) == 0 || is_own_intrinsic(d)) {
+        WAY.set(INTRINSIC);
+        return d;
+    }
+    if d == language(b"drop_in_place") || d == language(b"drop_glue") {
         return function(F_DROP, list_at(list, 0), 0);
     }
     let owner = D_PARENT.at(d);
@@ -212,7 +221,8 @@ pub fn resolved_method(of_trait: usize, name: &[u8], list: usize) -> usize {
     target_of(member_with_kind(of_trait, intern(name), FUNCTION), list)
 }
 
-// ------ Tables of methods for dyn types: drop, size, alignment, then the methods of the trait and of those above it
+// ------ Tables of methods for dyn types: drop, size, alignment, then the methods of the traits above and of the trait itself.
+// So the table begins as that of the first trait above it. Tables of other traits above stand in front of it as addresses
 
 const MAX_IN_TABLE: usize = 100000;
 static IT_TRAIT: Table<MAX_IN_TABLE> = Table::new();
@@ -225,9 +235,6 @@ fn add_table_trait(of_trait: usize, arguments: usize) {
             return;
         }
     }
-    let i = IN_TABLE.next();
-    IT_TRAIT.put(i, of_trait);
-    IT_LIST.put(i, arguments);
     let mut q = traits_above(of_trait);
     while q > 1 {
         if Q_ITEM.at(q) == 0 {
@@ -235,6 +242,81 @@ fn add_table_trait(of_trait: usize, arguments: usize) {
         }
         q = Q_NEXT.at(q);
     }
+    let i = IN_TABLE.next();
+    IT_TRAIT.put(i, of_trait);
+    IT_LIST.put(i, arguments);
+}
+
+fn has_methods(of_trait: usize) -> bool {
+    let mut d = D_FIRST.at(of_trait);
+    while d != 0 {
+        if is_dispatched(d) {
+            return true;
+        }
+        d = D_NEXT.at(d);
+    }
+    false
+}
+
+// Puts what a table needs on the stack of lists, which keeps it while the work goes on: trait, arguments and the number of the
+// address in front of the table, 0 if this table can be used for the trait itself
+fn push_table(object: usize, t: usize) {
+    if first_of(object) == 0 {
+        return;
+    }
+    let m = mark_list();
+    IN_TABLE.set(0);
+    add_table_trait(first_of(object), exact_list(object_arguments(object, t)));
+    for i in 0..IN_TABLE.get() {
+        if has_methods(IT_TRAIT.at(i)) {
+            push(IT_TRAIT.at(i));
+            push(IT_LIST.at(i));
+            push(0);
+        }
+    }
+    let end = mark_list();
+    let mut addresses = 0;
+    let mut i = m + 3;
+    while i < end {
+        // the methods up to this trait are those of its own table, or not
+        IN_TABLE.set(0);
+        add_table_trait(stack_at(i), stack_at(i + 1));
+        let mut at = m;
+        let mut same = true;
+        for j in 0..IN_TABLE.get() {
+            if has_methods(IT_TRAIT.at(j)) {
+                same = same && stack_at(at) == IT_TRAIT.at(j) && stack_at(at + 1) == IT_LIST.at(j);
+                at += 3;
+            }
+        }
+        if !same || at != i + 3 {
+            addresses += 1;
+            change_stack(i + 2, addresses);
+        }
+        i += 3;
+    }
+}
+
+fn drop_table(m: usize) {
+    while mark_list() > m {
+        drop_last();
+    }
+}
+
+// From the table of one dyn type to that of one with a trait above: 0 if it is the same, or the number of its address
+pub fn way_up(from: usize, to: usize) -> usize {
+    let m = mark_list();
+    push_table(from, from);
+    let mut result = 0;
+    let mut i = m;
+    while i < mark_list() {
+        if first_of(to) == stack_at(i) && exact_list(object_arguments(to, from)) == stack_at(i + 1) {
+            result = stack_at(i + 2);
+        }
+        i += 3;
+    }
+    drop_table(m);
+    result
 }
 
 // Whether a method can be called through a table
@@ -294,18 +376,10 @@ pub fn method_table(t: usize, object: usize) -> usize {
         b = TB_NEXT.at(b);
     }
     let m = mark_list();
-    if first_of(object) != 0 {
-        IN_TABLE.set(0);
-        add_table_trait(first_of(object), exact_list(object_arguments(object, t)));
-        let count = IN_TABLE.get();
-        for i in 0..count {
-            push(IT_TRAIT.at(i));
-            push(IT_LIST.at(i));
-        }
-    }
-    // the stack of lists keeps the traits, since the work below needs tables itself
+    push_table(object, t);
     let end = mark_list();
     let mut entries = 3;
+    let mut addresses = 0;
     let mut i = m;
     while i < end {
         let mut d = D_FIRST.at(stack_at(i));
@@ -315,9 +389,10 @@ pub fn method_table(t: usize, object: usize) -> usize {
             }
             d = D_NEXT.at(d);
         }
-        i += 2;
+        addresses = larger(addresses, stack_at(i + 2));
+        i += 3;
     }
-    let place = new_data(8 * entries, 8);
+    let place = new_data(8 * (addresses + entries), 8) + 8 * addresses;
     b = TABLES.next() + 1;
     limit(b, 4000000);
     TB_TYPE.put(b, t);
@@ -345,11 +420,13 @@ pub fn method_table(t: usize, object: usize) -> usize {
             }
             d = D_NEXT.at(d);
         }
-        i += 2;
+        if stack_at(i + 2) != 0 {
+            let above = method_table(t, object_of(stack_at(i), stack_at(i + 1)));
+            put_address(place - 8 * stack_at(i + 2), above);
+        }
+        i += 3;
     }
-    while mark_list() > m {
-        drop_last();
-    }
+    drop_table(m);
     place
 }
 

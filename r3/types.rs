@@ -22,27 +22,30 @@ pub const Y_I32: usize = 12;
 pub const Y_I64: usize = 13;
 pub const Y_I128: usize = 14;
 pub const Y_ISIZE: usize = 15;
-pub const Y_F32: usize = 16;
-pub const Y_F64: usize = 17;
-pub const Y_NEVER: usize = 18;
-pub const LAST_SIMPLE: usize = 18;
-pub const Y_OPEN: usize = 20; // to be found: number of the variable
-pub const Y_DEFINED: usize = 21; // struct, enum, union or foreign type: definition, arguments
-pub const Y_REFER: usize = 22; // type, mutable
-pub const Y_POINTER: usize = 23; // type, mutable
-pub const Y_SLICE: usize = 24; // type
-pub const Y_ARRAY: usize = 25; // type, count
-pub const Y_TUPLE: usize = 26; // -, parts
-pub const Y_FUNCTION: usize = 27; // form (1 C, 2 variable arguments), inputs and result
-pub const Y_ITEM: usize = 28; // one function: definition, arguments
-pub const Y_CLOSURE: usize = 29; // definition, arguments of the function around it
-pub const Y_OBJECT: usize = 30; // trait, arguments behind Self and then given associated types, their definitions behind auto traits and 0
-pub const Y_PARAMETER: usize = 31; // index, definition
-pub const Y_ASSOCIATED: usize = 32; // definition of the associated type, arguments: Self first
-pub const Y_OPAQUE: usize = 33; // definition, arguments
-pub const Y_VALUE: usize = 34; // a constant: low half, high half, type
-pub const Y_CONSTANT: usize = 35; // a constant to be computed: definition, arguments
-pub const Y_ERROR: usize = 36;
+pub const Y_F16: usize = 16; // no calculation with it and with f128
+pub const Y_F32: usize = 17;
+pub const Y_F64: usize = 18;
+pub const Y_F128: usize = 19;
+pub const Y_NEVER: usize = 20;
+pub const LAST_SIMPLE: usize = 20;
+pub const Y_OPEN: usize = 22; // to be found: number of the variable
+pub const Y_DEFINED: usize = 23; // struct, enum, union or foreign type: definition, arguments
+pub const Y_REFER: usize = 24; // type, mutable
+pub const Y_POINTER: usize = 25; // type, mutable
+pub const Y_SLICE: usize = 26; // type
+pub const Y_ARRAY: usize = 27; // type, count
+pub const Y_TUPLE: usize = 28; // -, parts
+pub const Y_FUNCTION: usize = 29; // form (1 C, 2 variable arguments), inputs and result
+pub const Y_ITEM: usize = 30; // one function: definition, arguments
+pub const Y_CLOSURE: usize = 31; // definition, arguments of the function around it
+pub const Y_OBJECT: usize = 32; // trait, arguments behind Self and then given associated types, their definitions behind auto traits and 0
+pub const Y_PARAMETER: usize = 33; // index, definition
+pub const Y_ASSOCIATED: usize = 34; // definition of the associated type, arguments: Self first
+pub const Y_OPAQUE: usize = 35; // definition, arguments
+pub const Y_VALUE: usize = 36; // a constant: low half, high half, type
+pub const Y_CONSTANT: usize = 37; // a constant to be computed: definition, arguments
+pub const Y_ERROR: usize = 38;
+pub const Y_LIMITED: usize = 39; // type, which of its values, see layout
 
 static TYPE_COUNT: Number = Number::new();
 static Y_KIND: Bytes<MAX_TYPES> = Bytes::new();
@@ -121,7 +124,7 @@ fn flags_of(kind: usize, a: usize, b: usize) -> usize {
     if kind == Y_PARAMETER {
         return HAS_PARAMETER;
     }
-    if kind == Y_REFER || kind == Y_POINTER || kind == Y_SLICE {
+    if kind == Y_REFER || kind == Y_POINTER || kind == Y_SLICE || kind == Y_LIMITED {
         return Y_FLAGS.at(a) as usize;
     }
     if kind == Y_ARRAY {
@@ -169,6 +172,10 @@ pub fn mark_list() -> usize {
 pub fn push(t: usize) {
     limit(TOP.get(), MAX_STACK);
     STACK.put(TOP.next(), t);
+}
+
+pub fn change_stack(i: usize, n: usize) {
+    STACK.put(i, n);
 }
 
 pub fn push_list(l: usize) {
@@ -317,11 +324,11 @@ pub fn is_signed(t: usize) -> bool {
 }
 
 pub fn is_real(t: usize) -> bool {
-    t == Y_F32 || t == Y_F64
+    t >= Y_F16 && t <= Y_F128
 }
 
 pub fn is_number(t: usize) -> bool {
-    t >= Y_U8 && t <= Y_F64
+    t >= Y_U8 && t <= Y_F128
 }
 
 pub fn is_simple(t: usize) -> bool {
@@ -387,7 +394,7 @@ pub fn rebuild(t: usize, arguments: usize, way: usize) -> usize {
     let k = kind_of(t);
     let a = first_of(t);
     let b = second_of(t);
-    if k == Y_REFER || k == Y_POINTER || k == Y_SLICE {
+    if k == Y_REFER || k == Y_POINTER || k == Y_SLICE || k == Y_LIMITED {
         return new_type(k, change(a, arguments, way), b, 0);
     }
     if k == Y_ARRAY {
@@ -448,6 +455,9 @@ pub fn say_type(t: usize) {
         } else {
             say(b"const ");
         }
+        say_type(a);
+    } else if k == Y_LIMITED {
+        say(b"limited ");
         say_type(a);
     } else if k == Y_SLICE {
         say(b"[");

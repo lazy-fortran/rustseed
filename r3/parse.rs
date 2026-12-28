@@ -132,7 +132,7 @@ pub fn take_start(k: usize) -> bool {
 
 pub fn is_reserved(name: usize) -> bool {
     if name > LAST_WORD {
-        return false;
+        return name == W_GEN && EDITION.get() == 2024;
     }
     if EDITION.get() == 2015 && (name == W_ASYNC || name == W_AWAIT || name == W_TRY || name == W_DYN) {
         return false;
@@ -180,9 +180,9 @@ fn is_type_group() -> bool {
     kind() == OPEN_GROUP && K_CONTEXT.at(P.get()) == TYPE_GROUP
 }
 
-fn skip_for() {
+pub fn skip_for() {
     // for<'a>
-    if is_word(W_FOR) && ahead(1) == LESS {
+    if is_word(W_FOR) && (ahead(1) == LESS || ahead(1) == SHL) {
         next();
         next();
         while !take_start(GREATER) {
@@ -208,7 +208,22 @@ fn read_arguments() -> usize {
             }
         } else {
             let argument = read_type_or_constant();
-            list = join(list, argument);
+            if node(argument) == T_PATH && (is(ASSIGN) || is(COLON)) {
+                // Item<'a> = T
+                let binding = new_node(T_BINDING, t, 0, 0, t);
+                N_D.put(binding, N_B.at(N_A.at(N_A.at(argument))));
+                if take(ASSIGN) {
+                    let of = read_type_or_constant();
+                    N_B.put(binding, of);
+                } else {
+                    next();
+                    let bounds = read_bounds();
+                    N_C.put(binding, bounds);
+                }
+                list = join(list, binding);
+            } else {
+                list = join(list, argument);
+            }
         }
         if !starts(GREATER) {
             expect(COMMA);
@@ -218,9 +233,13 @@ fn read_arguments() -> usize {
     list
 }
 
-fn read_type_or_constant() -> usize {
+pub fn read_type_or_constant() -> usize {
     let k = kind();
     if k == OPEN_BRACE {
+        return read_block();
+    }
+    if is_word(W_CONST) {
+        next();
         return read_block();
     }
     if k == INTEGER || k == CHARACTER || k == BYTE || k == SUB || is_word(W_TRUE) || is_word(W_FALSE) {
@@ -316,17 +335,34 @@ pub fn read_path(in_expression: bool) -> usize {
 
 // ------ Types
 
+// const, ~const or [const]: which functions can run in constants is not checked
+fn skip_const() {
+    if take(OPEN_SQUARE) {
+        expect_word(W_CONST);
+        expect(CLOSE_SQUARE);
+    } else if take(TILDE) {
+        expect_word(W_CONST);
+    } else {
+        take_word(W_CONST);
+    }
+}
+
 pub fn read_bounds() -> usize {
     let mut list = 0;
     loop {
         let t = P.get();
         if take_lifetime() {
-        } else if is(QUESTION) || is(OPEN) || is(TILDE) || is_word(W_FOR) || is_path_start() {
+        } else if take_word(W_USE) {
+            // use<'a, T>
+            next();
+            while !take_start(GREATER) {
+                next();
+            }
+        } else if is(QUESTION) || is(OPEN) || is(TILDE) || is(OPEN_SQUARE) || is_word(W_CONST) || is_word(W_FOR) || is_path_start() {
             let brackets = take(OPEN);
             let mut maybe = 0;
-            if take(TILDE) {
-                expect_word(W_CONST);
-            }
+            skip_for();
+            skip_const();
             if take(QUESTION) && !take_word(W_CONST) {
                 maybe = 1;
             }
@@ -350,6 +386,7 @@ fn read_signature() -> usize {
     let t = P.get();
     let mut abi = 0;
     take_word(W_UNSAFE);
+    take_word(W_SAFE);
     if take_word(W_EXTERN) {
         abi = intern(b"C");
         if is(TEXT) {
@@ -476,6 +513,7 @@ pub fn read_type_without_plus() -> usize {
     if take_word(W_UNDERSCORE) {
         return new_node(T_OPEN, 0, 0, 0, t);
     }
+
     if is_word(W_DYN) && (EDITION.get() != 2015 || ahead(1) == NAME || ahead(1) == LIFETIME || ahead(1) == COLONS || ahead(1) == DOLLAR_CRATE || ahead(1) == OPEN) {
         next();
         let bounds = read_bounds();
@@ -493,6 +531,16 @@ pub fn read_type_without_plus() -> usize {
         return N_B.at(path);
     }
     if is(NOT) && ahead(1) >= OPEN && ahead(1) <= OPEN_BRACE && opens(ahead(1)) {
+        if is_name(K_VALUE.at(P.get() - 1), b"pattern_type") {
+            // pattern_type!(T is pattern), also where the macro is not known yet
+            next();
+            next();
+            let limited = read_type();
+            next();
+            let pattern = read_pattern();
+            expect(CLOSE);
+            return new_node(T_LIMITED, limited, pattern, 0, t);
+        }
         next();
         let open = P.get();
         P.set(K_VALUE.at(open) + 1);
@@ -621,6 +669,17 @@ pub fn read_pattern_part() -> usize {
     let t = P.get();
     if take_word(W_UNDERSCORE) {
         return new_node(P_ANY, 0, 0, 0, t);
+    }
+    if take(NOT) {
+        let of = read_pattern_part();
+        return new_node(P_NOT, of, 0, 0, t);
+    }
+    if is_word(W_BUILTIN) && ahead(1) == HASH {
+        // builtin # deref(pattern)
+        P.set(P.get() + 4);
+        let of = read_pattern();
+        expect(CLOSE);
+        return new_node(P_DEREF, of, 0, 0, t);
     }
     if take_start(AND) {
         let mut mutable = 0;
@@ -1132,6 +1191,8 @@ fn read_match() -> usize {
 fn read_closure() -> usize {
     let t = P.get();
     let mut moves = 0;
+    skip_for();
+    take_word(W_CONST);
     take_word(W_STATIC);
     if take_word(W_ASYNC) {
         wrong(b"async is not supported");
@@ -1245,6 +1306,42 @@ pub fn expanded_expression() -> usize {
     block
 }
 
+// builtin # name(...): what macros of the crate core ask the compiler for
+fn read_builtin() -> usize {
+    next();
+    next();
+    let name = P.get();
+    next();
+    expect(OPEN);
+    let e = new_node(E_BUILTIN, name, 0, 0, name);
+    if is_name(K_VALUE.at(name), b"offset_of") || is_name(K_VALUE.at(name), b"field_of") {
+        let of = read_type();
+        N_B.put(e, of);
+        expect(COMMA);
+        let mut list = 0;
+        while !is(CLOSE) {
+            // a field after the other, each between invisible brackets if a macro wrote it
+            if is(REAL) {
+                fail_at(P.get(), b"field expected");
+            }
+            if !is(DOT) && !is(OPEN_GROUP) && !is(CLOSE_GROUP) {
+                list = join(list, new_node(A_SEGMENT, P.get(), 0, 0, P.get()));
+            }
+            next();
+        }
+        N_C.put(e, list);
+    } else {
+        let of = expression();
+        N_B.put(e, of);
+        if take(COMMA) && !is(CLOSE) {
+            let to = read_type();
+            N_C.put(e, to);
+        }
+    }
+    expect(CLOSE);
+    e
+}
+
 pub fn primary() -> usize {
     let t = P.get();
     let k = kind();
@@ -1331,11 +1428,11 @@ pub fn primary() -> usize {
         if v == W_MATCH {
             return read_match();
         }
+        if v == W_MOVE || v == W_STATIC || v == W_ASYNC || v == W_FOR && ahead(1) == LESS || v == W_CONST && ahead(1) != OPEN_BRACE {
+            return read_closure();
+        }
         if v == W_LOOP || v == W_WHILE || v == W_FOR {
             return read_loop(0);
-        }
-        if v == W_MOVE || v == W_STATIC || v == W_ASYNC {
-            return read_closure();
         }
         if v == W_UNSAFE || v == W_CONST {
             next();
@@ -1389,6 +1486,9 @@ pub fn primary() -> usize {
             next();
             return new_node(E_PATH, 0, 0, 0, t);
         }
+    }
+    if is_word(W_BUILTIN) && ahead(1) == HASH {
+        return read_builtin();
     }
     if !is_path_start() {
         wrong(b"expression expected");
@@ -1493,10 +1593,15 @@ fn read_let(t: usize) -> usize {
     if take(ASSIGN) {
         initial = expression();
     }
+    let one = new_node(S_LET, pattern, of, initial, t);
+    if take_word(W_ELSE) {
+        let other = read_block();
+        N_D.put(one, other);
+    }
     if !is(END) {
         expect(SEMICOLON);
     }
-    new_node(S_LET, pattern, of, initial, t)
+    one
 }
 
 // name! { ... } as a statement. Returns its statements, or 0 with the expression that goes on in GOES_ON
@@ -1571,7 +1676,11 @@ pub fn read_statements(end: usize) -> usize {
         if !wanted {
             SKIM.set(1);
         }
-        if is_word(W_LET) {
+        if is_word(W_SUPER) && word_ahead(1, W_LET) {
+            next();
+            one = read_let(t);
+            N_D.put(one, SUPER_LET);
+        } else if is_word(W_LET) {
             one = read_let(t);
         } else if is_item_start() {
             SKIM.set(skim);

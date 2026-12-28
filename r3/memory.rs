@@ -252,7 +252,7 @@ pub fn static_place(d: usize) -> usize {
     if STATIC_PLACE.at(d) != 0 {
         return STATIC_PLACE.at(d);
     }
-    if has(d, FOREIGN) {
+    if has(d, FOREIGN) && !is_weak(d) {
         let own = find_symbol(symbol_name(d));
         if own != 0 {
             return static_place(own);
@@ -274,9 +274,23 @@ pub fn static_place(d: usize) -> usize {
 }
 
 // Computes the value of a static, if that was not done yet
+pub fn is_weak(d: usize) -> bool {
+    let linkage = attribute_text(d, b"linkage");
+    linkage != 0 && is_name(linkage, b"extern_weak")
+}
+
 pub fn finish_static(piece: usize) {
     let d = AL_STATIC.at(piece);
     if d == 0 || AL_SIZE.at(piece) == 0 {
+        return;
+    }
+    if is_weak(d) {
+        // the function of this name if there is one, else 0
+        let own = find_symbol(symbol_name(d));
+        MARK.put((AL_START.at(piece) - BASE) / 8, 0);
+        if own != 0 {
+            put_function(AL_START.at(piece), function(F_BODY, own, 0));
+        }
         return;
     }
     if has(d, FOREIGN) {

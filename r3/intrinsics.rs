@@ -26,6 +26,8 @@ pub const H_PLUS: usize = 21; // absolute value of a real number
 pub const H_SIGN_OF: usize = 22;
 pub const H_BARRIER: usize = 23; // what other threads see keeps its order
 
+pub const H_IN_COMPILER: usize = 24; // whether the program runs there
+
 static ARGS: Number = Number::new();
 
 fn arg(i: usize) -> usize {
@@ -120,8 +122,24 @@ fn saturating(kind: usize, to: usize, t: usize, a: usize, b: usize) {
     move_value(to, result, t);
 }
 
-fn rotate(to: usize, t: usize, x: usize, y: usize, left: bool) {
+// The number of bits in a number, a u32 in newer versions of core
+fn count_bits(to: usize, what: usize, arguments: usize, t: usize, result: usize) {
+    if t == result {
+        help(to, what, arguments, t);
+        return;
+    }
+    let n = variable(new_variable(t));
+    help(n, what, arguments, t);
+    step(R_CONVERT, form_of(result), to, n, t, result);
+}
+
+fn rotate(to: usize, t: usize, x: usize, distance: usize, other: usize, left: bool) {
     let bits = 8 * size_of(t);
+    let mut y = distance;
+    if other != t {
+        y = variable(new_variable(t));
+        step(R_CONVERT, form_of(t), y, distance, other, t);
+    }
     let n = compute_step(R_AND, t, y, number(bits - 1));
     let rest = compute_step(R_SUB, t, number(bits), n);
     let m = compute_step(R_AND, t, rest, number(bits - 1));
@@ -143,6 +161,16 @@ fn move_fresh(to: usize, from: usize, t: usize) {
     }
 }
 
+// Whether the operation has this order: behind its name up to 2021, later a constant among its arguments
+fn has_order(name: usize, list: usize, word: &[u8], order: usize) -> bool {
+    for i in 1..list_count(list) {
+        if kind_of(list_at(list, i)) == Y_VALUE {
+            return constant_value(list_at(list, i)) == order;
+        }
+    }
+    ends(name, word)
+}
+
 fn atomic(to: usize, name: usize, list: usize, arguments: usize, result: usize) {
     let mut t = 0;
     if list != 0 {
@@ -150,14 +178,15 @@ fn atomic(to: usize, name: usize, list: usize, arguments: usize, result: usize) 
     }
     if starts_with(name, b"atomic_load") {
         move_fresh(to, pointed_by(arg(0), t), t);
-        if !ends(name, b"relaxed") && !ends(name, b"unordered") {
+        if !has_order(name, list, b"relaxed", 0) && !ends(name, b"unordered") {
             help(0, H_BARRIER, 0, unit());
         }
         return;
     }
     if starts_with(name, b"atomic_store") {
-        if ends(name, b"relaxed") || ends(name, b"rel") || ends(name, b"unordered") {
-            if ends(name, b"rel") {
+        let releases = has_order(name, list, b"rel", 1);
+        if has_order(name, list, b"relaxed", 0) || releases || ends(name, b"unordered") {
+            if releases {
                 help(0, H_BARRIER, 0, unit());
             }
             move_fresh(pointed_by(arg(0), t), arg(1), t);
@@ -249,12 +278,19 @@ fn call_named(to: usize, name: &[u8], t: usize, count: usize) {
 
 fn real_function(to: usize, name: usize, t: usize) -> bool {
     let one: [&[u8]; 14] = [b"sqrt", b"sin", b"cos", b"exp", b"exp2", b"log", b"log10", b"log2", b"floor", b"ceil", b"trunc", b"rint", b"nearbyint", b"round"];
-    let length = NAME_LENGTH.at(name) - 3;
+    let mut length = NAME_LENGTH.at(name);
+    if ends(name, b"f32") || ends(name, b"f64") {
+        length -= 3;
+    }
     for i in 0..14 {
         if one[i].len() == length && starts_with(name, one[i]) {
             call_named(to, one[i], t, 1);
             return true;
         }
+    }
+    if starts_with(name, b"round_ties_even") {
+        call_named(to, b"rint", t, 1);
+        return true;
     }
     if starts_with(name, b"powi") {
         let v = variable(new_variable(t));
@@ -293,19 +329,19 @@ fn real_function(to: usize, name: usize, t: usize) -> bool {
 
 // A small number that says how two operands are combined, 0 for other names
 fn plain_step(name: usize) -> usize {
-    if is_name(name, b"wrapping_add") || is_name(name, b"unchecked_add") || is_name(name, b"fadd_fast") {
+    if is_name(name, b"wrapping_add") || is_name(name, b"unchecked_add") || is_name(name, b"fadd_fast") || is_name(name, b"fadd_algebraic") {
         return R_ADD;
     }
-    if is_name(name, b"wrapping_sub") || is_name(name, b"unchecked_sub") || is_name(name, b"fsub_fast") {
+    if is_name(name, b"wrapping_sub") || is_name(name, b"unchecked_sub") || is_name(name, b"fsub_fast") || is_name(name, b"fsub_algebraic") {
         return R_SUB;
     }
-    if is_name(name, b"wrapping_mul") || is_name(name, b"unchecked_mul") || is_name(name, b"fmul_fast") {
+    if is_name(name, b"wrapping_mul") || is_name(name, b"unchecked_mul") || is_name(name, b"fmul_fast") || is_name(name, b"fmul_algebraic") {
         return R_MUL;
     }
-    if is_name(name, b"unchecked_div") || is_name(name, b"exact_div") || is_name(name, b"fdiv_fast") {
+    if is_name(name, b"unchecked_div") || is_name(name, b"exact_div") || is_name(name, b"fdiv_fast") || is_name(name, b"fdiv_algebraic") {
         return R_DIV;
     }
-    if is_name(name, b"unchecked_rem") || is_name(name, b"frem_fast") {
+    if is_name(name, b"unchecked_rem") || is_name(name, b"frem_fast") || is_name(name, b"frem_algebraic") {
         return R_REM;
     }
     if is_name(name, b"unchecked_shl") {
@@ -326,6 +362,94 @@ fn bytes_of(count: usize, t: usize) -> usize {
     compute_step(R_MUL, Y_USIZE, count, number(size_of(t)))
 }
 
+// Those with a body in core that need another one here
+pub fn is_own_intrinsic(d: usize) -> bool {
+    let name = D_NAME.at(d);
+    is_name(name, b"rotate_left") || is_name(name, b"rotate_right") || is_name(name, b"assume")
+}
+
+// -1, 0 or 1
+fn three_way(to: usize, t: usize, result: usize) {
+    let a = kept(arg(0), t);
+    let b = kept(arg(1), t);
+    let greater = compute_step(signed_kind(R_LESS, t), t, b, a);
+    let less = compute_step(signed_kind(R_LESS, t), t, a, b);
+    let first = variable(new_variable(Y_I8));
+    let second = variable(new_variable(Y_I8));
+    move_value(first, greater, Y_I8);
+    move_value(second, less, Y_I8);
+    move_value(to, compute_step(R_SUB, Y_I8, first, second), result);
+}
+
+// Calls the function item of type f with the parts of the tuple at x
+fn call_with_parts(to: usize, f: usize, x: usize, t: usize, result: usize) {
+    let types = second_of(t);
+    let mut list = 0;
+    for i in 0..list_count(types) {
+        list = argument_behind(list, behind_by(x, field_place(t, 0, i)), list_at(types, i));
+    }
+    call_definition(to, first_of(f), second_of(f), list, result);
+}
+
+fn in_compiler() -> usize {
+    let runs = variable(new_variable(Y_BOOL));
+    help(runs, H_IN_COMPILER, 0, Y_BOOL);
+    runs
+}
+
+// One function for constants, another one for the program
+fn const_eval_select(to: usize, list: usize, result: usize) {
+    let t = list_at(list, 0);
+    let x = kept(arg(0), t);
+    let other = new_label();
+    let end = new_label();
+    jump_unless(in_compiler(), other);
+    call_with_parts(to, list_at(list, 1), x, t, result);
+    jump(end);
+    put_label(other);
+    call_with_parts(to, list_at(list, 2), x, t, result);
+    put_label(end);
+}
+
+// memcmp, for constants with a loop
+fn compare_bytes(to: usize, a: usize, b: usize, count: usize) {
+    let result = variable(new_variable(Y_I32));
+    let other = new_label();
+    let end = new_label();
+    let again = new_label();
+    let x = kept(a, Y_USIZE);
+    let y = kept(b, Y_USIZE);
+    let n = kept(count, Y_USIZE);
+    jump_unless(in_compiler(), other);
+    let left = variable(new_variable(Y_USIZE));
+    move_value(left, x, Y_USIZE);
+    let right = variable(new_variable(Y_USIZE));
+    move_value(right, y, Y_USIZE);
+    let last = compute_step(R_ADD, Y_USIZE, x, n);
+    put_label(again);
+    move_value(result, number(0), Y_I32);
+    jump_unless(compute_step(R_DIFFERENT, Y_USIZE, left, last), end);
+    let one = variable(new_variable(Y_I32));
+    step(R_CONVERT, M_4, one, new_operand(X_MEMORY, X_OF.at(left), 0), Y_U8, Y_I32);
+    let two = variable(new_variable(Y_I32));
+    step(R_CONVERT, M_4, two, new_operand(X_MEMORY, X_OF.at(right), 0), Y_U8, Y_I32);
+    step(R_SUB, M_4, result, one, two, 0);
+    step(R_ADD, M_8, left, left, number(1), 0);
+    step(R_ADD, M_8, right, right, number(1), 0);
+    jump_unless(compute_step(R_DIFFERENT, Y_I32, result, number(0)), again);
+    jump(end);
+    put_label(other);
+    let m = mark_list();
+    push(Y_USIZE);
+    push(Y_USIZE);
+    push(Y_USIZE);
+    push(Y_I32);
+    let f = function(F_NAMED, intern(b"memcmp"), new_list(m));
+    call(result, function_operand(f), new_argument(x, Y_USIZE, new_argument(y, Y_USIZE, new_argument(n, Y_USIZE, 0))), Y_I32);
+    put_label(end);
+    move_value(to, result, Y_I32);
+}
+
 pub fn lower_intrinsic(to: usize, d: usize, list: usize, arguments: usize, result: usize) {
     let name = plain_name(D_NAME.at(d));
     let mut t = 0;
@@ -340,26 +464,29 @@ pub fn lower_intrinsic(to: usize, d: usize, list: usize, arguments: usize, resul
             own = signed_kind(kind, t);
         }
         let mut right = arg(1);
-        if (kind == R_SHL || kind == R_SHR) && operand(right) != X_NUMBER {
-            right = compute_step(R_AND, t, right, number(8 * size_of(t) - 1));
+        if kind == R_SHL || kind == R_SHR {
+            right = masked_distance(right, list_at(list, list_count(list) - 1), 8 * size_of(t));
         }
         step(own, form_of(t), to, arg(0), right, 0);
     } else if starts_with(name, b"atomic_") {
         atomic(to, name, list, arguments, result);
     } else if is_name(name, b"size_of") {
         move_value(to, number(size_of(t)), Y_USIZE);
-    } else if is_name(name, b"min_align_of") || is_name(name, b"pref_align_of") {
+    } else if is_name(name, b"align_of") || is_name(name, b"min_align_of") || is_name(name, b"pref_align_of") {
         move_value(to, number(align_of(t)), Y_USIZE);
     } else if is_name(name, b"size_of_val") {
         let x = pointed_by(arg(0), t);
         move_value(to, size_value(t, X_LENGTH.at(x)), Y_USIZE);
-    } else if is_name(name, b"min_align_of_val") {
+    } else if is_name(name, b"align_of_val") || is_name(name, b"min_align_of_val") {
         let x = pointed_by(arg(0), t);
         move_value(to, align_value(t, X_LENGTH.at(x)), Y_USIZE);
     } else if is_name(name, b"needs_drop") {
         move_value(to, number(needs_drop(t) as usize), Y_BOOL);
     } else if is_name(name, b"type_id") {
         move_value(to, number(t), Y_U64);
+        if size_of(result) == 16 {
+            move_value(behind_by(to, 8), number(t), Y_U64);
+        }
     } else if is_name(name, b"type_name") {
         move_value(to, text_operand(type_name(t)), result);
     } else if is_name(name, b"variant_count") {
@@ -368,18 +495,22 @@ pub fn lower_intrinsic(to: usize, d: usize, list: usize, arguments: usize, resul
         move_value(to, discriminant(pointed_by(arg(0), t), t), result);
     } else if is_name(name, b"caller_location") {
         move_value(to, call_place(), result);
-    } else if is_name(name, b"transmute") {
+    } else if is_name(name, b"transmute") || is_name(name, b"transmute_unchecked") {
         let mut x = arg(0);
         if operand(x) != X_VARIABLE && operand(x) != X_MEMORY && operand(x) != X_DATA {
             x = kept(x, t);
         }
         move_value(to, x, result);
-    } else if is_name(name, b"forget") || is_name(name, b"assume") || starts_with(name, b"prefetch_") || starts_with(name, b"assert_") {
+    } else if is_name(name, b"forget") || is_name(name, b"assume") || starts_with(name, b"prefetch_") || starts_with(name, b"assert_") || is_name(name, b"pause") || starts_with(name, b"__rust_no_alloc_shim") {
         // nothing happens
     } else if is_name(name, b"likely") || is_name(name, b"unlikely") {
         move_value(to, arg(0), Y_BOOL);
     } else if is_name(name, b"offset") || is_name(name, b"arith_offset") {
-        moved_pointer(to, t);
+        let mut of = t;
+        if list_count(list) == 2 {
+            of = first_of(t); // offset<*const T, isize>
+        }
+        moved_pointer(to, of);
     } else if is_name(name, b"copy_nonoverlapping") || is_name(name, b"copy") {
         // the form says that both places do not overlap
         step(R_COPY, is_name(name, b"copy_nonoverlapping") as usize, arg(1), arg(0), bytes_of(arg(2), t), 0);
@@ -413,20 +544,60 @@ pub fn lower_intrinsic(to: usize, d: usize, list: usize, arguments: usize, resul
     } else if is_name(name, b"saturating_sub") {
         saturating(R_SUB, to, t, arg(0), arg(1));
     } else if is_name(name, b"rotate_left") || is_name(name, b"rotate_right") {
-        rotate(to, t, arg(0), arg(1), is_name(name, b"rotate_left"));
+        rotate(to, t, arg(0), arg(1), ARG_TYPE.at(ARG_NEXT.at(ARGS.get())), is_name(name, b"rotate_left"));
     } else if is_name(name, b"ctpop") {
-        help(to, H_ONES, arguments, t);
+        count_bits(to, H_ONES, arguments, t, result);
     } else if is_name(name, b"ctlz") || is_name(name, b"ctlz_nonzero") {
-        help(to, H_LEADING, arguments, t);
+        count_bits(to, H_LEADING, arguments, t, result);
     } else if is_name(name, b"cttz") || is_name(name, b"cttz_nonzero") {
-        help(to, H_TRAILING, arguments, t);
+        count_bits(to, H_TRAILING, arguments, t, result);
     } else if is_name(name, b"bswap") {
         help(to, H_SWAP_BYTES, arguments, t);
     } else if is_name(name, b"bitreverse") {
         help(to, H_REVERSE, arguments, t);
     } else if is_name(name, b"float_to_int_unchecked") {
         step(R_CONVERT, form_of(result), to, arg(0), t, result);
-    } else if is_name(name, b"try") {
+    } else if is_name(name, b"const_eval_select") {
+        const_eval_select(to, list, result);
+    } else if is_name(name, b"compare_bytes") {
+        compare_bytes(to, arg(0), arg(1), arg(2));
+    } else if is_name(name, b"raw_eq") {
+        let differ = variable(new_variable(Y_I32));
+        compare_bytes(differ, arg(0), arg(1), number(size_of(t)));
+        step(R_EQUAL, M_4, to, differ, number(0), 0);
+    } else if is_name(name, b"ptr_offset_from_unsigned") {
+        let bytes = compute_step(R_SUB, Y_USIZE, arg(0), arg(1));
+        step(R_DIV, M_8, to, bytes, number(size_of(t)), 0);
+    } else if is_name(name, b"read_via_copy") {
+        move_value(to, pointed_by(arg(0), t), t);
+    } else if is_name(name, b"write_via_move") {
+        move_value(pointed_by(arg(0), t), arg(1), t);
+    } else if is_name(name, b"write_box_via_move") {
+        let b = kept(arg(0), result);
+        move_value(pointed_by(b, t), arg(1), t);
+        move_value(to, b, result);
+    } else if is_name(name, b"black_box") {
+        move_value(to, arg(0), t);
+    } else if is_name(name, b"ptr_metadata") {
+        if size_of(result) > 0 {
+            move_value(to, behind_by(kept(arg(0), pointer(t, 0)), 8), result);
+        }
+    } else if is_name(name, b"aggregate_raw_ptr") {
+        move_value(to, arg(0), Y_USIZE);
+        if size_of(result) == 16 {
+            move_value(behind_by(to, 8), arg(1), Y_USIZE);
+        }
+    } else if is_name(name, b"slice_get_unchecked") {
+        step(R_ADD, M_8, to, arg(0), bytes_of(arg(1), list_at(list, 2)), 0);
+    } else if is_name(name, b"ptr_mask") {
+        move_value(to, arg(0), result);
+        step(R_AND, M_8, to, arg(0), arg(1), 0);
+    } else if is_name(name, b"vtable_size") || is_name(name, b"vtable_align") {
+        let table = kept(arg(0), Y_USIZE);
+        move_value(to, new_operand(X_MEMORY, X_OF.at(table), 8 + 8 * (is_name(name, b"vtable_align") as usize)), Y_USIZE);
+    } else if is_name(name, b"three_way_compare") {
+        three_way(to, t, result);
+    } else if is_name(name, b"try") || is_name(name, b"catch_unwind") {
         // nothing is ever caught: a panic ends the program
         call(0, arg(0), new_argument(arg(1), Y_USIZE, 0), unit());
         move_value(to, number(0), Y_I32);
@@ -437,8 +608,11 @@ pub fn lower_intrinsic(to: usize, d: usize, list: usize, arguments: usize, resul
         step(R_EQUAL, M_8, to, arg(0), arg(1), 0);
     } else if is_name(name, b"ptr_guaranteed_ne") {
         step(R_DIFFERENT, M_8, to, arg(0), arg(1), 0);
-    } else if (ends(name, b"f32") || ends(name, b"f64")) && real_function(to, name, result) {
+    } else if is_real(result) && real_function(to, name, result) {
         // done
+    } else if starts_with(name, b"type_id") || starts_with(name, b"atomic") || attribute(d, b"rustc_intrinsic") != 0 && !starts_with(name, b"simd_") {
+        say_definition(d);
+        fail(b": this function of the compiler is unknown");
     } else {
         // the vector operations of the processor: nothing here chooses them
         help(0, H_ABORT, 0, unit());
@@ -496,6 +670,10 @@ fn append_type(t: usize) {
             name_text(b"*const ");
         }
         append_type(a);
+    } else if k == Y_LIMITED {
+        name_text(b"pattern_type!(");
+        append_type(a);
+        name_text(b")");
     } else if k == Y_SLICE || k == Y_ARRAY {
         name_text(b"[");
         append_type(a);

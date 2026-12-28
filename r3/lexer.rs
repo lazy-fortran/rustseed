@@ -13,17 +13,18 @@ pub const INTEGER: usize = 3;
 pub const REAL: usize = 4;
 pub const TEXT: usize = 5;
 pub const BYTE_TEXT: usize = 6;
-pub const CHARACTER: usize = 7;
-pub const BYTE: usize = 8;
-pub const DOLLAR_CRATE: usize = 9; // value: the crate
-pub const OPEN: usize = 10; // ( [ { and an invisible one, each followed by its closing one
-pub const CLOSE: usize = 11;
-pub const OPEN_SQUARE: usize = 12;
-pub const CLOSE_SQUARE: usize = 13;
-pub const OPEN_BRACE: usize = 14;
-pub const CLOSE_BRACE: usize = 15;
-pub const OPEN_GROUP: usize = 16;
-pub const CLOSE_GROUP: usize = 17;
+pub const C_TEXT: usize = 7; // with the 0 at its end
+pub const CHARACTER: usize = 8;
+pub const BYTE: usize = 9;
+pub const DOLLAR_CRATE: usize = 10; // value: the crate
+pub const OPEN: usize = 12; // ( [ { and an invisible one, each followed by its closing one
+pub const CLOSE: usize = 13;
+pub const OPEN_SQUARE: usize = 14;
+pub const CLOSE_SQUARE: usize = 15;
+pub const OPEN_BRACE: usize = 16;
+pub const CLOSE_BRACE: usize = 17;
+pub const OPEN_GROUP: usize = 18;
+pub const CLOSE_GROUP: usize = 19;
 
 // Operators in the order of OPERATORS
 pub const SHL_ASSIGN: usize = 20;
@@ -75,7 +76,7 @@ const OPERATORS: &[u8] =
     b"<<= >>= ... ..= :: -> => == != <= >= && || += -= *= /= %= ^= &= |= << >> .. + - * / % ^ ! & | = < > @ . , ; : # $ ? ~ ";
 const LAST_OPERATOR: usize = 64;
 
-// Words of the language: names 1 to 45
+// Words of the language: names 1 to 43
 pub const W_AS: usize = 1;
 pub const W_BREAK: usize = 2;
 pub const W_CONST: usize = 3;
@@ -126,9 +127,13 @@ pub const W_DEFAULT: usize = 45;
 pub const W_AUTO: usize = 46;
 pub const W_MACRO_RULES: usize = 47;
 pub const W_RAW: usize = 49;
-pub const W_NOTHING: usize = 50;
+pub const W_SAFE: usize = 50;
+pub const W_GEN: usize = 51; // reserved since 2024
+pub const W_BUILTIN: usize = 52;
+pub const W_FINAL: usize = 53;
+pub const W_NOTHING: usize = 54;
 const WORDS: &[u8] = b"as break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self \
-static struct super trait true type unsafe use where while async await box yield macro try _ union default auto macro_rules 'static raw ";
+static struct super trait true type unsafe use where while async await box yield macro try _ union default auto macro_rules 'static raw safe gen builtin final ";
 
 pub static TOKENS: Number = Number::new();
 pub static K_KIND: Bytes<MAX_TOKENS> = Bytes::new();
@@ -473,7 +478,7 @@ fn text(kind: usize) {
                     skip(1);
                 }
             } else {
-                let is_byte = kind == BYTE_TEXT;
+                let is_byte = byte(0) == b'x' && kind == C_TEXT || kind == BYTE_TEXT;
                 let c = escape();
                 if is_byte {
                     name_byte(c as u8);
@@ -489,6 +494,13 @@ fn text(kind: usize) {
         }
     }
     skip(1);
+    finish_text(kind);
+}
+
+fn finish_text(kind: usize) {
+    if kind == C_TEXT {
+        name_byte(0);
+    }
     put(kind, name_done());
 }
 
@@ -516,7 +528,7 @@ fn raw_text(kind: usize) {
         name_byte(byte(0));
         skip(1);
     }
-    put(kind, name_done());
+    finish_text(kind);
 }
 
 fn word() -> usize {
@@ -599,6 +611,9 @@ fn quote() {
     if byte(1) != b'\\' && byte(2) != b'\'' && is_letter(byte(1)) && byte(1) < 128 {
         skip(1);
         name_byte(b'\'');
+        if byte(0) == b'r' && byte(1) == b'#' {
+            skip(2);
+        }
         put(LIFETIME, word());
         return;
     }
@@ -623,9 +638,15 @@ fn name_or_text() {
     } else if c == b'b' && byte(1) == b'r' && (byte(2) == b'"' || byte(2) == b'#') {
         skip(2);
         raw_text(BYTE_TEXT);
+    } else if c == b'c' && byte(1) == b'r' && (byte(2) == b'"' || byte(2) == b'#') {
+        skip(2);
+        raw_text(C_TEXT);
     } else if c == b'b' && byte(1) == b'"' {
         skip(1);
         text(BYTE_TEXT);
+    } else if c == b'c' && byte(1) == b'"' {
+        skip(1);
+        text(C_TEXT);
     } else if c == b'b' && byte(1) == b'\'' {
         skip(2);
         if byte(0) == b'\\' {

@@ -38,11 +38,11 @@ names! {
         nearbyintf pow powf rint rintf round roundf trunc truncf
     }
     process {
-        _exit atexit chroot clock_gettime execve execvp exit fork getegid getenv geteuid getgid getpid getppid getpwuid_r getrandom
-        getrlimit getrusage gettimeofday getuid nanosleep posix_spawn_file_actions_adddup2 posix_spawn_file_actions_destroy
-        posix_spawn_file_actions_init posix_spawnattr_destroy posix_spawnattr_init posix_spawnattr_setflags
+        _exit atexit chroot clock_gettime clock_nanosleep execve execvp exit fork getauxval getegid getenv geteuid getgid getpid getppid getpwuid_r getrandom
+        getrlimit getrusage gettimeofday getuid gnu_get_libc_version nanosleep posix_spawn_file_actions_adddup2 posix_spawn_file_actions_destroy
+        posix_spawn_file_actions_init posix_spawnattr_destroy posix_spawnattr_init posix_spawnattr_setflags posix_spawnattr_setpgroup
         posix_spawnattr_setsigdefault posix_spawnattr_setsigmask posix_spawnp prctl sched_getaffinity sched_setaffinity setenv
-        setgid setgroups setpgid setpriority setrlimit setsid setuid sleep syscall sysconf uname unsetenv usleep waitpid
+        setgid setgroups setpgid setpriority setrlimit setsid setuid sleep syscall sysconf uname unsetenv usleep waitid waitpid
     }
     processor {
         sqrt sqrtf
@@ -50,7 +50,7 @@ names! {
     signals {
         _Unwind_Backtrace _Unwind_DeleteException _Unwind_FindEnclosingFunction _Unwind_GetCFA _Unwind_GetDataRelBase _Unwind_GetGR
         _Unwind_GetIP _Unwind_GetIPInfo _Unwind_GetLanguageSpecificData _Unwind_GetRegionStart _Unwind_GetTextRelBase
-        _Unwind_RaiseException _Unwind_Resume _Unwind_SetGR _Unwind_SetIP abort kill pthread_kill pthread_sigmask raise sigaction sigaddset sigaltstack sigemptyset sigfillset signal
+        _Unwind_RaiseException _Unwind_Resume _Unwind_SetGR _Unwind_SetIP abort kill pause pthread_kill pthread_sigmask raise sigaction sigaddset sigaltstack sigemptyset sigfillset signal
         sigprocmask backtrace backtrace_symbols_fd __deregister_frame __register_frame
     }
     texts {
