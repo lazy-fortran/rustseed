@@ -85,7 +85,11 @@ static mut LIBRARIES: *mut Library = null_mut();
 static mut MESSAGE: [u8; 512] = [0; 512];
 static mut FAILED: bool = false;
 
+// The first message tells the reason, others may follow from it
 unsafe fn fail(what: &str, name: *const u8) -> bool {
+    if FAILED {
+        return false;
+    }
     let mut n = 0;
     for part in [what.as_bytes(), text(name)].iter() {
         for &byte in part.iter() {
@@ -509,6 +513,11 @@ pub unsafe extern "C" fn dlerror() -> *const u8 {
 // A library stays, somebody may still hold an address in it
 #[no_mangle]
 pub unsafe extern "C" fn dlclose(_library: Address) -> i32 {
+    0
+}
+// Only for tracing back calls, which does not happen here
+#[no_mangle]
+pub unsafe extern "C" fn dl_iterate_phdr(_each: usize, _argument: usize) -> i32 {
     0
 }
 #[no_mangle]

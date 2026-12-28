@@ -1,4 +1,4 @@
-// Connections. Names of other computers are not looked up yet
+// Connections
 use crate::*;
 
 macro_rules! plain {
@@ -34,21 +34,4 @@ pub unsafe extern "C" fn send(socket: usize, from: usize, size: usize, flags: us
 #[no_mangle]
 pub unsafe extern "C" fn recv(socket: usize, to: usize, size: usize, flags: usize) -> isize {
     recvfrom(socket, to, size, flags, 0, 0)
-}
-
-const FAILED: i32 = -4; // EAI_FAIL
-
-#[no_mangle]
-pub unsafe extern "C" fn getaddrinfo(_name: *const u8, _service: *const u8, _hints: usize, _to: usize) -> i32 {
-    FAILED
-}
-#[no_mangle]
-pub unsafe extern "C" fn freeaddrinfo(_list: usize) {}
-#[no_mangle]
-pub unsafe extern "C" fn gai_strerror(_error: i32) -> *const u8 {
-    b"names of computers are not looked up yet\0".as_ptr()
-}
-#[no_mangle]
-pub unsafe extern "C" fn __res_init() -> i32 {
-    0
 }

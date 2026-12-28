@@ -41,14 +41,14 @@ pub unsafe fn pages(size: usize) -> usize {
     at as usize
 }
 
-// A place at a multiple of 65536, of at least size bytes
-unsafe fn aligned_pages(size: usize) -> usize {
-    let whole = size + PIECE;
+// At least size bytes. The place plus first is a multiple of align, which is at least 65536
+unsafe fn aligned_pages(size: usize, align: usize, first: usize) -> usize {
+    let whole = size + align;
     let start = pages(whole);
     if start == 0 {
         return 0;
     }
-    let at = (start + PIECE - 1) & !(PIECE - 1);
+    let at = ((start + first + align - 1) & !(align - 1)) - first;
     if at > start {
         kernel(11, &[start, at - start]);
     }
@@ -61,7 +61,7 @@ unsafe fn aligned_pages(size: usize) -> usize {
 unsafe fn new_piece() -> usize {
     LOCK.lock();
     if REGION_AT == REGION_END {
-        REGION_AT = aligned_pages(REGION);
+        REGION_AT = aligned_pages(REGION, PIECE, 0);
         REGION_END = REGION_AT;
         if REGION_AT != 0 {
             REGION_END += REGION;
@@ -149,12 +149,13 @@ unsafe fn no_memory() -> Address {
     null_mut()
 }
 
-unsafe fn take_whole(size: usize, first: usize) -> Address {
+// The block begins at first: at a multiple of it, or for an even larger align at one of that
+unsafe fn take_whole(size: usize, first: usize, align: usize) -> Address {
     if size > 1 << 46 {
         return no_memory();
     }
     let pages = (size + first + 4095) & !4095;
-    let at = aligned_pages(pages);
+    let at = if align <= PIECE { aligned_pages(pages, PIECE, 0) } else { aligned_pages(pages, align, first) };
     if at == 0 {
         return no_memory();
     }
@@ -165,14 +166,14 @@ unsafe fn take_whole(size: usize, first: usize) -> Address {
 #[no_mangle]
 pub unsafe extern "C" fn malloc(size: usize) -> Address {
     if size > LARGEST {
-        return take_whole(size, HEAD);
+        return take_whole(size, HEAD, HEAD);
     }
     let list = list_for(size);
     take(list, size_of_list(list), HEAD)
 }
 
 unsafe fn head_of(block: Address) -> *mut Head {
-    (block as usize & !(PIECE - 1)) as *mut Head
+    ((block as usize - 1) & !(PIECE - 1)) as *mut Head
 }
 
 #[no_mangle]
@@ -229,13 +230,13 @@ pub unsafe extern "C" fn realloc(block: Address, size: usize) -> Address {
 pub unsafe extern "C" fn posix_memalign(to: *mut Address, align: usize, size: usize) -> i32 {
     let block = if align <= 16 {
         malloc(size)
-    } else if align > 16384 {
-        return EINVAL;
+    } else if align >= PIECE {
+        take_whole(size, PIECE, align)
     } else {
         // a block of a power of two begins at a multiple of its size
         let least = if size > align { size } else { align };
         if least > 16384 {
-            take_whole(size, if align < HEAD { HEAD } else { align })
+            take_whole(size, if align < HEAD { HEAD } else { align }, align)
         } else {
             let whole = if least < HEAD { HEAD } else { least.next_power_of_two() };
             take(SMALL + 20 + whole.trailing_zeros() as usize - 6, whole, whole)
@@ -271,4 +272,12 @@ pub unsafe extern "C" fn madvise(at: usize, size: usize, advice: usize) -> i32 {
 #[no_mangle]
 pub unsafe extern "C" fn msync(at: usize, size: usize, flags: usize) -> i32 {
     call(26, &[at, size, flags]) as i32
+}
+#[no_mangle]
+pub unsafe extern "C" fn mlock(at: usize, size: usize) -> i32 {
+    call(149, &[at, size]) as i32
+}
+#[no_mangle]
+pub unsafe extern "C" fn munlock(at: usize, size: usize) -> i32 {
+    call(150, &[at, size]) as i32
 }

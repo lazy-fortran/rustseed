@@ -16,7 +16,7 @@ No compiler, assembler, linker or library in C or C++ takes part. What rustc usu
 | Usually | Here |
 |---|---|
 | LLVM | [Cranelift](https://github.com/rust-lang/rustc_codegen_cranelift), Rust, part of the source of rustc |
-| the C library | [system/](system), 3,600 lines of Rust on the calls of the Linux kernel, with its loader for libraries |
+| the C library | [system/](system), 4,100 lines of Rust on the calls of the Linux kernel, with its loader for libraries |
 | linker | [linker/](linker), 1,200 lines of Rust |
 | assembler | [assembler/](assembler), 900 lines of Rust, for the instructions that packages of rustc contain |
 | curl, libgit2, OpenSSL for `cargo` | [rustc/no_network.rs](rustc/no_network.rs): `cargo` works from downloaded files, not yet over the network |

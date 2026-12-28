@@ -121,6 +121,13 @@ const END_OF_STACK: i32 = 5;
 pub unsafe extern "C" fn _Unwind_Backtrace(_function: usize, _argument: usize) -> i32 {
     END_OF_STACK
 }
+// Calls are not traced back, so there is nothing to print
+#[no_mangle]
+pub unsafe extern "C" fn backtrace(_to: usize, _most: i32) -> i32 {
+    0
+}
+#[no_mangle]
+pub unsafe extern "C" fn backtrace_symbols_fd(_from: usize, _count: i32, _file: i32) {}
 #[no_mangle]
 pub unsafe extern "C" fn _Unwind_RaiseException(_exception: usize) -> i32 {
     END_OF_STACK
@@ -131,6 +138,10 @@ pub unsafe extern "C" fn _Unwind_Resume(_exception: usize) -> ! {
 }
 #[no_mangle]
 pub unsafe extern "C" fn _Unwind_DeleteException(_exception: usize) {}
+#[no_mangle]
+pub unsafe extern "C" fn __register_frame(_table: usize) {}
+#[no_mangle]
+pub unsafe extern "C" fn __deregister_frame(_table: usize) {}
 #[no_mangle]
 pub unsafe extern "C" fn _Unwind_GetIP(_context: usize) -> usize {
     0

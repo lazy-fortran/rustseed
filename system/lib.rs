@@ -4,6 +4,7 @@
 #![no_std]
 #![allow(clippy::missing_safety_doc)]
 mod angles;
+mod computers;
 mod files;
 mod loading;
 mod memory;

@@ -14,6 +14,9 @@ names! {
         acos acosf asin asinf atan atan2 atan2f atanf cbrt cbrtf cos cosf cosh coshf expm1 expm1f fdim fdimf fma fmaf hypot hypotf
         lgamma_r lgammaf_r log1p log1pf sin sinf sinh sinhf tan tanf tanh tanhf tgamma tgammaf
     }
+    computers {
+        __res_init freeaddrinfo gai_strerror getaddrinfo
+    }
     files {
         access chdir chmod chown close closedir dirfd dup dup2 fchmod fcntl fdatasync fdopendir flock fstat64 fstatat64 fstatfs
         fsync ftruncate ftruncate64 futimes getcwd ioctl isatty link linkat lseek lseek64 lstat64 lutimes mkdir open open64 openat openat64 opendir
@@ -21,13 +24,13 @@ names! {
         statfs statx symlink unlink unlinkat utimensat utimes write writev
     }
     loading {
-        __tls_get_addr dladdr dlclose dlerror dlopen dlsym
+        __tls_get_addr dl_iterate_phdr dladdr dlclose dlerror dlopen dlsym
     }
     memory {
-        calloc free madvise malloc mmap mmap64 mprotect msync munmap posix_memalign realloc
+        calloc free madvise malloc mlock mmap mmap64 mprotect msync munlock munmap posix_memalign realloc
     }
     network {
-        __res_init accept4 bind connect freeaddrinfo gai_strerror getaddrinfo getpeername getsockname getsockopt listen recv
+        accept4 bind connect getpeername getsockname getsockopt listen recv
         recvfrom recvmsg send sendmsg sendto setsockopt shutdown socket socketpair
     }
     numbers {
@@ -47,7 +50,7 @@ names! {
     signals {
         _Unwind_Backtrace _Unwind_DeleteException _Unwind_FindEnclosingFunction _Unwind_GetCFA _Unwind_GetIP _Unwind_RaiseException
         _Unwind_Resume abort kill pthread_kill pthread_sigmask raise sigaction sigaddset sigaltstack sigemptyset sigfillset signal
-        sigprocmask
+        sigprocmask backtrace backtrace_symbols_fd __deregister_frame __register_frame
     }
     texts {
         __xpg_strerror_r bcmp memchr memcmp memcpy memmove memrchr memset strcmp strlen
@@ -68,12 +71,26 @@ names! {
     }
 }
 
+// Of the package psm, in the language of the processor
+extern "C" {
+    fn rust_psm_on_stack();
+    fn rust_psm_replace_stack();
+    fn rust_psm_stack_direction();
+    fn rust_psm_stack_pointer();
+}
+static OTHERS: [Name; 4] = [
+    Name("rust_psm_on_stack", rust_psm_on_stack as *const ()),
+    Name("rust_psm_replace_stack", rust_psm_replace_stack as *const ()),
+    Name("rust_psm_stack_direction", rust_psm_stack_direction as *const ()),
+    Name("rust_psm_stack_pointer", rust_psm_stack_pointer as *const ()),
+];
+
 pub unsafe fn find(name: *const u8) -> usize {
     let name = text(name);
     if name == b"environ" {
         return core::ptr::addr_of!(process::environ) as usize;
     }
-    match NAMES.iter().find(|own| own.0.as_bytes() == name) {
+    match NAMES.iter().chain(OTHERS.iter()).find(|own| own.0.as_bytes() == name) {
         Some(own) => own.1 as usize,
         None => 0,
     }

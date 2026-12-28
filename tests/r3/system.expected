@@ -139,6 +139,13 @@ NaN NaN -inf inf -1 -1 NaN -1638642541201291600000000000000000000000000000000000
 [0, 0, 0, 1, 2, 200, 1, 59] 0
 [59, 59, 23, 31, 11, 69, 3, 364] 0
 [59, 59, 23, 31, 11, -1, 0, 364] 0
+Some(127.0.0.1:80)
+Some([::1]:80)
+Some([2001:db8::7:8]:80)
+Some([::ffff:1.2.3.4]:80)
+Some([1:2:3:4:5:6:7:8]:80)
+true
+noitseuq
 Some(0) Some(0) None None false false 0 0 Some(1) Some(0) Some(0) Some(0) true true 0 -1 Some(-1) Some(0) Some(0) Some(0) false true 0 1 Some(255) Some(0) Some(0) Some(0) true true 0 -255 Some(256) Some(0) Some(0) Some(0) true true 0 -256 Some(-32768) Some(0) Some(0) Some(0) false true 0 32767 Some(32767) Some(0) Some(0) Some(0) true true 0 -32767 0 16 16 0 0
 Some(1) Some(0) None None false false 0 1 Some(2) Some(1) Some(1) Some(0) false false 1 0 Some(0) Some(-1) Some(-1) Some(0) false true 255 2 Some(256) Some(255) Some(0) Some(1) true true 255 -254 Some(257) Some(256) Some(0) Some(1) true true 0 -255 Some(-32767) Some(-32768) Some(0) Some(1) false true 0 32767 None Some(32767) Some(0) Some(1) true true 255 -32766 1 15 0 256 -32768
 Some(-1) Some(0) None None true false 0 -1 Some(0) Some(-1) Some(-1) Some(0) true false 255 -2 Some(-2) Some(1) Some(1) Some(0) false false 1 0 Some(254) Some(-255) Some(0) Some(-1) true false 1 -256 Some(255) Some(-256) Some(0) Some(-1) true false 0 -257 None None Some(0) Some(-1) false false 0 32767 Some(32766) Some(-32767) Some(0) Some(-1) true false 1 -32768 16 0 0 -1 -1

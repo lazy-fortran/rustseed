@@ -159,6 +159,54 @@ fn angles() {
     }
 }
 
+// Names that need no other computer, and a connection to this one
+fn computers() -> std::io::Result<()> {
+    use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
+    for name in ["127.0.0.1", "::1", "2001:db8::7:8", "::ffff:1.2.3.4", "1:2:3:4:5:6:7:8"].iter() {
+        println!("{:?}", (*name, 80).to_socket_addrs()?.next());
+    }
+    println!("{}", ("localhost", 443).to_socket_addrs()?.any(|a| a.to_string() == "127.0.0.1:443"));
+    let listener = TcpListener::bind(("127.0.0.1", 0))?;
+    let address = listener.local_addr()?;
+    let other = thread::spawn(move || -> std::io::Result<String> {
+        let mut stream = TcpStream::connect(address)?;
+        stream.write_all(b"question")?;
+        stream.shutdown(Shutdown::Write)?;
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer)?;
+        Ok(answer)
+    });
+    let (mut stream, _) = listener.accept()?;
+    let mut question = Vec::new();
+    stream.read_to_end(&mut question)?;
+    question.reverse();
+    stream.write_all(&question)?;
+    drop(stream);
+    println!("{}", other.join().unwrap()?);
+    Ok(())
+}
+
+// Blocks at multiples of large powers of two
+fn blocks() {
+    use std::alloc::{alloc, dealloc, realloc, Layout};
+    for power in 0..22 {
+        for size in [1usize, 100, 5000, 40000, 300000].iter() {
+            let layout = Layout::from_size_align(*size, 1 << power).unwrap();
+            unsafe {
+                let mut blocks = [alloc(layout), alloc(layout)];
+                assert!(blocks.iter().all(|b| *b as usize % layout.align() == 0));
+                blocks[0].write_bytes(7, *size);
+                blocks[1].write_bytes(8, *size);
+                blocks[0] = realloc(blocks[0], layout, 2 * size);
+                assert!(blocks[0] as usize % layout.align() == 0);
+                assert!((0..*size).all(|i| *blocks[0].add(i) == 7 && *blocks[1].add(i) == 8));
+                dealloc(blocks[0], Layout::from_size_align(2 * size, 1 << power).unwrap());
+                dealloc(blocks[1], layout);
+            }
+        }
+    }
+}
+
 // Parts of a date in the order of C, from the second to the day of the year
 fn dates() {
     extern "C" {
@@ -217,6 +265,8 @@ fn main() {
     real_numbers();
     angles();
     dates();
+    blocks();
+    computers().unwrap();
     whole_numbers();
     shared_numbers();
 }
