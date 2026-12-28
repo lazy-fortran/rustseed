@@ -410,7 +410,7 @@ fn merge(before: usize, e: usize, t: usize, earlier: usize) -> usize {
     if kind_of(to) == Y_NEVER {
         return t;
     }
-    if kind_of(from) == Y_OPEN && diverges(from) && kind_of(to) != Y_OPEN {
+    if kind_of(from) == Y_OPEN && only_diverges(from) && kind_of(to) != Y_OPEN {
         return before;
     }
     let k = kind_of(from);

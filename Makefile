@@ -17,3 +17,4 @@ build/fortseed-$(FORTSEED_COMMIT)/stage.mk:
 build/host: r2.rs host.rs
 	@mkdir -p build
 	rustc -O -A warnings -o $@ $<
+include r3.mk

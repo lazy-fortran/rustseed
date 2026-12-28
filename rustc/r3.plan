@@ -1,0 +1,4 @@
+crate main main 2018 r3/main.rs
+extern core core
+extern alloc alloc
+extern std std

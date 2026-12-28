@@ -9,7 +9,9 @@ pub const A_REAL: usize = 2;
 pub static OPENS: Number = Number::new();
 static V_TYPE: Table<MAX_OPEN> = Table::new(); // 0: not found
 static V_KIND: Bytes<MAX_OPEN> = Bytes::new();
-static V_DIVERGES: Bytes<MAX_OPEN> = Bytes::new(); // the type of an expression that never ends
+static V_DIVERGES: Bytes<MAX_OPEN> = Bytes::new(); // ONLY: the type of an expression that never ends, ALSO: such a type is one of several
+const ONLY: u8 = 1;
+const ALSO: u8 = 2;
 static TRAIL: Table<MAX_OPEN> = Table::new(); // the open types in the order in which they were found
 static TRAILS: Number = Number::new();
 
@@ -24,10 +26,15 @@ pub fn open_type(kind: usize) -> usize {
 
 pub fn diverging_type() -> usize {
     let t = open_type(ANY);
-    V_DIVERGES.put(first_of(t), 1);
+    V_DIVERGES.put(first_of(t), ONLY);
     t
 }
 
+pub fn only_diverges(t: usize) -> bool {
+    V_DIVERGES.at(first_of(t)) == ONLY
+}
+
+// Without other information the type is then ()
 pub fn diverges(t: usize) -> bool {
     V_DIVERGES.at(first_of(t)) != 0
 }
@@ -132,8 +139,8 @@ fn bind_open(open: usize, t: usize) -> bool {
         let other = first_of(t);
         let other_kind = V_KIND.at(other) as usize;
         if kind == ANY {
-            if V_DIVERGES.at(v) != 0 {
-                V_DIVERGES.put(other, 1);
+            if V_DIVERGES.at(v) != V_DIVERGES.at(other) {
+                V_DIVERGES.put(other, ALSO);
             }
             find(v, t);
             return true;
