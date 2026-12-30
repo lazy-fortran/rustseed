@@ -374,7 +374,7 @@ fn salted(by: Digested, digest: &[u8], mut padded: Vec<u8>, bits: usize) -> bool
 mod tests {
     use super::*;
 
-    // The Makefile makes the keys and the signatures by OpenSSL
+    // The test network_slow makes the keys and the signatures by OpenSSL
     #[test]
     fn signatures_of_others() {
         for (name, signature) in [

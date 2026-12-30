@@ -1,0 +1,85 @@
+name = "rustseed"
+version = "1.1.0"
+license = "MIT OR Apache-2.0"
+description = "Tests of the Rust compilers from the seed. sh bootstrap.sh builds them, and the tests call it"
+
+[build]
+auto-executables = false
+auto-tests = false
+auto-examples = false
+
+[dependencies]
+fortseed = { git = "https://github.com/lazy-fortran/fortseed.git", rev = "364e948ca0685896377d4cafeda76b985492fe1b" }
+
+[[test]]
+name = "stage_2"
+source-dir = "test"
+main = "stage_2.f90"
+
+[[test]]
+name = "stage_3_slow"
+source-dir = "test"
+main = "stage_3_slow.f90"
+
+[[test]]
+name = "rustc_slow"
+source-dir = "test"
+main = "rustc_slow.f90"
+
+[[test]]
+name = "network_slow"
+source-dir = "test"
+main = "network_slow.f90"
+
+# fo reuses a passed test only while these stay the same
+[[extra.fo.inputs]]
+path = "bootstrap.sh"
+kind = "file"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "r1.f90"
+kind = "file"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "r2.rs"
+kind = "file"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "host.rs"
+kind = "file"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "r3"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "rustc"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "system"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "linker"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "assembler"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "builder"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "network"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "tests"
+kind = "directory"
+role = "test-fixture"
+
+[extra.fo]
+slow-test-timeout = 7200
