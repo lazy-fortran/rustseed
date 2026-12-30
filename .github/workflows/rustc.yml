@@ -10,6 +10,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: for one in rustc cargo gcc cc clang; do sudo rm -f $(which -a $one); done
-      - run: make -j4 JOBS=4 rustc
-      - run: make -j4 JOBS=4 cargo
-      - run: make -j4 JOBS=4 same
+      - run: sh bootstrap.sh rustc
+      - run: sh bootstrap.sh cargo
+      - run: sh bootstrap.sh same

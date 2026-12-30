@@ -1,4 +1,4 @@
-! R1 to R3 inside FortOS, by its program for lists of steps, after the list of fortseed. The Makefile does the same on Linux
+! R1 to R3 inside FortOS, by its program for lists of steps, after the list of fortseed. bootstrap.sh does the same on Linux
 translate r1.a2 f0 fortseed/first_stage.f90 fortseed/small_language.f90 r1.f90
 translate bin/r1 a2 r1.a2 fortseed/f0_runtime.a2 fortseed/runtime.a2
 translate r2.a2 r1 r2.rs
